@@ -22,6 +22,9 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, sign
     const timer = setTimeout(() => stop(`${cmd} took longer than ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
     const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); };
     let out = "", err = "";
+    // A letter can arrive in two halves: without this, both are lost.
+    p.stdout.setEncoding("utf8");
+    p.stderr.setEncoding("utf8");
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.stdin.on("error", () => { /* it ended before reading; its exit says why */ });
@@ -41,19 +44,25 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, sign
 }
 
 /** Asks the Claude Code CLI you are logged into. It gets web search or no tools at all, and none of your own settings:
- *  what it reads on the web must not reach your files. */
-export async function ask(system: string, prompt: string, signal?: AbortSignal, web = false): Promise<any> {
+ *  what it reads on the web must not reach your files. `pages` are the links its searches really brought back. */
+export async function ask(system: string, prompt: string, signal?: AbortSignal, web = false): Promise<{ raw: any; pages: Set<string> }> {
   const out = await run(
     process.env.CLAUDE_BIN || "claude",
-    ["-p", "--output-format", "json", "--model", "sonnet", "--system-prompt", system,
+    ["-p", "--output-format", "stream-json", "--verbose", "--model", "sonnet", "--system-prompt", system,
       "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
       "--tools", web ? "WebSearch" : "", ...(web ? ["--allowed-tools", "WebSearch"] : [])],
     prompt, web ? 420_000 : 180_000, signal,
   );
-  const envelope = JSON.parse(out);
-  if (envelope.is_error) throw new Error(envelope.result || "claude reported an error");
-  return extractJson(envelope.result ?? "");
+  const events = out.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+  const end = events.find((e) => e?.type === "result");
+  if (!end || end.is_error) throw new Error(end?.result || "claude ended without an answer");
+  // What a tool gave back comes as the user's turn; the model's own words do not count.
+  const found = JSON.stringify(events.filter((e) => e?.type === "user").map((e) => e.message?.content));
+  return { raw: extractJson(end.result ?? ""), pages: new Set((found.match(/https?:\/\/[^\s"\\<>]+/g) ?? []).map(bare)) };
 }
+
+/** A link without what may trail it, so that the same page compares equal. */
+export const bare = (url: string) => url.replace(/[).,;/]+$/, "");
 
 /** The JSON object in a reply, with or without a fence or a sentence around it. */
 export function extractJson(text: string): any {

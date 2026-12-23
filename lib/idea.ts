@@ -59,6 +59,14 @@ export function research(idea: Idea, v: Version): Research | undefined {
   for (let at: Version | undefined = v; at; at = idea.versions.find((x) => x.id === at!.parent)) if (at.research) return at.research;
 }
 
+/** A new search adds to what was found before: what stands on an earlier link must keep it. */
+export function add(before: Research | undefined, now: Research): Research {
+  if (!before) return now;
+  const both = <T extends Find>(a: T[], b: T[]) => [...b, ...a.filter((x) => !b.some((y) => y.url === x.url && y.text === x.text))];
+  return { at: now.at, others: both(before.others, now.others), support: both(before.support, now.support), against: both(before.against, now.against),
+    gap: now.gap || before.gap, answers: both(before.answers, now.answers) };
+}
+
 /** A model says where each point comes from; this checks it. A point counts as said only when its quote is in the
  *  person's own words, and as found only when its link is one the research brought back. Everything else is a guess. */
 export function settle(raw: any, words: Word[], found?: Research): Sheet {

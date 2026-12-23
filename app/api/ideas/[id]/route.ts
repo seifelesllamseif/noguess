@@ -1,8 +1,8 @@
-import { STATES, grow, list, research, text, version, type Idea, type Open, type State, type Word } from "@/lib/idea.ts";
-import { hand } from "@/lib/handover.ts";
-import { stream } from "@/lib/run.ts";
-import { change, get } from "@/lib/store.ts";
-import { directions, fold, look, questions, read } from "@/lib/think.ts";
+import { STATES, add, grow, list, research, text, version, type Idea, type Open, type State, type Word } from "../../../../lib/idea.ts";
+import { hand } from "../../../../lib/handover.ts";
+import { stream } from "../../../../lib/run.ts";
+import { change, get } from "../../../../lib/store.ts";
+import { directions, fold, look, questions, read } from "../../../../lib/think.ts";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -19,8 +19,8 @@ export async function POST(req: Request, { params }: Ctx) {
   return stream(async (signal): Promise<Idea> => {
     const idea = await get(id), v = version(idea, Number(body.v)), found = research(idea, v);
     // The model works on what was read above; what it made goes into the idea as it is by then.
-    const grown = async (news: string, words: Word[], also: (i: Idea) => void = () => {}, using = found) => {
-      const { name, made } = await fold(v, news, words, using, signal);
+    const grown = async (news: string, words: Word[], also: (i: Idea) => void = () => {}) => {
+      const { name, made } = await fold(v, news, words, found, signal);
       return change(id, (i) => { also(i); return grow(i, version(i, v.id), made, name); });
     };
     switch (body.do) {
@@ -58,7 +58,7 @@ export async function POST(req: Request, { params }: Ctx) {
       }
       case "look": {
         const seen = await look(idea, v, signal);
-        return change(id, (i) => { version(i, v.id).research = seen; i.open = i.open.filter((o) => !seen.answers.some((a) => a.q === o.q)); });
+        return change(id, (i) => { const at = version(i, v.id); at.research = add(research(i, at), seen); i.open = i.open.filter((o) => !seen.answers.some((a) => a.q === o.q)); });
       }
       case "use": {
         if (!found) throw new Error("There is no research to use yet.");

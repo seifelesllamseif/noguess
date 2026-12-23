@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PARTS, STATES, compare, research, type Basis, type Idea, type Part, type Research, type State } from "@/lib/idea.ts";
 import { Logo, Petal } from "./logo.tsx";
 
@@ -13,6 +13,8 @@ const DOING: Record<string, string> = {
   answer: "Working your answers in", turn: "Looking for other directions", take: "Turning that way",
   look: "Searching the web, a few minutes", use: "Working in what was found", hand: "Writing the map",
 };
+
+const GONE = "noguess does not answer. Is it still running in the terminal? What you wrote is still here.";
 
 async function send(id: string, body: object, signal?: AbortSignal): Promise<Idea> {
   const res = await fetch(`/api/ideas/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
@@ -65,21 +67,28 @@ export default function Page() {
   }
 
   async function open(id: string) {
-    const res = await fetch(`/api/ideas/${id}`), got = await res.json();
-    if (res.ok) show(got); else setError(got.error);
+    try {
+      const res = await fetch(`/api/ideas/${id}`), got = await res.json();
+      if (res.ok) show(got); else setError(got.error);
+    } catch { setError(GONE); }
   }
 
   async function start() {
-    const res = await fetch("/api/ideas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ said: fresh }) });
-    const made = await res.json();
-    if (!res.ok) return setError(made.error);
-    setFresh(""); show(made); refresh();
-    act("read", {}, made);
+    try {
+      const res = await fetch("/api/ideas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ said: fresh }) });
+      const made = await res.json();
+      if (!res.ok) return setError(made.error);
+      setFresh(""); show(made); refresh();
+      act("read", {}, made);
+    } catch { setError(GONE); }
   }
 
   const v = idea?.versions.find((x) => x.id === idea.current);
   const seen = idea && v ? research(idea, v) : undefined;
   const other = idea?.versions.find((x) => x.id === against);
+  const pieces = useMemo(() => (other && v ? compare(other.text, v.text) : []), [other?.text, v?.text]);
+  // Only what is on the screen: an answer to a question that was replaced since stays behind.
+  const given = (v?.questions ?? []).map((q) => ({ q: q.q, ...answers[q.q] })).filter((a) => a.said?.trim() || a.how);
   const off = !!busy;
 
   return (
@@ -119,7 +128,7 @@ export default function Page() {
             <section>
               <p className="soft">Version {v.id}: <span dir="auto">{v.change}</span></p>
               {other ? (
-                <p className="text" dir="auto">{compare(other.text, v.text).map((p, i) =>
+                <p className="text" dir="auto">{pieces.map((p, i) =>
                   p.kind === "gone" ? <del key={i}>{p.text}</del> : p.kind === "new" ? <ins key={i}>{p.text}</ins> : <span key={i}>{p.text}</span>)}</p>
               ) : <p className="text" dir="auto">{v.text}</p>}
             </section>
@@ -150,8 +159,8 @@ export default function Page() {
                     </fieldset>
                   );
                 })}
-                <button className="main" disabled={off || !Object.values(answers).some((a) => a.said?.trim() || a.how)}
-                  onClick={async () => { if (await act("answer", { answers: Object.entries(answers).map(([q, a]) => ({ q, ...a })) })) setAnswers({}); }}>Use my answers</button>
+                <button className="main" disabled={off || !given.length}
+                  onClick={async () => { if (await act("answer", { answers: given })) setAnswers({}); }}>Use my answers</button>
               </section>
             )}
 

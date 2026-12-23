@@ -17,7 +17,8 @@ to any of them and turn another way.
 - **"I don't know" is an answer.** It suggests one and marks it a guess, looks it up, or
   keeps the question for later.
 - **A guess never passes for a fact.** *You said* needs your own words behind it, *Found*
-  needs a link the search brought back. The code checks both, not the model.
+  needs a link the search brought back. The code checks that both are really there;
+  whether they say it is for you to read.
 - **It works alone.** When you want to build, it writes the version you are on as a
   [nomiss](https://github.com/seifelesllamseif/nomiss) map, guesses still marked as guesses.
 
