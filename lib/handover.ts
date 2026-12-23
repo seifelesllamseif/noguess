@@ -20,7 +20,7 @@ const line = (s: string) => s.replace(/\s+/g, " ").trim();
 const items = (lines: string[]) => lines.map((l) => `- ${line(l)}`).join("\n");
 const step = (decision: string[], tasks: string[], notes: string[] = [], guidance = 1) => `---
 status: in-progress
-by: touchstone
+by: noguess
 guidance: ${guidance}
 ---
 ${decision.length ? `\n## Decision\n\n${items(decision)}\n` : ""}${tasks.length ? `\n## Tasks\n\n${items(tasks)}\n` : ""}${notes.length ? `\n## Notes\n\n${items(notes)}\n` : ""}`;

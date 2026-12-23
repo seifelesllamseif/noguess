@@ -1,11 +1,13 @@
-# Touchstone
+<img src="app/icon.svg" width="72" alt="">
+
+# noguess
+
+**No guess passes for a fact.**
 
 A place to think an idea through, for as long as it takes. You start with a rough
 thought, in any language, and go back and forth: change it, answer questions, look at
 other directions, see what the web says. Every change is a version, and you can go back
 to any of them and turn another way.
-
-*Touchstone is a working name.*
 
 ## What it holds to
 
@@ -42,7 +44,9 @@ looks for. Nothing else leaves the computer.
 | `lib/store.ts` | The files, one change at a time |
 | `lib/handover.ts` | The nomiss map |
 | `lib/run.ts` | Runs Claude Code, with web search or no tools at all |
-| `app/` | The page and its API, for this computer only |
+| `app/` | The page and its API, for this computer only; `app/logo.tsx` draws the logo |
+
+The font is [Inter](app/fonts/Inter-OFL.txt), under the SIL Open Font License.
 
 ## Not in it yet
 

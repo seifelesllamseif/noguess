@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { PARTS, STATES, compare, research, type Basis, type Idea, type Part, type Research, type State } from "@/lib/idea.ts";
+import { Logo, Petal } from "./logo.tsx";
 
 type Row = Pick<Idea, "id" | "name" | "state">;
 type Answer = { said?: string; how?: "suggest" | "look up" | "later" };
@@ -84,7 +85,7 @@ export default function Page() {
   return (
     <div className="shell">
       <nav aria-label="Ideas">
-        <h1>Touchstone</h1>
+        <h1><Logo size={24} /> noguess</h1>
         <button className="wide" disabled={off} aria-current={!idea} onClick={() => show(null)}>New idea</button>
         <ul>{rows.map((r) => (
           <li key={r.id}><button disabled={off} aria-current={r.id === idea?.id} onClick={() => open(r.id)}>
@@ -100,7 +101,8 @@ export default function Page() {
         {error && <p className="error" role="alert">{error}</p>}
 
         {!idea || !v ? (
-          <section>
+          <section className="fresh">
+            <Logo size={72} />
             <h2>What is the idea?</h2>
             <p className="soft">As rough as it is in your head, in any language. You do not need answers yet.</p>
             <textarea aria-label="Your idea" dir="auto" rows={8} value={fresh} onChange={(e) => setFresh(e.target.value)} />
@@ -172,7 +174,7 @@ export default function Page() {
                   return (
                     <div className="part" key={part}><h4>{PARTS[part]}</h4>
                       {points.length ? <ul>{points.map((p) => (
-                        <li key={p.n}><span className={`basis ${p.basis}`}>{BASIS[p.basis]}</span> <span dir="auto">{p.text}</span>{" "}
+                        <li key={p.n}><span className={`basis ${p.basis}`}><Petal full={p.basis !== "guess"} />{BASIS[p.basis]}</span> <span dir="auto">{p.text}</span>{" "}
                           {p.url && <a href={p.url} target="_blank" rel="noreferrer">source</a>}
                           {p.basis === "guess" && <button className="small" disabled={off} aria-label={`That’s right: ${p.text}`} onClick={() => act("confirm", { n: p.n, text: p.text })}>That’s right</button>}</li>
                       ))}</ul> : <p className="soft">Nothing yet</p>}

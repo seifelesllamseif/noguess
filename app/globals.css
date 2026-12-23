@@ -1,24 +1,25 @@
-/* Plain on purpose: the look comes with the name. */
+/* nomiss's greys, green, blue and amber, so that the two feel like one family. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fff, #161616);
-  --side: light-dark(#f6f6f5, #1d1d1d);
-  --line: light-dark(#dcdcd8, #383838);
-  --ink: light-dark(#1c1c1a, #ededea);
-  --soft: light-dark(#62625c, #a5a59e);
-  --main: light-dark(#1c1c1a, #ededea);
-  --good: light-dark(#17663a, #7fd3a0);
-  --web: light-dark(#1d5296, #93bdf5);
-  --doubt: light-dark(#8a4b00, #f0b86c);
-  --bad: light-dark(#a32020, #ff9d9d);
+  --bg: light-dark(#fff, oklch(.145 0 0));
+  --side: light-dark(oklch(.985 0 0), oklch(.205 0 0));
+  --line: light-dark(oklch(.922 0 0), oklch(1 0 0 / 14%));
+  --ink: light-dark(oklch(.145 0 0), oklch(.985 0 0));
+  --soft: light-dark(oklch(.5 0 0), oklch(.708 0 0));
+  --main: light-dark(oklch(.205 0 0), oklch(.922 0 0));
+  --good: light-dark(#15803d, #22c55e);
+  --web: light-dark(#2563eb, #60a5fa);
+  --doubt: light-dark(#b45309, #f59e0b);
+  --bad: light-dark(#b91c1c, #f87171);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--inter), system-ui, sans-serif; }
 .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr) 17rem; min-height: 100vh; }
 nav, aside { background: var(--side); padding: 1.25rem 1rem; }
+@media (min-width: 64.01rem) { nav, aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; } }
 main { padding: 1.25rem 2rem 4rem; max-width: 46rem; width: 100%; margin: 0 auto; }
-h1 { font-size: 1.05rem; margin: 0 0 1rem; }
-h2 { font-size: 1.6rem; line-height: 1.25; margin: 0; }
+h1 { display: flex; align-items: center; gap: .4rem; font-size: 1.15rem; font-weight: 600; margin: 0 0 1.25rem; }
+h2 { font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
 h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
 h4 { font-size: .95rem; margin: 1rem 0 .25rem; }
 p { margin: 0 0 .75rem; }
@@ -31,7 +32,7 @@ small { display: block; }
 ul, ol { padding-inline-start: 1.2rem; margin: 0 0 .75rem; }
 li { margin: .3rem 0; overflow-wrap: anywhere; }
 nav ul, aside ol { list-style: none; padding: 0; }
-button, input, textarea, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .75rem; }
+button, input, textarea, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .625rem; padding: .45rem .75rem; }
 textarea, input { width: 100%; }
 button { cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--soft); }
@@ -45,14 +46,17 @@ nav [aria-current="true"], aside [aria-current="true"] { background: var(--bg); 
 .row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; align-items: center; }
 .row input { flex: 1 1 14rem; width: auto; }
 .unsure { font-size: .9rem; color: var(--soft); }
-fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; margin: 0 0 1rem; }
+fieldset { border: 1px solid var(--line); border-radius: .625rem; padding: .75rem 1rem; margin: 0 0 1rem; }
 legend { font-weight: 600; padding: 0 .3rem; }
-article { border: 1px solid var(--line); border-radius: 8px; padding: .25rem 1rem 1rem; margin-bottom: .75rem; }
-.basis { font-size: .8rem; font-weight: 600; }
+article { border: 1px solid var(--line); border-radius: .625rem; padding: .25rem 1rem 1rem; margin-bottom: .75rem; }
+.basis { font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.petal { vertical-align: -.15em; margin-inline-end: .35rem; }
+.part ul { list-style: none; padding: 0; }
+.fresh { padding-top: 12vh; }
+.fresh h2 { margin: 1rem 0 .4rem; }
 .said { color: var(--good); } .found { color: var(--web); } .guess { color: var(--doubt); }
 ins { color: var(--good); } del { color: var(--bad); }
 a { color: var(--web); }
 .error { color: var(--bad); }
-.status p { position: sticky; top: 0; }
 .status { position: sticky; top: 0; background: var(--bg); z-index: 1; }
 @media (max-width: 64rem) { .shell { grid-template-columns: 1fr; } main { padding: 1.25rem 1rem 3rem; } }
