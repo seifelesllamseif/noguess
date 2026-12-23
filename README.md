@@ -18,7 +18,8 @@ to any of them and turn another way.
   keeps the question for later.
 - **A guess never passes for a fact.** *You said* needs your own words behind it, *Found*
   needs a link the search brought back. The code checks that both are really there;
-  whether they say it is for you to read.
+  whether they say it is for you to read. Each petal of the logo is one part of the idea:
+  an outline while it is a guess, full once it is known.
 - **It works alone.** When you want to build, it writes the version you are on as a
   [nomiss](https://github.com/seifelesllamseif/nomiss) map, guesses still marked as guesses.
 
@@ -45,7 +46,7 @@ looks for. Nothing else leaves the computer.
 | `lib/store.ts` | The files, one change at a time |
 | `lib/handover.ts` | The nomiss map |
 | `lib/run.ts` | Runs Claude Code, with web search or no tools at all |
-| `app/` | The page and its API, for this computer only; `app/logo.tsx` draws the logo |
+| `app/` | The page and its API, for this computer only; `app/flower.ts` holds the logo and [how it turns into nomiss’s](docs/noguess-to-nomiss.mp4) |
 
 The font is [Inter](app/fonts/Inter-OFL.txt), under the SIL Open Font License.
 

@@ -54,6 +54,18 @@ export function version(idea: Idea, id: number): Version {
   return found;
 }
 
+/** The line of the tree each version is on: the first to grow out of one goes on with its line, the others start their own. */
+export function lanes(versions: Version[]): number[] {
+  const line = new Map<number, number>(), grew = new Set<number>();
+  let last = 0;
+  return versions.map(({ id, parent }) => {
+    const at = parent === null ? 0 : grew.has(parent) ? ++last : line.get(parent)!;
+    if (parent !== null) grew.add(parent);
+    line.set(id, at);
+    return at;
+  });
+}
+
 /** The research a version stands on: its own, or that of the nearest version it grew out of. */
 export function research(idea: Idea, v: Version): Research | undefined {
   for (let at: Version | undefined = v; at; at = idea.versions.find((x) => x.id === at!.parent)) if (at.research) return at.research;

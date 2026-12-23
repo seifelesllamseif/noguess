@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compare, grow, research, settle, type Idea, type Research, type Version } from "../lib/idea.ts";
+import { compare, grow, lanes, research, settle, type Idea, type Research, type Version } from "../lib/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", change: "", text: "", words: [], ...more });
@@ -49,4 +49,8 @@ test("compare gives back both texts", () => {
   assert.ok(pieces.some((p) => p.kind === "new" && p.text.includes("and teachers")));
   assert.deepEqual(compare("same", "same"), [{ text: "same", kind: "same" }]);
   assert.equal(compare("", "new").filter((p) => p.kind === "new")[0].text, "new");
+});
+
+test("a second way out of a version starts its own line", () => {
+  assert.deepEqual(lanes([v(1, null), v(2, 1), v(3, 1), v(4, 2), v(5, 3), v(6, 2)]), [0, 0, 1, 0, 1, 2]);
 });
