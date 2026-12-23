@@ -149,7 +149,7 @@ export default function Page() {
         {error && <p className="error panel" role="alert">{error}</p>}
         <form className="say panel" onSubmit={(e) => { e.preventDefault(); if (!off && said.trim()) go(); }}>
           <textarea aria-label={idea ? "What would you change?" : "Your idea"} dir="auto" rows={idea ? 1 : 4} value={said} onChange={(e) => setSaid(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form!.requestSubmit(); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.repeat) e.currentTarget.form!.requestSubmit(); }}
             placeholder={idea ? "What would you change? What bothers you, what is missing, what if…" : "I keep thinking about…"} />
           <div className="bar">
             <div className="doing" role="status">{busy && <span>{DOING[busy] ?? "Saving"}… <time aria-hidden="true">{seconds}s</time></span>}</div>
