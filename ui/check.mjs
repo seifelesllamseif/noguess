@@ -1156,7 +1156,7 @@ async function watching() {
   const page = await open("watching"), above = page.locator("#above"), chips = above.locator(".chip");
   await slowly(page, "watching");
   await button(page, "Web").click();
-  await above.getByText("tools lent between neighbours").waitFor();
+  await button(page, "2 more").waitFor(); // the last thing it says
   assert.deepEqual(await chips.allInnerTexts(), ["one.example", "two.example", "three.example", "2 more"]);
   assert.ok(await above.locator(".bone").count(), "a search that is still on has no room for its pages");
   assert.equal(await above.getByRole("status").innerText(), "Searching the web: what a shared shed costs");

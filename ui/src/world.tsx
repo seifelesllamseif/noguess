@@ -78,7 +78,7 @@ export function World({ room }: { room: Room }) {
   const { idea, job, part, card } = useNow()
   const world = useRef<HTMLDivElement>(null), wires = useRef<ReturnType<typeof ties>>(undefined)
   const [ground] = useState(() => (e: HTMLDivElement | null) => { world.current = e; return fades(e) })
-  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(".node")].map(box), kept: tied, keep: tie, play }); return wires.current.stop })
+  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(":scope > .node")].map(box), kept: tied, keep: tie, play }); return wires.current.stop })
   const [tall, setTall] = useState<Record<string, number>>({})
   const [pointed, setPointed] = useState<number | null>(null), [about, setAbout] = useState<number[]>([])
   const [over, setOver] = useState<string[]>([]), turned = useRef<string>(undefined)
