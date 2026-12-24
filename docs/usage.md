@@ -158,7 +158,7 @@ not change is not written again: a change gives back only the lines it touches.
 | Change it | `C` |
 | Back a version, and on again | `⌘Z`, `⇧⌘Z` |
 | See everything, this version, 100% | `⇧1`, `⇧2`, `⇧0` |
-| Zoom | `⌘` and scroll, `+`, `-` |
+| Zoom | pinch, `⌘` and scroll, `+`, `-` |
 | Tie wires, untie them | `⇧` and drag, double-click |
 | Sidebar | `⌘B` |
 

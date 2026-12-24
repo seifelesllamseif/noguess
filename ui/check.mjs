@@ -105,6 +105,8 @@ process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); en
 /** Nothing moves any more. What is new in a text stays marked for some seconds, and a list fades with the scrolling: neither is waited for. */
 const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" }).first();
+/** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
+const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }); };
 const loads = new Map(), opened = new AsyncLocalStorage();
 
 async function fresh(whose, options) {
@@ -621,11 +623,12 @@ async function tying() {
   await still(page); await rest();
   assert.equal(await ties.count(), 1);
   assert.deepEqual(await held(0), ["1>2", "1>4"]);
+  assert.ok(await ties.first().evaluate((e) => { const { x, y, height } = e.getBoundingClientRect(); return Array.from({ length: 9 }, (_, i) => document.elementFromPoint(x - i - 1, y + height / 2)?.closest(".tie")).every((tie) => tie === e.parentElement); }), "it is harder to take when the map is further away");
   // A line across both ties them again, further on.
   const map = await card(1).boundingBox(), [x, y] = await middle(ties.first()), z = map.width / await card(1).evaluate((e) => e.offsetWidth);
   await page.keyboard.down("Shift");
   await drag([x + 24 * z, y - 30 * z], [x + 26 * z, y + 40 * z]);
-  assert.equal(await page.locator(".tying text").textContent(), "2 wires");
+  assert.equal(await page.locator("main > .tying-says").textContent(), "2 wires"); // over the cards, not under them
   assert.equal(await page.locator("[data-to][data-lit]").count(), 2);
   await page.mouse.up(); await rest();
   assert.deepEqual([await held(0), await held(1)], [["1>2", "1>4"], ["1>2", "1>4"]]);
@@ -664,6 +667,41 @@ async function tying() {
   await calm.mouse.move(u, v); await calm.mouse.down(); await calm.mouse.move(u + 8, v - 50); await calm.mouse.up();
   const first = await lines(); await sleep(150);
   assert.deepEqual(await lines(), first, "the wires swing");
+  // One hand at a time: a second finger, or a second press with Shift held, does not pull it away from the first, and leaves nothing behind.
+  {
+    await page.keyboard.press("Shift+Digit1"); await still(page); await rest();
+    const fingers = await touching(page), [x, y] = await middle(ties.first()), other = [x + 300, y + 220], after = [x + 340, y + 260], spot = await card(1).boundingBox();
+    await fingers("touchStart", [x, y]); await fingers("touchMove", [x, y - 12]); await fingers("touchStart", [x, y - 12], other); await fingers("touchMove", [x, y - 12], after); await rest();
+    assert.deepEqual([(await middle(ties.first())).map(Math.round), await card(1).boundingBox()], [[x, y - 12].map(Math.round), spot], "a second finger pulls it away, or moves the map");
+    await fingers("touchEnd"); await rest();
+    await page.keyboard.down("Shift");
+    await fingers("touchStart", [x + 20, y - 90]); await fingers("touchMove", [x + 20, y - 60]); await fingers("touchStart", [x + 20, y - 60], other); await fingers("touchMove", [x + 20, y - 60], after); await fingers("touchEnd");
+    await page.keyboard.up("Shift"); await sleep(400);
+    assert.equal(await page.locator(".tying, .tying-says").count(), 0, "a line nobody draws is still there");
+  }
+}
+
+/** Two fingers on the map: it gets as much bigger as they part, what is between them stays there, and the one that is left moves it on. */
+async function pinching() {
+  const page = await open("pinching", small(390)), card = page.getByRole("group", { name: "Version 1, First thought" }), fingers = await touching(page);
+  const at = async () => { await page.evaluate(() => new Promise(requestAnimationFrame)); const { x, y, width } = await card.boundingBox(); return [x, y, width]; }, near = (a, b, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1), `${what}: ${a} and ${b}`);
+  const [x, y, width] = await at(), k = 220 / 140, big = [190 - (190 - x) * k, 380 - (380 - y) * k, width * k];
+  await fingers("touchStart", [120, 380]);
+  await fingers("touchStart", [120, 380], [260, 380]);
+  for (let i = 5; i <= 40; i += 5) await fingers("touchMove", [120 - i, 380], [260 + i, 380]);
+  near(await at(), big, "it does not go with two fingers");
+  await fingers("touchMove", [110, 400], [330, 400]);
+  near(await at(), [big[0] + 30, big[1] + 20, big[2]], "it does not go along with both");
+  await fingers("touchEnd", [110, 400]);
+  await fingers("touchMove", [300, 390, 1]);
+  near(await at(), [big[0], big[1] + 10, big[2]], "it does not go on with the one that is left");
+  await fingers("touchEnd");
+  near(await at(), [big[0], big[1] + 10, big[2]], "it jumps when it is let go");
+  // What is only pressed still is.
+  await page.keyboard.press("Shift+Digit2");
+  await still(page);
+  await button(page, "The problem").tap();
+  await page.getByRole("heading", { name: "The problem" }).waitFor();
 }
 
 /** The petals go from what was known to what is known now, where one can see it. */
@@ -1384,7 +1422,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

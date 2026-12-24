@@ -360,7 +360,9 @@ button:has(> .rays) { position: relative; }
 /* Cable ties (ties.ts). The wires go behind them. */
 .tie { pointer-events: all; cursor: grab; }
 .tie rect { x: -4px; y: calc(var(--tall) / -2); width: 8px; height: var(--tall); rx: 3.5px; transition: y 0.4s var(--ease-swing), height 0.4s var(--ease-swing), stroke 0.15s ease-out; }
-.tie .near { stroke: transparent; stroke-width: 20; vector-effect: non-scaling-stroke; }
+/* The room a hand has around it: the same at any zoom, and more for a finger. */
+.tie .near { --room: calc(10px / var(--z, 1)); x: calc(-4px - var(--room)); y: calc(var(--tall) / -2 - var(--room)); width: calc(8px + 2 * var(--room)); height: calc(var(--tall) + 2 * var(--room)); stroke: none; transition: none; }
+@media (pointer: coarse) { .tie .near { --room: calc(18px / var(--z, 1)); } }
 .tie .band { fill: var(--card); stroke: var(--muted-foreground); transform-box: fill-box; transform-origin: center; animation: ties 0.5s var(--ease-swing) backwards; }
 @media (hover: hover) { .tie:hover .band { stroke: var(--foreground); } }
 .tie[data-held] .band { stroke: var(--foreground); }
@@ -369,8 +371,7 @@ button:has(> .rays) { position: relative; }
 [data-to][data-lit] { stroke: color-mix(in oklab, var(--foreground) 80%, transparent); }
 /* With Shift held a line is drawn across the wires that shall be in one. */
 [data-tying], [data-tying] * { cursor: crosshair !important; }
-.tying path { stroke: var(--foreground); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
-.tying text { fill: var(--foreground); stroke: none; font-size: 0.8125rem; }
+.tying { stroke: var(--foreground); stroke-width: calc(1.5px / var(--z, 1)); stroke-dasharray: calc(4px / var(--z, 1)); }
 /* The tree of versions in the sidebar. */
 .node-dot { transform-box: fill-box; transform-origin: center; transition: scale 0.3s var(--ease-spring), fill 0.3s ease-out; }
 .draws { stroke-dasharray: 1; animation: draws 0.6s var(--ease-spring) both; }

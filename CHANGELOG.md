@@ -8,6 +8,8 @@ What changed in each release, newest first. Each release on GitHub carries its s
 - **No stray line in a PDF.** A thin grey one ran down beside the parts of an idea.
 - **A picture shown small keeps its words inside.** In Safari and Firefox the longest lines ran out of it at the right, in the export window too.
 - **The keyboard in Firefox.** It stops at a long list itself there, and now you see that it does.
+- **Two fingers zoom on a phone.** The map comes closer or goes away between them, where it jumped to one side before.
+- **A cable tie is easy to take at any zoom.** The room around it shrank with the map, so a finger missed it with everything in view. And while you draw across wires, how many you meet stands over the cards, no longer half under them.
 - **Long names on a small screen.** What a card is about stays on one line, and a name that is read from the right is cut off where it ends, not where it begins.
 
 ## 0.1.0 (2026-12-24)

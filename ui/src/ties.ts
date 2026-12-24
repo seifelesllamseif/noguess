@@ -72,8 +72,8 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   /** How each wire was held a moment ago, and the shape it had when that changed: it goes on from there. */
   const drawn = new Map<string, Wire & { held: string; since: number; from?: P[] }>()
   let hand: { tie: Tie; as: Kept; x: number; y: number; top: boolean; order: number } | undefined, moved = false
-  let line: { from: P; wires: (Wire & { steps: P[] })[]; met: (Wire & { at: P })[]; el?: SVGGElement; press: P } | undefined
-  let frame = 0, until = 0, last = 0
+  let line: { from: P; wires: (Wire & { steps: P[] })[]; met: (Wire & { at: P })[]; els?: [SVGPathElement, HTMLElement]; press: P } | undefined
+  let held = -1, frame = 0, until = 0, last = 0 // `held`: which finger has hold of it, one at a time
 
   const wires = () => [...svg.querySelectorAll<SVGPathElement>("[data-to]")].flatMap((el): Wire[] => {
     const at = ends(el), { from, to } = el.dataset
@@ -151,11 +151,14 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   const where = (e: MouseEvent): P => { const { left, top, width } = svg.getBoundingClientRect(); return [(e.clientX - left) / width, (e.clientY - top) / width] }
   // Not by its target: that is the canvas while something is dragged, and still is for the click after it.
   const under = (e: MouseEvent) => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest(".tie:not(.off)"); return [...live.values()].find((tie) => tie.el === el) }
-  const shift = (e: KeyboardEvent | PointerEvent) => canvas.toggleAttribute("data-tying", !!line?.el || e.shiftKey && !!svg.querySelector("[data-to]") && !(e.target instanceof Element && e.target.closest("input, textarea")))
+  const shift = (e: KeyboardEvent | PointerEvent) => canvas.toggleAttribute("data-tying", !!line?.els || e.shiftKey && !!svg.querySelector("[data-to]") && !(e.target instanceof Element && e.target.closest("input, textarea")))
   const down = (e: PointerEvent) => {
+    if (e.isPrimary) up(e) // a new hand: what was held before is let go
+    if (hand || line) return e.stopPropagation()
     const tie = under(e), at = where(e), all = wires()
     if (e.button || !tie && (!e.shiftKey || !all.length || (e.target as Element).closest("input, textarea"))) return
     e.stopPropagation() // it does not move the map
+    held = e.pointerId
     moved = false
     if (!tie) return void (line = { from: at, press: [e.clientX, e.clientY], met: [], wires: all.map((w) => ({ ...w, steps: steps(w.el, Math.abs(w.a[0] - (w.lead ?? w.a[0]))) })) })
     canvas.setPointerCapture(e.pointerId)
@@ -166,6 +169,7 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   }
   const move = (e: PointerEvent) => {
     shift(e)
+    if (e.pointerId !== held) return
     if (!e.buttons) return up(e)
     const [x, y] = where(e)
     if (hand) {
@@ -173,23 +177,21 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
       hand.as = { ...kept()[hand.tie.key], ...from([x + hand.x, y + hand.y], hand.tie.wires) }
       draw()
     } else if (line) {
-      if (!line.el) {
+      if (!line.els) {
         if (Math.abs(e.clientX - line.press[0]) + Math.abs(e.clientY - line.press[1]) <= 3) return
         canvas.setPointerCapture(e.pointerId) // not before: what is only pressed gets its own click
-        line.el = make("g", "tying", layer)
-        make("path", "", line.el)
-        make("text", "", line.el)
+        line.els = [make("path", "tying", layer), canvas.appendChild(document.createElement("span"))]
+        line.els[1].className = "tying-says pointer-events-none absolute top-0 left-0 animate-in rounded-md bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background animation-duration-150 fade-in-0"
       }
-      const had = line.met.length
+      const had = line.met.length, [path, says] = line.els
       line.met = line.wires.flatMap((w) => { const at = meets(w.steps, line!.from, [x, y]); return at ? [{ ...w, at }] : [] })
       light(line.met)
-      // How many it says beside the hand, on the side where no card lies over it.
-      const [path, text] = line.el.children, n = line.met.length, px = 1 / svg.getBoundingClientRect().width, left = cards().some((c) => x + 80 * px > c.x && x < c.x + c.w && y > c.y && y - 28 * px < c.y + c.h)
+      const n = line.met.length
       if (n !== had) play("pluck", n)
       path.setAttribute("d", `M${line.from}L${x},${y}`)
-      text.setAttribute("text-anchor", left ? "end" : "start")
-      text.setAttribute("transform", `translate(${x},${y}) scale(${px}) translate(${left ? -14 : 14} -12)`)
-      text.textContent = `${n} ${n === 1 ? "wire" : "wires"}`
+      // How many, beside the hand and over whatever lies there.
+      says.textContent = `${n} ${n === 1 ? "wire" : "wires"}`
+      says.style.translate = `${Math.min(e.clientX + 14, innerWidth - 80)}px ${e.clientY - 34}px`
     }
   }
   const up = (e: PointerEvent) => {
@@ -201,11 +203,11 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
       if (moved) keep(tie.key, { ...as, x: Math.round(as.x), y: Math.round(as.y) })
       draw()
     } else if (line) {
-      const { el, met } = line, mid = (i: 0 | 1) => met.reduce((sum, w) => sum + w.at[i], 0) / met.length
+      const { els, met } = line, mid = (i: 0 | 1) => met.reduce((sum, w) => sum + w.at[i], 0) / met.length
       line = undefined
       shift(e)
       light()
-      if (el) el.animate({ opacity: [1, 0] }, { duration: 160, fill: "forwards" }).onfinish = () => el.remove()
+      els?.forEach((el) => { el.animate({ opacity: [1, 0] }, { duration: 160, fill: "forwards" }).onfinish = () => el.remove() })
       if (!met.length || e.type !== "pointerup") return
       play("tie")
       keep(`tie ${Date.now().toString(36)}`, { ...from([Math.round(mid(0)), Math.round(mid(1))], met), on: met.sort((a, b) => a.at[1] - b.at[1]).map((w) => w.key) })
@@ -225,11 +227,10 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   const gone = new AbortController(), first = { capture: true, signal: gone.signal }
   canvas.addEventListener("pointerdown", down, first)
   canvas.addEventListener("pointermove", move, first)
-  canvas.addEventListener("pointerup", up, first)
-  canvas.addEventListener("pointercancel", up, first)
+  for (const name of ["pointerup", "pointercancel"] as const) canvas.addEventListener(name, (e) => { if (e.pointerId === held) up(e) }, first)
   canvas.addEventListener("dblclick", off, first)
   canvas.addEventListener("pointerover", (e) => { if (!hand && !line) light(under(e)?.wires) }, first)
   addEventListener("keydown", shift, first)
   addEventListener("keyup", shift, first)
-  return { draw, stop: () => { gone.abort(); cancelAnimationFrame(frame) } }
+  return { draw, stop: () => { gone.abort(); cancelAnimationFrame(frame); line?.els?.[1].remove() } }
 }

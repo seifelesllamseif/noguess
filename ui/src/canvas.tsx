@@ -27,6 +27,7 @@ function apply(anim = false) {
   for (const el of [world, canvas]) el.toggleAttribute("data-anim", anim)
   world.toggleAttribute("data-alone", viewport.follow && viewport.alone)
   world.style.transform = `translate(${x}px, ${y}px) scale(${z})`
+  world.style.setProperty("--z", String(z))
   const g = 24 * (z < 0.5 ? z * 2 : z)
   canvas.style.backgroundSize = `${g}px ${g}px`
   canvas.style.backgroundPosition = `${x}px ${y}px`
@@ -158,32 +159,41 @@ export function Canvas({ inert, onBackground, children }: { inert: boolean; onBa
       viewport.y -= e.deltaY
       apply()
     }
-    let drag: { x: number; y: number; vx: number; vy: number; hit: Element | null } | null = null, moved = false
+    // Every finger on it, and where. It goes along with one, and with what is between two, closer or further away as they part or meet.
+    const on = new Map<number, [x: number, y: number]>()
+    let hit: Element | null, moved = false
+    const between = () => { const [a, b = a] = on.values(); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, far: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 } }
     // From anywhere, a card too, but not from where one writes, nor by a handle.
     const down = (e: PointerEvent) => {
-      const on = e.target as Element
-      if (on.closest("textarea, .pull") || e.pointerType === "touch" && on.closest(".goes-on")) return
-      drag = { x: e.clientX, y: e.clientY, vx: viewport.x, vy: viewport.y, hit: on.closest("[data-hit]") }
+      if (e.isPrimary) { on.clear(); moved = false }
+      const what = e.target as Element
+      if (what.closest("textarea, .pull") || e.pointerType === "touch" && what.closest(".goes-on")) return
+      hit = what.closest("[data-hit]")
+      on.set(e.pointerId, [e.clientX, e.clientY])
     }
     const move = (e: PointerEvent) => {
-      if (!drag) return
-      if (!e.buttons) return up()
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+      const at = on.get(e.pointerId)
+      if (!at) return
+      if (!e.buttons) return up(e)
       if (!moved) {
-        if (Math.abs(dx) + Math.abs(dy) <= 3) return
+        if (Math.abs(e.clientX - at[0]) + Math.abs(e.clientY - at[1]) <= 3) return
         moved = true
         viewport.follow = false
         // Not before: a card that is only pressed gets its own click.
         el.setPointerCapture(e.pointerId)
         setGrabbing(true)
       }
-      viewport.x = drag.vx + dx
-      viewport.y = drag.vy + dy
-      apply()
+      const was = between()
+      on.set(e.pointerId, [e.clientX, e.clientY])
+      const is = between(), r = el.getBoundingClientRect()
+      viewport.x += is.x - was.x
+      viewport.y += is.y - was.y
+      if (on.size > 1) zoomAt((viewport.z * is.far) / was.far, is.x - r.left, is.y - r.top)
+      else apply()
     }
-    const up = () => {
-      if (drag && !drag.hit && !moved) live.current()
-      drag = null
+    const up = (e: PointerEvent) => {
+      if (!on.delete(e.pointerId) || on.size) return
+      if (!hit && !moved) live.current()
       setGrabbing(false)
       setTimeout(() => { moved = false }) // by then the click that comes with it has passed
     }
