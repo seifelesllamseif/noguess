@@ -151,13 +151,13 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   const where = (e: MouseEvent): P => { const { left, top, width } = svg.getBoundingClientRect(); return [(e.clientX - left) / width, (e.clientY - top) / width] }
   // Not by its target: that is the canvas while something is dragged, and still is for the click after it.
   const under = (e: MouseEvent) => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest(".tie:not(.off)"); return [...live.values()].find((tie) => tie.el === el) }
-  const shift = (e: KeyboardEvent | PointerEvent) => canvas.toggleAttribute("data-tying", !!line?.el || e.shiftKey && !(e.target instanceof Element && e.target.closest("input, textarea")))
+  const shift = (e: KeyboardEvent | PointerEvent) => canvas.toggleAttribute("data-tying", !!line?.el || e.shiftKey && !!svg.querySelector("[data-to]") && !(e.target instanceof Element && e.target.closest("input, textarea")))
   const down = (e: PointerEvent) => {
-    const tie = under(e), at = where(e)
-    if (e.button || !tie && (!e.shiftKey || (e.target as Element).closest("input, textarea"))) return
+    const tie = under(e), at = where(e), all = wires()
+    if (e.button || !tie && (!e.shiftKey || !all.length || (e.target as Element).closest("input, textarea"))) return
     e.stopPropagation() // it does not move the map
     moved = false
-    if (!tie) return void (line = { from: at, press: [e.clientX, e.clientY], met: [], wires: wires().map((w) => ({ ...w, steps: steps(w.el, Math.abs(w.a[0] - (w.lead ?? w.a[0]))) })) })
+    if (!tie) return void (line = { from: at, press: [e.clientX, e.clientY], met: [], wires: all.map((w) => ({ ...w, steps: steps(w.el, Math.abs(w.a[0] - (w.lead ?? w.a[0]))) })) })
     canvas.setPointerCapture(e.pointerId)
     canvas.toggleAttribute("data-grabbing", true)
     const { wires: [{ a }], at: [x, y] } = tie
@@ -183,10 +183,12 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
       const had = line.met.length
       line.met = line.wires.flatMap((w) => { const at = meets(w.steps, line!.from, [x, y]); return at ? [{ ...w, at }] : [] })
       light(line.met)
-      const [path, text] = line.el.children, n = line.met.length
+      // How many it says beside the hand, on the side where no card lies over it.
+      const [path, text] = line.el.children, n = line.met.length, px = 1 / svg.getBoundingClientRect().width, left = cards().some((c) => x + 80 * px > c.x && x < c.x + c.w && y > c.y && y - 28 * px < c.y + c.h)
       if (n !== had) play("pluck", n)
       path.setAttribute("d", `M${line.from}L${x},${y}`)
-      text.setAttribute("transform", `translate(${x},${y}) scale(${1 / svg.getBoundingClientRect().width}) translate(14 -12)`)
+      text.setAttribute("text-anchor", left ? "end" : "start")
+      text.setAttribute("transform", `translate(${x},${y}) scale(${px}) translate(${left ? -14 : 14} -12)`)
       text.textContent = `${n} ${n === 1 ? "wire" : "wires"}`
     }
   }

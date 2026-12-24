@@ -1097,6 +1097,7 @@ async function sharing() {
   // All they said goes at once, by a second press.
   for (const thought of ["One.", "Two."]) { await button(lena, "Say what you think").click(); await says(lena, thought); await button(lena, "Sent").waitFor(); await button(lena, "Say what you think").waitFor(); }
   await button(page, "Answers 2").click();
+  await still(page); // a dialog that grows from under the pointer takes the question back
   await button(page, "Let them go").click();
   await button(page, "Let all 2 go?").click();
   await page.getByRole("tab", { name: /^Answers/ }).waitFor({ state: "detached" });
