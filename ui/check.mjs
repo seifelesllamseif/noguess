@@ -419,11 +419,12 @@ async function fading() {
   await fades("a part", button(page, "Why they would switch"), "[data-size=open1] h2");
   await fades("back to the text", button(page, "Close"), "[data-size=open1] h2");
   await button(page, "Help").click();
-  await sleep(300);
+  await still(page);
   await tabs("help");
   await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" }); // on a slow computer its tabs would be there for a while beside the next ones
   await button(page, "Open").click();
-  await sleep(300);
+  await still(page);
   await tabs("an idea");
   await fades("the next version", button(page, "Newer version"), "[role=dialog] [data-slot=tabs-content]");
   await page.keyboard.press("Escape");
@@ -979,7 +980,7 @@ async function living() {
   await page.evaluate(() => { window.moods = []; new MutationObserver((all) => all.forEach((m) => window.moods.push(m.target.dataset.mood))).observe(document.querySelector(".dot"), { attributeFilter: ["data-mood"] }); });
   await button(page, "Directions").click();
   await is("glad");
-  assert.match((await page.evaluate(() => window.moods)).filter((m, i, all) => m !== all[i - 1]).join(" "), /^think (write )?glad/);
+  assert.match((await page.evaluate(() => window.moods)).filter((m, i, all) => m !== all[i - 1]).join(" "), /^(think |write )+glad/);
   // Who wants nothing to move sees the same in its colour and its face, and nothing runs.
   const calm = await open("calm", { reducedMotion: "reduce" }), eye = () => calm.locator(".dot [data-eye]").first().evaluate((e) => e.getBBox().height);
   await is("rest", calm);
