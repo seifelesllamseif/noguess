@@ -107,6 +107,7 @@ impl Request {
         while body.len() < long {
             match some(stream, self.until, &mut chunk) { Ok(n @ 1..) => body.extend_from_slice(&chunk[..n]), _ => break }
         }
+        body.truncate(long); // what comes after it is no part of it
         Ok(parse(&String::from_utf8_lossy(&body)).unwrap_or_default())
     }
 }

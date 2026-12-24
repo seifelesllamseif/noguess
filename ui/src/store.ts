@@ -67,7 +67,7 @@ export const set = (next: Partial<Now>) => { now = { ...now, ...next }; listener
 export const useNow = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => now)
 export const current = (idea = now.idea) => idea?.versions.find((v) => v.id === idea.current)
 /** Where someone put the ties of the wires of this idea (ties.ts). */
-export const tied = (): Record<string, Kept> => JSON.parse(localStorage.getItem(`noguess-ties-${now.idea?.id}`) ?? "{}")
+export const tied = (): Record<string, Kept> => { try { return JSON.parse(localStorage.getItem(`noguess-ties-${now.idea?.id}`)!) ?? {} } catch { return {} } }
 export const tie = (key: string, as?: Kept) => localStorage.setItem(`noguess-ties-${now.idea?.id}`, JSON.stringify({ ...tied(), [key]: as }))
 
 // Apart from all else: it changes many times a second, and only what shows it is drawn again.

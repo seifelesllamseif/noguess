@@ -651,6 +651,9 @@ async function tying() {
   assert.equal(await ties.count(), 0);
   await page.reload(); await still(page); await rest();
   assert.equal(await ties.count(), 0, "it is back");
+  // What the browser kept and nobody can read any more stops nothing.
+  await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith("noguess-ties-")) localStorage[key] = "null"; });
+  await page.reload(); await ties.first().waitFor();
   // Who wants less motion sees each where it goes, at once.
   const calm = await open("tying-calm", { reducedMotion: "reduce" }), lines = () => calm.evaluate(async () => { await new Promise(requestAnimationFrame); return [...document.querySelectorAll("[data-to]")].map((e) => e.getAttribute("d")); });
   await calm.keyboard.press("Shift+Digit1"); await still(calm); await sleep(300);

@@ -77,6 +77,14 @@ fn it_goes_on_when_nobody_reads_along_any_more() {
 }
 
 #[test]
+fn a_request_is_as_long_as_it_says() {
+    let ours = Ours::new("length");
+    let said = r#"{"said": "A shop"}"#;
+    let got = ask(ours.port, "POST /api/ideas", &[("Authorization", &format!("Bearer {}", ours.key)), ("Content-Length", &format!("{}\r\n\r\n{said}", said.len()))], None);
+    assert_eq!(got.code, 200, "what comes after it is read along: {}", got.text());
+}
+
+#[test]
 fn whoever_only_holds_the_door_does_not_keep_the_page_from_it() {
     let ours = Ours::new("silent");
     let mut held: Vec<_> = (0..100).map(|_| TcpStream::connect(("127.0.0.1", ours.port)).unwrap()).collect();
