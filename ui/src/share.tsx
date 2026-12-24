@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { Person } from "@/idea"
 import { Check, ChevronDown } from "lucide-react"
 import { cn } from "cn"
@@ -40,29 +40,42 @@ export function Share({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
 
 /** The links of this page's time, by idea, so that one can be copied the moment it is asked for. */
 const links = new Map<string, string>()
+/** Those that are being made, which takes up to two minutes and goes on when the panel closes. */
+const making = new Map<string, Promise<string>>()
 
 /** The invitation as one gives it: a press copies its link, and its flower is open for as long as that lets someone in. Below it, who that is. */
 function Invitation() {
-  const { idea, share } = useNow(), { people = [], link = null, open = false } = share ?? {}, id = idea!.id
-  const [at, setAt] = useState<"coming" | "copied" | null>(null), [why, setWhy] = useState("")
+  const { idea, share } = useNow(), { people = [], link = null, open = false, until } = share ?? {}, id = idea!.id
+  const [at, setAt] = useState<"coming" | "copied" | null>(null), [long, setLong] = useState(false), [why, setWhy] = useState(""), there = useRef(false)
   /** Whose rights are open below them. Whoever has the link has no name. */
   const [choosing, setChoosing] = useState<string | null>(null)
   const failed = (e: Error) => { setAt(null); setWhy(e.message) }
   const copy = async () => {
     if (at === "coming") return
     setWhy("")
-    try { if (!link || link.fresh || !open || !links.has(id)) { setAt("coming"); links.set(id, await invite(link?.answers ?? true)) } } catch (e) { return failed(e as Error) }
+    const late = setTimeout(() => setLong(true), 4000)
+    try {
+      if (making.has(id) || !link || link.fresh || !open || !links.has(id)) {
+        setAt("coming")
+        making.set(id, making.get(id) ?? invite(link?.answers ?? true).finally(() => making.delete(id)))
+        links.set(id, await making.get(id)!)
+      }
+    } catch (e) { return failed(e as Error) } finally { clearTimeout(late); setLong(false) }
+    // They closed the panel, and may have copied something else since.
+    if (!there.current) return
     // Safari copies only right after a press: the next one finds the link here.
     await navigator.clipboard.writeText(links.get(id)!).then(() => { setAt("copied"); setTimeout(() => setAt(null), 1500) }, () => failed(new Error("Press it once more to copy")))
   }
+  useEffect(() => { there.current = true; if (making.has(id)) void copy(); return () => { there.current = false } }, [])
   const all: Person[] = link ? [{ name: "", answers: link.answers, here: false }, ...people] : []
+  const line = long ? "About two minutes" : link && until ? `Until ${new Date(until).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : idea!.name
   const says = at === "coming" ? "Making the link" : at === "copied" ? "Copied" : link && (link.fresh || !open) ? "Copy new link" : "Copy link"
   return (
     <div ref={unfolds} className="[--behind:var(--card)]">
       <button type="button" onClick={() => void copy()} className="tag ticket dark w-full bg-background text-start text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">
         <Bloom name={idea!.name} size={60} want={() => at === "coming" ? breathing() : link && open ? 1 : 0} />
         <span className="grid min-w-0 flex-1 grid-cols-1">
-          <bdi className="max-w-full justify-self-start truncate text-[13px] leading-5 text-muted-foreground">{idea!.name}</bdi>
+          <bdi key={line} ref={swaps} className="max-w-full justify-self-start truncate text-[13px] leading-5 text-muted-foreground">{line}</bdi>
           <span key={says} ref={swaps} className={cn("w-fit text-[17px] leading-6 font-semibold tracking-tight whitespace-nowrap", at === "coming" && "shimmer")}>{says}</span>
         </span>
         <Swap on={at === "copied"} from={<Link className="size-5!" />} to={<Check className="size-5" />} />

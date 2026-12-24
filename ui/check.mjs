@@ -44,7 +44,7 @@ const PICKS = `case "$*" in *"Where is this idea built?"*) mkdir "$HOME/picked-$
 for (const [name, does] of Object.entries({
   osascript: PICKS, zenity: PICKS, kdialog: PICKS, ssh: "exit 1", npm: "sleep 0.5",
   nomiss: `echo "$1 $PWD" >> "$HOME/.nomiss"; echo "nomiss map for this: http://127.0.0.1:${atNomiss}/#\${PWD##*/}  (live)"`,
-  cloudflared: `for a; do case $a in http*) echo "$a" > "$HOME/.door$$"; mv "$HOME/.door$$" "$HOME/.door";; esac; done; echo https://made-up.free.pinggy.net; exec cat > /dev/null`,
+  cloudflared: `for a; do case $a in http*) echo "$a" > "$HOME/.door$$"; mv "$HOME/.door$$" "$HOME/.door";; esac; done; echo Your tunnel will expire in 60 minutes. Upgrade; echo https://made-up.free.pinggy.net; exec cat > /dev/null`,
 })) writeFileSync(join(bin, name), `#!/bin/sh\n${does}\n`, { mode: 0o755 });
 
 const said = "Neighbours in one building lend each other the things they use once a year, like a drill or a ladder.";
@@ -133,7 +133,7 @@ const link = (page, id) => page.evaluate(async (id) => (await (await fetch("/api
 /** The page of whoever has that link. The tunnel leads nowhere here: they come straight to the door it would lead to. */
 async function guest(link, options) {
   const page = await fresh("a guest", options);
-  await page.goto(readFileSync(join(home, ".door"), "utf8").trim() + "/idea" + new URL(link).hash);
+  await page.goto(readFileSync(join(home, ".door"), "utf8").trim() + "/idea" + link.split("/idea")[1]);
   await page.locator("main").waitFor();
   await still(page);
   return page;
@@ -1025,8 +1025,21 @@ async function sharing() {
   const says = async (on, words) => { await on.keyboard.type(words); await on.keyboard.press("Enter"); };
   await button(page, "Share").click();
   assert.equal(await page.getByRole("dialog").locator("input").count(), 0, "the person has to write down who they let in");
+  // The first link takes its time: the ticket says so, and it is not given up when the panel closes.
+  const made = Promise.withResolvers(), asked = [];
+  await page.route("**/api/share", async (route) => { asked.push(route); await made.promise; await route.continue(); });
   await button(page, /Copy link$/).click();
+  await page.getByText("About two minutes").waitFor();
+  await still(page);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "sharing-long.png") });
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await button(page, "Share").click();
+  await button(page, /Making the link$/).waitFor();
+  made.resolve();
   const sara = await guest(await copied());
+  assert.equal(asked.length, 1, "the panel that opens again asks for another one");
+  await page.unroute("**/api/share");
   assert.doesNotMatch(await sara.evaluate(() => document.body.innerText), /drill/, "the idea is there before they are");
   await says(sara, "Sara");
   await version(sara, "Version 1, First thought");
@@ -1035,7 +1048,8 @@ async function sharing() {
   assert.doesNotMatch(await sara.evaluate(() => document.body.innerText), /With a deposit|Change it|Build it|Export/);
   await page.getByRole("list", { name: "Who has access" }).getByText("Here").waitFor();
   await button(page, /Copy link$/).click();
-  const omar = await guest(await copied());
+  await page.getByText(/^Until \d/).waitFor();
+  const omar = await guest((await copied()).replace("?", "#"));
   await says(omar, "sara");
   await omar.locator(WRONG).getByText("Someone here has that name").waitFor();
   await omar.getByLabel("Your name").fill("Omar");

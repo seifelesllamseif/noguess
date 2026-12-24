@@ -81,7 +81,7 @@ export type Project = { folder: string; name: string }
 export type Spot = { folder: string; there: boolean }
 /** Someone who was let in. */
 export type Person = { name: string; face?: string; answers: boolean; here: boolean }
-export type Around = { people: Person[]; link: { answers: boolean; /** Nobody was given it yet. */ fresh: boolean } | null; /** It leads here. */ open: boolean; heard: Heard[] }
+export type Around = { people: Person[]; link: { answers: boolean; /** Nobody was given it yet. */ fresh: boolean } | null; /** It leads here. */ open: boolean; /** When it ends by itself, if it does. */ until: number | null; heard: Heard[] }
 /** What a guest gets. */
 export type Visit = { idea: Idea; me: Omit<Person, "here">; tag: string }
 

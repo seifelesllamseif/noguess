@@ -6,7 +6,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::thread::{self, sleep};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// A noguess whose way in from the internet leads nowhere. Like the real one, what opens it goes where the settings of this computer say, unless
 /// it is told to use none. It writes down who it is and which port it leads to.
@@ -15,6 +15,7 @@ fn open(name: &str) -> Ours {
     ours.does("cloudflared", r#"case "$*" in *"--config /dev/null "*) ;; *) exit 1;; esac
 for a; do :; done
 echo "$$ ${a##*:}" >> "$HERE/dug"
+echo "Your tunnel will expire in 60 minutes. Upgrade" >&2
 echo "INF |  https://made-up.free.pinggy.net  |" >&2
 exec sleep 60"#);
     ours
@@ -50,7 +51,7 @@ fn around(ours: &Ours, id: &str) -> Value {
 /// The key of a new link, or of the one there is.
 fn invite(ours: &Ours, id: &str) -> String {
     let link = share(ours, id, "invite", "", true).unwrap();
-    let key = link.as_str().unwrap().strip_prefix("https://made-up.free.pinggy.net/idea#i=").unwrap_or_else(|| panic!("{link}"));
+    let key = link.as_str().unwrap().strip_prefix("https://made-up.free.pinggy.net/idea?i=").unwrap_or_else(|| panic!("{link}"));
     assert!(key.len() == 32 && key.bytes().all(|byte| byte.is_ascii_hexdigit()));
     key.into()
 }
@@ -109,9 +110,11 @@ fn a_guest_gets_the_idea_as_it_is_now_and_nothing_else_there_is() {
     let script = page.text().split("src=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
     assert_eq!(door(&ours, &format!("GET {script}"), "", Value::Null).header("Content-Type"), "text/javascript; charset=utf-8");
     assert_eq!(door(&ours, "GET /", "", Value::Null).header("Location"), "/idea");
-    let clear = |host: &str| { let got = common::ask(ways(&ours)[0].1, "GET /idea?x", &[("X-Forwarded-Proto", "http"), ("Host", host)], None); (got.code, got.header("Location").to_string()) };
-    assert_eq!(clear("made-up.free.pinggy.net"), (301, "https://made-up.free.pinggy.net/idea".into()), "the key after the # goes along by itself");
-    assert_eq!(clear("evil.example/@x"), (404, String::new()));
+    let clear = |what: &str, host: &str| { let got = common::ask(ways(&ours)[0].1, &format!("GET /idea{what}"), &[("X-Forwarded-Proto", "http"), ("Host", host)], None); (got.code, got.header("Location").to_string()) };
+    let key = format!("?i={}", "0".repeat(32));
+    assert_eq!(clear(&key, "made-up.free.pinggy.net"), (301, format!("https://made-up.free.pinggy.net/idea{key}")));
+    assert_eq!(clear("?i=x", "made-up.free.pinggy.net"), (301, "https://made-up.free.pinggy.net/idea".into()));
+    assert_eq!(clear("", "evil.example/@x"), (404, String::new()));
 
     fs::write(ours.at.join(format!("ideas/{id}.json")), "{").unwrap();
     let broken = door(&ours, "GET /data", &sara, Value::Null);
@@ -124,6 +127,8 @@ fn whoever_is_put_out_is_out_at_once_and_does_not_come_back_by_the_link_and_the_
     let (id, codes) = (lending(&ours), |tokens: &[&str]| tokens.iter().map(|token| code(&ours, token)).collect::<Vec<_>>());
     let link = invite(&ours, &id);
     assert_eq!((invite(&ours, &id), &around(&ours, &id)["link"]["fresh"]), (link.clone(), &json!(false)), "it is the same link for as long as it works");
+    let left = around(&ours, &id)["until"].as_u64().unwrap() / 1000 - SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    assert!((3500..=3600).contains(&left), "{left}");
     assert_eq!(share(&ours, "nowhere", "invite", "", true).unwrap_err(), "No such idea");
     let (sara, omar) = (enter(&ours, &link, "Sara"), enter(&ours, &link, "Omar"));
     assert_eq!(codes(&[&sara, &omar, &link, "", &"0".repeat(32), &sara[1..]]), [200, 200, 401, 403, 403, 403]);
@@ -318,7 +323,7 @@ fn a_way_in_that_ends_by_itself_is_opened_again_and_none_stays_open_without_us()
 fn where_no_way_in_can_be_opened_it_says_so_and_lets_nobody_in() {
     let ours = Ours::new("none");
     let id = lending(&ours);
-    let nobody = json!({ "people": [], "link": null, "open": false, "heard": [{ "by": "Omar", "about": "", "said": "OMAR SAID", "at": "1" }] });
+    let nobody = json!({ "people": [], "link": null, "open": false, "until": null, "heard": [{ "by": "Omar", "about": "", "said": "OMAR SAID", "at": "1" }] });
     assert_eq!(share(&ours, &id, "invite", "", true).unwrap_err(), "Check your connection, or install cloudflared", "there is no program for it");
     ours.does("ssh", "echo 'no route to host' >&2; exit 255");
     assert_eq!(share(&ours, &id, "invite", "", true).unwrap_err(), "Check your connection, or install cloudflared");

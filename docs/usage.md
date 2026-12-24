@@ -87,9 +87,12 @@ Under the link is who has access. Press what someone can do to have them only lo
 remove them. That ends the link too, so that they cannot come back by it: the others stay,
 and the next link you copy is a new one. Fifty people fit at one idea.
 
-The link leads to your own computer and works while noguess runs there. It goes through
-`cloudflared` if that is installed, else through `ssh`, whose way in closes after an hour.
-Neither needs an account.
+The link leads to your own computer and works while noguess runs there. With `cloudflared`
+installed it goes through Cloudflare: you get the first link once its new address is known
+everywhere, which can take two minutes and goes on when you close the panel. Without it, or when
+it fails, noguess uses `ssh` and Pinggy: at once, but it stops after an hour, at the time the
+ticket says, shows a page of theirs first and has your internet address in it. Neither needs an
+account.
 
 ## Exporting it
 

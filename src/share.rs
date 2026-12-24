@@ -73,7 +73,9 @@ pub fn invite(id: &str, answers: bool) -> Result<String, String> {
         shown.len() - 1
     });
     shown[at].fresh = false;
-    Ok(format!("{url}/idea#i={}", shown[at].link))
+    // No server gets to see what comes after a #. Pinggy shows a page of its own first, whose button does nothing at an address with one.
+    let mark = if url.ends_with("pinggy.net") { '?' } else { '#' };
+    Ok(format!("{url}/idea{mark}i={}", shown[at].link))
 }
 
 /// What someone may do from now on. Without a name, whoever has the link, and those who came by it.
@@ -105,16 +107,16 @@ pub fn remove(id: &str, name: &str) {
     });
 }
 
-/// Who came in, what whoever has the link may do, whether it leads here, and what was said. Never the link: any program on this computer can
-/// read this.
+/// Who came in, what whoever has the link may do, whether it leads here and until when, and what was said. Never the link: any program on
+/// this computer can read this.
 pub fn around(id: &str) -> Result<Value, String> {
     let heard = store::get(id)?["heard"].take();
     // Held while one is being opened: then none is open.
-    let open = WAY.try_lock().is_ok_and(|way| way.is_some());
+    let until = WAY.try_lock().ok().and_then(|way| way.as_ref().map(|way| way.until));
     let shown = held(&SHOWN);
     let here = shown.iter().find(|here| here.id == id);
     let people: Vec<Value> = here.iter().flat_map(|here| &here.guests).map(|guest| { let mut one = me(guest); one["here"] = (guest.seen.elapsed() < HERE_FOR).into(); one }).collect();
-    Ok(json!({ "people": people, "link": here.map(|here| json!({ "answers": here.answers, "fresh": here.fresh })), "open": open, "heard": list(&heard) }))
+    Ok(json!({ "people": people, "link": here.map(|here| json!({ "answers": here.answers, "fresh": here.fresh })), "open": until.is_some(), "until": until.flatten(), "heard": list(&heard) }))
 }
 
 fn me(guest: &Guest) -> Value {
@@ -149,7 +151,8 @@ fn handle(stream: &TcpStream, known: &dyn Fn(&str)) -> io::Result<()> {
     let host = request.header("host");
     // The tunnel says how a request came to it. One in the clear is sent to the safe address, and nothing of it is read.
     let answer = if request.header("x-forwarded-proto") == "http" {
-        if re!(r"^[A-Za-z0-9.-]+$").is_match(host) { Answer::bare(301).with("Location", &format!("https://{host}/idea")) } else { Answer::bare(404) }
+        let key = Some(request.asks("i")).filter(|key| re!(r"^[0-9a-f]{32}$").is_match(key)).map_or(String::new(), |key| format!("?i={key}"));
+        if re!(r"^[A-Za-z0-9.-]+$").is_match(host) { Answer::bare(301).with("Location", &format!("https://{host}/idea{key}")) } else { Answer::bare(404) }
     } else {
         match (request.method.as_str(), request.path.as_str()) {
             ("GET", "/") => Answer::bare(302).with("Location", "/idea"),

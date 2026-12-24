@@ -257,7 +257,7 @@ export const hear = () => now.idea?.heard?.some((h) => h.said) ? run("hear") : q
 const kept = (where: "localStorage" | "sessionStorage", key: string) => { try { return window[where].getItem(key) } catch { return null } }
 const keep = (where: "localStorage" | "sessionStorage", key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value) } catch { /* it is there until the page goes */ } }
 
-const link = /^#i=([0-9a-f]{32})$/.exec(location.hash)?.[1] ?? "", MINE = "noguess-in-" + link
+const link = /[#?&]i=([0-9a-f]{32})\b/.exec(location.href)?.[1] ?? "", MINE = "noguess-in-" + link
 /** A guest's own, once they said who they are. */
 let own = GUEST ? kept("localStorage", MINE) : null, tag = ""
 const mine = (token: string | null) => { own = token; keep("localStorage", MINE, token) }

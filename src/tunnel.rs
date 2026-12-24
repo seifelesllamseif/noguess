@@ -1,5 +1,5 @@
 //! The way in from the internet, as nomiss opens it: a program that carries what comes to its address to a port here.
-use crate::helpers::{cut, tell};
+use crate::helpers::{cut, now_ms, tell};
 use crate::run::{find, start};
 use std::io::{self, BufRead, BufReader};
 use std::net::UdpSocket;
@@ -13,12 +13,16 @@ use std::time::{Duration, Instant};
 pub struct Way {
     pub url: String,
     pub id: u32,
+    /// When it closes by itself, if it said so.
+    pub until: Option<u64>,
     _leash: Option<ChildStdin>,
 }
 
 const PATIENCE: Duration = Duration::from_secs(20);
-/// Where that server cannot be asked, this long is enough.
-const NAMED_BY: Duration = Duration::from_secs(40);
+/// A new name is there after half a minute, or after two and a half.
+const NAMED_BY: Duration = Duration::from_secs(180);
+/// Where nobody can be asked whether it is.
+const UNHEARD: Duration = Duration::from_secs(60);
 
 /// Opens one to `port`. Which computers ssh knows by then stays in `ours`. `gone` is told when it ends by itself.
 pub fn dig(port: u16, ours: &Path, gone: fn(u32)) -> Result<Way, String> {
@@ -56,13 +60,14 @@ fn open(program: &mut Command, gone: fn(u32)) -> Result<Way, String> {
         gone(id);
         let _ = leash.wait();
     });
-    let (since, mut url, mut last) = (Instant::now(), None, "it said nothing".to_string());
+    let (since, mut url, mut until, mut last) = (Instant::now(), None, None, "it said nothing".to_string());
     while let Ok(line) = lines.recv_timeout(PATIENCE.saturating_sub(since.elapsed())) {
+        until = until.or_else(|| re!(r"expire in (\d{1,4}) minutes").captures(&line)?[1].parse::<u64>().ok().map(|minutes| now_ms() + minutes * 60_000));
         url = url.or_else(|| address(&line));
         // cloudflared has its address before anything answers there.
         if let Some(url) = url.take_if(|url| !url.ends_with("trycloudflare.com") || line.contains("Registered tunnel connection")) {
-            if url.ends_with("trycloudflare.com") { wait_for_name(&url) }
-            return Ok(Way { url, id, _leash: held });
+            if url.ends_with("trycloudflare.com") && !named(&url, ("kevin.ns.cloudflare.com", 53)) { return Err("that its new address did not come to be known".into()) }
+            return Ok(Way { url, id, until, _leash: held });
         }
         if !line.is_empty() { last = line }
     }
@@ -73,9 +78,9 @@ fn address(line: &str) -> Option<String> {
     re!(r"https://[a-z0-9-]+(\.trycloudflare\.com|\.free\.pinggy\.net)").find(line).map(|found| found.as_str().to_string()).filter(|url| !url.contains("//api."))
 }
 
-/// Until the new name is known. Whoever asks for it before that is told for a minute that there is no such place, so its own server is asked,
-/// which nobody else hears of.
-fn wait_for_name(url: &str) {
+/// Waits until the new name is known, and says whether it is. Whoever asks for it before that is told for a minute that there is no such
+/// place, so its own server is asked, which nobody else hears of.
+fn named(url: &str, server: (&str, u16)) -> bool {
     // One question for its address, as RFC 1035 has it.
     let mut question = vec![7, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
     for part in url.trim_start_matches("https://").split('.') {
@@ -86,12 +91,40 @@ fn wait_for_name(url: &str) {
     let is_there = || -> io::Result<bool> {
         let socket = UdpSocket::bind(("0.0.0.0", 0))?;
         socket.set_read_timeout(Some(Duration::from_secs(1)))?;
-        socket.connect(("kevin.ns.cloudflare.com", 53))?;
+        socket.connect(server)?;
         socket.send(&question)?;
         let mut answer = [0; 512];
         // The seventh and eighth byte count the answers.
         Ok(socket.recv(&mut answer)? > 12 && answer[6..8] != [0, 0])
     };
-    let since = Instant::now();
-    while since.elapsed() < NAMED_BY && !is_there().unwrap_or(false) { thread::sleep(Duration::from_millis(500)) }
+    let (since, mut heard) = (Instant::now(), false);
+    loop {
+        let there = is_there();
+        if matches!(there, Ok(true)) { return true }
+        heard |= there.is_ok();
+        if since.elapsed() > if heard { NAMED_BY } else { UNHEARD } { return !heard }
+        thread::sleep(Duration::from_millis(500));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_name_is_asked_for_until_it_is_there() {
+        let server = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let answers = thread::spawn(move || {
+            let mut packet = [0; 512];
+            for known in [0, 1] {
+                let (read, from) = server.recv_from(&mut packet).unwrap();
+                assert_eq!(&packet[12..read], b"\x0aquiet-tree\x07example\0\0\x01\0\x01");
+                packet[7] = known;
+                server.send_to(&packet[..read], from).unwrap();
+            }
+        });
+        assert!(named("https://quiet-tree.example", ("127.0.0.1", port)));
+        answers.join().unwrap();
+    }
 }

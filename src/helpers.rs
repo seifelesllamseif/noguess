@@ -97,7 +97,10 @@ pub fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// This moment, as a browser writes it: 2026-12-20T09:00:00.000Z.
 pub fn now() -> String {
-    written(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64))
+    written(now_ms())
+}
+pub fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
 }
 
 fn written(ms: u64) -> String {
