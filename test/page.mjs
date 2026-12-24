@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as serve } from "node:http";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "playwright-core";
@@ -1045,11 +1045,14 @@ const CHECKS = {
   phone: () => screens("phone", small(390)), narrow: () => screens("narrow", { ...small(320), colorScheme: "dark" }),
   keyboard, fading, kept, going, halves, quiet, turning, pulling, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, starting,
 };
-const asked = process.argv.slice(2), failed = [];
-await Promise.all(Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name)).map(async ([name, check]) => {
-  const since = Date.now();
-  try { await check(); console.log(`ok      ${name} (${((Date.now() - since) / 1000).toFixed(1)}s)`); }
-  catch (e) { failed.push(name); console.log(`FAILED  ${name}: ${e.message}`); }
+const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name));
+// As many at once as this computer has cores: more of them only wait for each other, until one takes too long.
+await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+  for (let next; (next = left.pop());) {
+    const [name, check] = next, since = Date.now();
+    try { await check(); console.log(`ok      ${name} (${((Date.now() - since) / 1000).toFixed(1)}s)`); }
+    catch (e) { failed.push(name); console.log(`FAILED  ${name}: ${e.message}`); }
+  }
 }));
 await browser.close();
 end(failed.length ? 1 : 0);
