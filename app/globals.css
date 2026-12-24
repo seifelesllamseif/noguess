@@ -1,162 +1,250 @@
-/* nomiss's look, so that the two feel like one family: its greys, green, blue and amber, panels that float over a ground of dots. */
+@import "tailwindcss" source("../ui");
+@import "tw-animate-css";
+
+/* What the parts in ui/parts say of themselves, as shadcn's own sheet names it. */
+@custom-variant dark (&:is(.dark *));
+@custom-variant data-open { &:where([data-open]:not([data-open="false"])) { @slot; } }
+@custom-variant data-closed { &:where([data-closed]:not([data-closed="false"])) { @slot; } }
+@custom-variant data-active { &:where([data-active]:not([data-active="false"])) { @slot; } }
+@custom-variant data-disabled { &:where([data-disabled]:not([data-disabled="false"])) { @slot; } }
+@custom-variant data-horizontal { &:where([data-orientation="horizontal"]) { @slot; } }
+@custom-variant data-vertical { &:where([data-orientation="vertical"]) { @slot; } }
+
+@theme inline {
+  --ease-spring: cubic-bezier(0.2, 0.1, 0.3, 1);
+  /* The film's own spring (ui/film/flower.ts): a little past where it goes, and back. */
+  --ease-swing: linear(0, 0.038, 0.131, 0.254, 0.388, 0.52, 0.641, 0.747, 0.835, 0.904, 0.957, 0.995, 1.021, 1.036, 1.044, 1.046, 1.044, 1.04, 1.034, 1.028, 1.022, 1.016, 1.011, 1.007, 1.004, 1.002, 1, 0.999, 1);
+  --font-sans: var(--inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--foreground);
+  --color-sidebar-accent: var(--muted);
+  --color-sidebar-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* nomiss's colours: no accent, colour only in a mark that means something. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(oklch(.985 0 0), oklch(.145 0 0));
-  --dot: light-dark(oklch(0 0 0 / 14%), oklch(1 0 0 / 13%));
-  --panel: light-dark(#fff, oklch(.185 0 0));
-  --field: light-dark(oklch(.965 0 0), oklch(.245 0 0));
-  --edge: light-dark(oklch(0 0 0 / 11%), oklch(1 0 0 / 13%));
-  --ink: light-dark(oklch(.145 0 0), oklch(.985 0 0));
-  --soft: light-dark(oklch(.48 0 0), oklch(.72 0 0));
-  --main: light-dark(oklch(.205 0 0), oklch(.94 0 0));
-  --good: light-dark(#15803d, #4ade80);
-  --web: light-dark(#2563eb, #60a5fa);
-  --doubt: light-dark(#a8470a, #f5a524);
-  --bad: light-dark(#b91c1c, #f87171);
-  --ease: cubic-bezier(.2, .9, .3, 1);
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.54 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.6 0 0);
+  --success: var(--color-green-700);
+  --warning: var(--color-amber-700);
+  --destructive: oklch(0.577 0.245 27.325);
+  --radius: 0.625rem;
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: radial-gradient(circle, var(--dot) .8px, transparent 1.1px) 0 0 / 22px 22px var(--bg); background-attachment: fixed; color: var(--ink); font: 14.5px/1.5 var(--inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
-ul, .tree ol { list-style: none; }
-p, li { overflow-wrap: anywhere; }
-h1, h2, h3, b { font-weight: 600; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.soft, small { color: var(--soft); }
-small { font-size: 12.5px; }
-a { color: var(--web); text-underline-offset: 2px; }
-code { font-size: .92em; background: var(--field); border-radius: 5px; padding: .1em .35em; overflow-wrap: anywhere; }
-:focus-visible { outline: 2px solid var(--web); outline-offset: 1px; }
-
-button, select { font: inherit; font-weight: 500; color: var(--soft); background: none; border: 0; border-radius: 9px; padding: 6px 10px; cursor: pointer; transition: background .15s, color .15s; }
-button:hover:not(:disabled), select:hover:not(:disabled), button[aria-pressed="true"], [aria-current="true"] { background: var(--field); color: var(--ink); }
-button:disabled, select:disabled { opacity: .5; cursor: default; }
-button.main { background: var(--main); color: var(--bg); padding: 7px 14px; white-space: nowrap; }
-button.main:disabled { background: var(--field); color: var(--soft); opacity: 1; }
-button.main:hover:not(:disabled) { background: var(--main); color: var(--bg); opacity: .88; }
-button.main:active:not(:disabled) { transform: scale(.98); }
-button.line { color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
-button.link { padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; background: none; }
-input, textarea { font: inherit; color: inherit; width: 100%; background: var(--field); border: 0; border-radius: 9px; padding: 8px 11px; }
-::placeholder { color: var(--soft); opacity: 1; }
-
-.shell { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 23.5rem; gap: 12px; padding: 12px; height: 100dvh; }
-.shell.new { grid-template-columns: 17rem minmax(0, 1fr); }
-.panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 1px 2px light-dark(#0000000a, #0006), 0 10px 30px -12px light-dark(#0000001f, #000a); }
-
-nav { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-.top { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--edge); }
-h1 { display: flex; align-items: center; gap: 9px; font-size: 15px; }
-.menu { display: none; }
-.lists { overflow-y: auto; padding: 6px 8px; flex: 1; }
-.lists section { padding: 6px 0 12px; }
-.head { display: flex; align-items: center; justify-content: space-between; padding-inline-start: 8px; margin-bottom: 4px; }
-.head h2 { font-size: 13.5px; }
-.head button, .head select { font-size: 13px; padding: 4px 8px; }
-.head select { width: 6.2rem; }
-.row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; width: 100%; text-align: start; padding: 7px 8px; }
-.row span, .tree li span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree { position: relative; }
-.tree svg { position: absolute; inset: 0 auto auto 0; pointer-events: none; z-index: 1; overflow: visible; }
-.tree path { fill: none; stroke: color-mix(in oklab, var(--soft), transparent 45%); stroke-width: 1.5; }
-.tree circle { fill: var(--soft); stroke: var(--panel); stroke-width: 2.5; }
-.tree circle.here { fill: var(--ink); }
-.tree li button { font-variant-numeric: tabular-nums; display: flex; width: 100%; height: 36px; gap: 7px; align-items: center; text-align: start; }
-
-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; align-items: center; gap: 10px; }
-.stage { flex: 1; min-height: 0; width: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: 8px 12px 24px; mask: linear-gradient(#000 calc(100% - 28px), transparent); }
-.stage::before, .stage::after { content: ""; margin: auto; }
-article { width: 100%; max-width: 39rem; margin-top: 26px; }
-article h2 { font-size: clamp(22px, 2.2vw, 28px); line-height: 1.2; letter-spacing: -.022em; text-align: center; text-wrap: balance; margin-bottom: 12px; }
-article > .soft { text-align: center; margin-bottom: 10px; }
-.text { width: fit-content; margin-inline: auto; font-size: 16px; line-height: 1.62; white-space: pre-wrap; }
-ins { color: var(--good); text-decoration: none; background: color-mix(in oklab, var(--good), transparent 88%); border-radius: 4px; }
-del { color: var(--bad); opacity: .85; }
-
-.flower { position: relative; height: clamp(210px, 37vh, 380px); aspect-ratio: 36 / 48; margin-top: 44px; flex: none; }
-.new main { justify-content: center; padding-bottom: 6vh; }
-.new .stage { flex: 0 1 auto; mask: none; }
-.new .flower { height: clamp(150px, 24vh, 230px); margin-top: 0; }
-.flower svg { width: 100%; height: 100%; overflow: visible; display: block; }
-.flower path.line { fill: color-mix(in oklab, var(--panel), transparent 25%); stroke: var(--ink); stroke-width: .42; stroke-linejoin: round; }
-.flower path.full { fill: var(--ink); transition: transform .9s var(--ease); }
-.flower circle { fill: var(--ink); }
-.flower g[transform] > .one { transition: opacity .25s; }
-.flower .dim { opacity: .28; }
-.flower:has(.name) svg > g > g { cursor: pointer; }
-.working .one { animation: breathe 1.7s ease-in-out infinite; }
-@keyframes breathe { 50% { opacity: .3; transform: translateY(-1.1px); } }
-.name { position: absolute; translate: 0 -50%; padding: 5px 9px; width: max-content; max-width: 11.5rem; line-height: 1.25; color: var(--ink); text-align: start; animation: in .5s var(--ease) both; }
-.name small { display: block; font-weight: 400; margin-top: 2px; }
-.name.left { text-align: end; }
-.name.above { translate: -50% -100%; text-align: center; }
-@keyframes in { from { opacity: 0; } }
-
-.say { width: 100%; max-width: 43rem; padding: 6px; }
-.say:focus-within { border-color: color-mix(in oklab, var(--ink), transparent 60%); }
-.say textarea { display: block; background: none; resize: none; field-sizing: content; max-height: 32vh; padding: 9px 11px; font-size: 15.5px; }
-.say textarea:focus-visible { outline: 0; }
-.new .say textarea { min-height: 7.5rem; }
-.bar { display: flex; align-items: center; gap: 4px; min-height: 35px; }
-.ways { display: flex; flex-wrap: wrap; }
-.bar > :last-child { margin-inline-start: auto; }
-.doing { padding-inline-start: 11px; color: var(--soft); }
-.doing:empty { display: none; }
-.doing time { font-variant-numeric: tabular-nums; }
-.error { color: var(--bad); }
-.error.panel { width: 100%; max-width: 43rem; padding: 9px 14px; }
-
-aside { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.tools { display: flex; justify-content: space-between; padding: 7px; }
-.details { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.tabs { display: flex; gap: 2px; padding: 7px; border-bottom: 1px solid var(--edge); }
-.scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 22px; animation: in .25s; }
-.scroll:focus-visible { outline-offset: -2px; border-radius: 0 0 16px 16px; }
-.scroll > .line { align-self: start; }
-.scroll h3 { font-size: 14.5px; margin-bottom: 7px; }
-.scroll section > p + p, .scroll section > p + button { margin-top: 8px; }
-.scroll li + li { margin-top: 13px; }
-.next { background: var(--field); border-radius: 11px; padding: 12px 14px; }
-.next ol { padding-inline-start: 1.2em; }
-.next li + li { margin-top: 6px !important; }
-.from { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; min-height: 26px; }
-.from span { font-weight: 500; }
-.from button { font-size: 13px; padding: 2px 8px; margin-inline-start: auto; color: var(--ink); }
-.petal { vertical-align: -.17em; margin-inline-end: 6px; }
-.said { color: var(--good); } .found { color: var(--web); } .guess { color: var(--doubt); }
-legend { font-weight: 600; padding: 0; margin-bottom: 9px; overflow-wrap: anywhere; }
-.option { display: block; width: 100%; text-align: start; color: var(--ink); font-weight: 400; box-shadow: inset 0 0 0 1px var(--edge); margin-bottom: 6px; padding: 8px 11px; }
-.option[aria-pressed="true"], .option[aria-pressed="true"]:hover:not(:disabled) { background: var(--main); color: var(--bg); }
-.unsure { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 13px; color: var(--soft); margin-top: 6px; }
-.unsure button { font-size: 13px; padding: 4px 7px; }
-.unsure span { margin-inline-end: 2px; }
-.foot { position: sticky; bottom: -16px; margin: auto -16px -16px; padding: 12px 16px; background: var(--panel); border-top: 1px solid var(--edge); display: grid; }
-
-dialog { color: inherit; width: min(44rem, calc(100vw - 24px)); padding: 0; margin: auto; overflow: hidden; }
-dialog:has(form) { width: min(28rem, calc(100vw - 24px)); }
-dialog::backdrop { background: light-dark(#fff9, #000b); backdrop-filter: blur(6px); }
-dialog form { padding: 20px; display: grid; gap: 14px; }
-dialog h2 { font-size: 18px; }
-dialog label { font-weight: 500; }
-dialog input { margin-top: 6px; font-weight: 400; }
-.end { display: flex; justify-content: end; gap: 6px; }
-.become { display: block; width: 100%; height: min(25rem, 55vh); }
-.done { padding: 0 24px 24px; text-align: center; display: grid; gap: 6px; justify-items: center; animation: in .6s 2s both; }
-.done button { margin-top: 12px; }
-
-@media (max-width: 78rem) { .name { max-width: 8.6rem; } .shell { grid-template-columns: 14.5rem minmax(0, 1fr) 20.5rem; } .shell.new { grid-template-columns: 14.5rem minmax(0, 1fr); } }
-@media (max-width: 66rem) {
-  .shell, .shell.new { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }
-  .menu { display: block; margin: -4px; }
-  nav:not([data-open="true"]) .lists { display: none; }
-  .stage { overflow: visible; mask: none; }
-  main { display: contents; }
-  aside { display: contents; }
-  .tools { order: 1; } .details { order: 2; flex: none; } .scroll { overflow: visible; } .foot { position: static; }
-  .say { order: 3; position: sticky; bottom: 12px; margin-top: auto; align-self: center; }
-  .error.panel { align-self: center; }
-  .flower { height: 240px; }
-  .name { font-size: 13px; padding: 4px 6px; max-width: min(9.5rem, 27vw); }
-  .name.above { max-width: none; }
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --success: var(--color-green-500);
+  --warning: var(--color-amber-500);
+  --destructive: oklch(0.704 0.191 22.216);
 }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; }
+  body { @apply bg-background text-foreground; }
+  /* Tabs in one place: the one that goes stays while it fades. In this layer, where Tailwind's own rule for `hidden` wins over any class. */
+  .stacked > [hidden] { display: block !important; }
+  button:not(:disabled), [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="switch"], [role="radio"], a[href], summary, label:has(:enabled) { cursor: pointer; }
+  [aria-disabled="true"], button:disabled { cursor: not-allowed; }
+  [data-grabbing] * { cursor: grabbing; }
+}
+
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+/* Glass, on unless Settings says otherwise: what stands over the canvas lets it through, blurred, lit along its top edge and rim. */
+[data-glass] { --glass-rim: rgb(255 255 255 / 0.75); --glass-edge: rgb(0 0 0 / 0.06); --glass-sheen: rgb(255 255 255 / 0.5); --glass-shade: rgb(0 0 0 / 0.12); --glass-fill: rgb(0 0 0 / 0.05); }
+/* What shows through makes light glass a little darker, so grey text is a little darker too, to keep AA. */
+[data-glass]:not(.dark) { --muted-foreground: oklch(0.5 0 0); }
+[data-glass].dark { --glass-rim: rgb(255 255 255 / 0.22); --glass-edge: rgb(255 255 255 / 0.08); --glass-sheen: rgb(255 255 255 / 0.07); --glass-shade: rgb(0 0 0 / 0.5); --glass-fill: rgb(255 255 255 / 0.07); }
+[data-glass] :is(aside, header, section, #above > *, .behind, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover) {
+  background-color: color-mix(in oklab, var(--card) var(--here, var(--solid)), transparent);
+  background-image: linear-gradient(160deg, var(--glass-sheen), transparent 38%, transparent 70%, color-mix(in oklab, var(--glass-sheen) 50%, transparent));
+  -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge), inset 0 -1px 0 color-mix(in oklab, var(--glass-rim) 30%, transparent), 0 12px 40px -12px var(--glass-shade);
+}
+/* What is read in, over a flower as dark as ours, lets less through; so do a menu over it, and all that covers the map on a phone. */
+[data-glass] [role="dialog"], [data-glass]:has([role="dialog"]) [role="menu"] { --here: calc(80% + var(--solid) * 0.2); }
+@media (width < 40rem) { [data-glass] :is(aside, #above > *, [role="menu"]) { --here: calc(80% + var(--solid) * 0.2); } }
+[data-glass] :is(aside, header, section, [role="dialog"], [role="menu"]) :is(.bg-muted, .bg-sidebar-accent), [data-glass].dark :is(aside, [role="dialog"]) .dark\:bg-input { background-color: var(--glass-fill); }
+/* While a new theme rains down behind them, they let nothing through: what they say stays readable. */
+@property --solid { syntax: "<percentage>"; inherits: true; initial-value: 30%; }
+[data-raining] { --solid: 100% !important; transition: --solid 0.2s ease-out; }
+@media (prefers-reduced-transparency: reduce) { [data-glass] :is(.bg-sidebar, .bg-popover) { background-color: var(--card) !important; background-image: none !important; backdrop-filter: none !important; } }
+
+/* The opacity slider, as the system's own: a thick track whose fill ends round, the end being the knob, in the colour of the fill. */
+.range { -webkit-appearance: none; appearance: none; height: 1.5rem; border-radius: 999px; cursor: pointer; outline: none;
+  --fill: calc(var(--p) * (100% - 1.5rem) + 0.75rem);
+  background: linear-gradient(to right, var(--foreground) var(--fill), color-mix(in oklab, var(--muted-foreground) 30%, transparent) var(--fill)); }
+.range::-webkit-slider-runnable-track { height: 1.5rem; background: transparent; }
+.range::-moz-range-track { height: 1.5rem; background: transparent; }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--foreground); }
+.range::-moz-range-thumb { width: 1.5rem; height: 1.5rem; border: 0; border-radius: 999px; background: var(--foreground); }
+.range:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+.bg-dots { background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 14%, transparent) 1px, transparent 1.3px); }
+.bg-noise::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.22;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.card-in { animation: card-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+/* A name that waits for its room is not shortened. */
+[data-growing] .truncate { text-overflow: clip; }
+/* What was taken away, while it fades (ui/motion.ts). */
+.leaving { position: absolute; pointer-events: none; }
+.leaving > * { position: relative; inset: auto !important; margin: 0; translate: none; height: 100%; }
+.leaving > bdi { display: block; }
+.leaving, .leaving * { animation: none !important; }
+.shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .card-in, .shimmer, .runs, .draws, .string, .way, .turn, .flower * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas { transition: none !important; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
+
+/* The map: its cards, its ground and the view of it move as one, for as long as TIME in ui/world.tsx says. */
+/* A fade of its own: `animate-in` would bring the map in from the corner too. */
+.world { animation: appears 0.3s ease-out; }
+@keyframes appears { from { opacity: 0; } }
+.node { transition: left 0.48s var(--ease-spring), top 0.48s var(--ease-spring), width 0.48s var(--ease-spring), height 0.48s var(--ease-spring), border-radius 0.48s var(--ease-spring), border-color 0.15s ease-out, box-shadow 0.3s ease-out, opacity 0.15s ease-out var(--gone, 0s); }
+.world[data-alone] .node[data-before] { opacity: 0; pointer-events: none; --gone: 0.2s; }
+.world[data-set] .bloom, .world[data-anim] { transition: transform 0.48s var(--ease-spring); }
+.canvas[data-anim] { transition: background-position 0.48s var(--ease-spring), background-size 0.48s var(--ease-spring); }
+/* A direction hangs from its version like a tag: the string comes down, the tag swings out at its end, and turns about it. */
+.string { animation: string 0.26s ease-out calc(var(--late) + var(--i) * 0.07s) backwards; }
+@keyframes string { from { clip-path: inset(0 0 100%); } }
+.way { perspective: 56rem; perspective-origin: top; }
+.turn { height: 100%; pointer-events: none; transform-origin: top; transform-style: preserve-3d; transition: transform 0.75s var(--ease-swing); animation: hangs 0.85s var(--ease-swing) calc(var(--late) + 0.08s + var(--i) * 0.07s) backwards; }
+@keyframes hangs { from { rotate: x -90deg; } }
+/* The handle that takes a direction (ui/go.tsx), on a way that is dashed, as all is that could be. Ink follows it, and the tag leans on its string. */
+@property --pull { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --lean { syntax: "<number>"; inherits: true; initial-value: 0; }
+.turn { rotate: calc(var(--lean) * -3deg); }
+/* It shows once that it can be pulled, as the tag has come to rest. */
+.way { animation: peeks 0.7s var(--ease-spring) calc(var(--late) + 0.7s + var(--i) * 0.09s); }
+@keyframes peeks { 35% { --pull: 0.04; } }
+.pull { --x: calc(max(0, var(--pull)) * (var(--room) - 1.75rem)); }
+.pull > * { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none; }
+/* Home too fast, it is pressed against its wall. */
+.pull .ink { width: var(--room); clip-path: inset(0 calc(100% - 1.75rem - var(--x)) 0 0 round var(--radius-md)); scale: calc(1 + min(0, var(--pull)) * 0.6) 1; transform-origin: left; }
+/* What it says goes out of sight softly under the arrow. */
+.pull .ink svg { position: absolute; top: 0; left: -1rem; width: 2.75rem; height: 100%; padding: 0.375rem 0.375rem 0.375rem 1.375rem; translate: var(--x); background: linear-gradient(90deg, transparent, var(--primary) 1rem); }
+.pull .road { left: calc(100% + 0.25rem); width: calc(var(--room) - 100% - 0.25rem); clip-path: inset(0 100% 0 0); transition: clip-path 0.35s var(--ease-spring);
+  background: linear-gradient(90deg, var(--dash) 50%, transparent 0) 0 50% / 10px 1.5px repeat-x content-box; --dash: color-mix(in oklab, var(--muted-foreground) 45%, transparent); padding-inline-end: 2.125rem; }
+.pull .road::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 1.75rem; border: 1px dashed var(--ring); border-radius: var(--radius-md); }
+.pull:is(:focus-visible, [data-held], [data-went]) .road { clip-path: inset(0); }
+.pull[data-held] { cursor: grabbing; }
+@media (hover: hover) { .pull:hover .road { clip-path: inset(0); } .pull:hover::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--room); } }
+.side { position: absolute; inset: 0; backface-visibility: hidden; }
+.turn[data-over], .side + .side { transform: rotateY(180deg); }
+/* A line to what is still being made. It comes as the others do (LINE in ui/world.tsx), and need not come again once that is made. */
+.runs { animation: enter 0.2s ease 0.3s backwards, runs 0.7s linear infinite; }
+@keyframes runs { to { stroke-dashoffset: -10; } }
+/* The tree of versions in the sidebar. */
+.node-dot { transform-box: fill-box; transform-origin: center; transition: scale 0.3s var(--ease-spring), fill 0.3s ease-out; }
+.draws { stroke-dasharray: 1; animation: draws 0.6s var(--ease-spring) both; }
+@keyframes draws { from { stroke-dashoffset: 1; } }
+/* What is new in a version is marked line by line, as with a pen, for as long as it takes to see it. */
+@property --mark { syntax: "<color>"; inherits: false; initial-value: transparent; }
+.fresh { --mark: color-mix(in oklab, var(--success) 24%, transparent); background: linear-gradient(var(--mark), var(--mark)) 0 0 / 0 100% no-repeat; animation: marks 0.7s ease-out calc(0.4s + min(var(--i), 10) * 0.08s) forwards, clears 2.8s ease-out 5s forwards; }
+.fresh:dir(rtl) { background-position: 100% 0; }
+@keyframes marks { to { background-size: 100% 100%; } }
+@keyframes clears { to { --mark: transparent; } }
+/* A list that goes on fades out where it is cut. The row one is at is brought clear of that. */
+.goes-on { scroll-padding-block: 1.75rem; }
+@property --above { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --under { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .goes-on { mask-image: linear-gradient(transparent, #000 var(--above), #000 calc(100% - var(--under)), transparent); animation: above 1s linear both, under 1s linear both; animation-timeline: scroll(self); animation-range: 0 1.75rem, calc(100% - 1.75rem) 100%; }
+  @keyframes above { to { --above: 1.75rem; } }
+  @keyframes under { from { --under: 1.75rem; } }
+}
+
+/* The flower. Small, a guess is a pale petal; with room, an outline that fills from its foot. */
+.leaf { transition: scale 0.5s var(--ease-swing); }
+.leaf > * { transition: opacity 0.45s var(--ease-spring), transform 0.7s var(--ease-swing); transition-delay: 0s, calc(var(--i, 0) * 0.07s + var(--wait, 0.1s)); }
+.dot { transform-box: fill-box; transform-origin: center; }
+/* The first one a person sees grows out of its middle. From then on, a wave goes through the petals of the one that opens, and ends in the dot. */
+.world[data-first] .flower[data-open]:not(.sign) .petal { animation: grows 0.85s var(--ease-swing) calc(var(--i) * 0.06s + 0.1s) backwards; }
+.world:not([data-first]) .flower[data-open]:not(.sign, [data-working]) .leaf { animation: wave 0.6s ease-in-out calc(var(--i) * 0.06s + 0.2s); }
+.flower[data-open] .dot { animation: lands 0.5s ease-in-out calc(var(--wait, 0.1s) + 0.55s); }
+@keyframes grows { from { scale: 0; } }
+@keyframes wave { 40% { scale: 1.06; } }
+@keyframes lands { 45% { scale: 1.28; } }
+.leaf .pale { opacity: 0.3; }
+.leaf[data-none] .pale { opacity: 0.14; }
+.leaf .line { fill: none; stroke: currentColor; stroke-width: 0.26; opacity: 0; }
+.leaf[data-none] .line { stroke-dasharray: 0.7 0.7; }
+[data-open] .leaf .pale { opacity: 0.06; }
+[data-open] .leaf .line { opacity: 1; }
+[data-open] .leaf[data-none] .line { opacity: 0.45; }
+.petal { transition: opacity 0.2s ease-out; }
+.flower[data-picked] > g > .petal:not([data-lit]) { opacity: 0.3; }
+.petal[data-lit] .leaf { scale: 1.06; }
+@media (hover: hover) { .petal[class*="pointer"]:hover .leaf { scale: 1.06; } }
+.sign .leaf .line { stroke-width: 1.05; }
+.sign .leaf[data-none] .line { stroke-dasharray: 1.6 1.5; }
+.flower[data-working] .leaf { animation: breathe 1.7s ease-in-out calc(var(--i) * 0.13s) infinite; }
+@keyframes breathe { 45% { transform: scale(0.72); opacity: 0.4; } }
+
+/* Each part of an icon moves about its own middle; what turns, about the icon's. */
+.drawn [data-m] { transform-box: fill-box; transform-origin: center }
+.drawn :is([data-m="turn"], [data-m="half"], [data-m="back"]) { transform-box: view-box }
+.drawn:not([class*="size-"]) { width: 1.125rem; height: 1.125rem }
+.lucide { stroke-width: 2 }
+/* Sharp or round, the boxes and the icons are always the same: one drawing with two kinds of ends. */
+[data-corners="sharp"] {
+  --radius: 0.1875rem;
+  & .rounded-full, & .rounded-4xl { border-radius: 2px }
+  & rect { rx: 1px }
+  & .lucide { stroke-linecap: square; stroke-linejoin: miter }
+}
+[data-corners="round"] .drawn { stroke-width: 1.75; overflow: visible }
+[data-corners="round"] .drawn * { stroke-linecap: round; stroke-linejoin: round }
+[data-corners="round"] .drawn [fill] { stroke: currentColor; stroke-width: 1 }

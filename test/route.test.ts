@@ -49,6 +49,15 @@ test("an invented link is dropped, and a second search keeps what the first foun
   assert.deepEqual(idea.versions[1].research.others.map((o: any) => o.url), ["https://two.example", "https://one.example/a/"]);
 });
 
+test("a direction names only parts there are, and becomes a version under its own name", async () => {
+  const { id } = await create("One");
+  const turned = await act(id, { do: "turn", v: 1 }, { directions: [{ title: "Ask, never list", change: "c", text: "é", parts: ["what", "what", "constructor", "price", "risk"] }, { title: "Without a text", change: "c" }] });
+  assert.deepEqual(turned.versions[0].directions.map((d: any) => [d.title, d.parts]), [["Ask, never list", ["what", "risk"]]]);
+  const taken = await act(id, { do: "take", v: 1, n: 0 }, { title: "Another name", text: "é", points: [{ part: "constructor", text: "x", basis: "guess" }, { part: "who", text: "y", basis: "guess" }] });
+  assert.equal(taken.versions[1].title, "Ask, never list");
+  assert.deepEqual(taken.versions[1].sheet.points.map((p: any) => p.part), ["who"]);
+});
+
 test("a reply without the idea in it changes nothing", async () => {
   const { id } = await create("One");
   await assert.rejects(act(id, { do: "say", v: 1, said: "more" }, { note: "é" }), /Nothing was changed/);

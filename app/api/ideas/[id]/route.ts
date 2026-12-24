@@ -1,4 +1,4 @@
-import { STATES, add, grow, list, research, text, version, type Idea, type Open, type State, type Word } from "../../../../lib/idea.ts";
+import { STATES, add, confirm, grow, list, research, text, version, type Idea, type Open, type State, type Word } from "../../../../lib/idea.ts";
 import { hand } from "../../../../lib/handover.ts";
 import { stream } from "../../../../lib/run.ts";
 import { change, get } from "../../../../lib/store.ts";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_: Request, { params }: Ctx) {
-  try { return Response.json(await get((await params).id)); }
+  try { return Response.json({ data: await get((await params).id) }); }
   catch (e) { return Response.json({ error: (e as Error).message }, { status: 404 }); }
 }
 
@@ -19,9 +19,9 @@ export async function POST(req: Request, { params }: Ctx) {
   return stream(async (signal): Promise<Idea> => {
     const idea = await get(id), v = version(idea, Number(body.v)), found = research(idea, v);
     // The model works on what was read above; what it made goes into the idea as it is by then.
-    const grown = async (news: string, words: Word[], also: (i: Idea) => void = () => {}) => {
+    const grown = async (news: string, words: Word[], also: (i: Idea) => void = () => {}, title?: string) => {
       const { name, made } = await fold(v, news, words, found, signal);
-      return change(id, (i) => { also(i); return grow(i, version(i, v.id), made, name); });
+      return change(id, (i) => { also(i); return grow(i, version(i, v.id), title ? { ...made, title } : made, name); });
     };
     switch (body.do) {
       case "read": {
@@ -48,13 +48,13 @@ export async function POST(req: Request, { params }: Ctx) {
           now.filter((a) => a.said).map((a) => ({ asked: a.q, said: a.said })), keep);
       }
       case "turn": {
-        const ways = await directions(v, text(body.said), found, signal);
+        const ways = await directions(v, found, signal);
         return change(id, (i) => { version(i, v.id).directions = ways; });
       }
       case "take": {
         const way = v.directions?.[Number(body.n)];
         if (!way) throw new Error("That direction is not there any more.");
-        return grown(`They chose this direction: ${way.change}\n${way.text}`, [{ asked: "Which direction?", said: way.change }]);
+        return grown(`They chose this direction: ${way.change}\n${way.text}`, [{ asked: "Which direction?", said: way.change }], undefined, way.title);
       }
       case "look": {
         const seen = await look(idea, v, signal);
@@ -65,12 +65,7 @@ export async function POST(req: Request, { params }: Ctx) {
         return grown("Work in what the research found: correct what it shows to be wrong, and say how the idea differs from what exists.", []);
       }
       case "confirm":
-        return change(id, (i) => {
-          const at = version(i, v.id), point = at.sheet?.points[Number(body.n)];
-          if (!point || point.text !== body.text) throw new Error("That line changed meanwhile.");
-          point.basis = "said";
-          at.words.push({ asked: "Is this right?", said: point.text });
-        });
+        return change(id, (i) => confirm(version(i, v.id), Number(body.n), body.text, body.on !== false));
       case "go":
         return change(id, (i) => { i.current = v.id; });
       case "state":

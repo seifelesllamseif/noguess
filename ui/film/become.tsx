@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { LASTS, paint } from "./motion.ts";
+import { LASTS, paint } from "./film.ts";
 
 /** Plays noguess turning into nomiss, once. */
 export function Become() {
@@ -21,5 +21,5 @@ export function Become() {
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, []);
-  return <canvas ref={at} className="become" role="img" aria-label="The noguess logo opens into the nomiss logo" />;
+  return <canvas ref={at} className="mx-auto block h-72 w-full text-foreground" role="img" aria-label="The noguess logo opens into the nomiss logo" />;
 }

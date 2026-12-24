@@ -18,7 +18,8 @@ export type Sheet = { points: Point[]; next: string[] };
 /** What the person said, and what they were asked when they said it. */
 export type Word = { asked?: string; said: string };
 export type Question = { q: string; options: string[] };
-export type Direction = { change: string; text: string; cost: string };
+/** `title` is the change in a few words, for wherever there is only room for a line. */
+export type Direction = { title: string; change: string; text: string; cost: string; /** What it changes. */ parts?: Part[] };
 export type Find = { text: string; url: string };
 export type Research = { at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[] };
 
@@ -26,6 +27,7 @@ export type Version = {
   id: number;
   parent: number | null;
   at: string;
+  title: string;
   change: string;
   text: string;
   words: Word[];
@@ -54,8 +56,26 @@ export function version(idea: Idea, id: number): Version {
   return found;
 }
 
+/** How much of each part is known, from 0 to 1; null where nothing is said about it yet. In the order of PARTS. */
+export const fills = (sheet?: Sheet) => (Object.keys(PARTS) as Part[]).map((part) => {
+  const own = sheet?.points.filter((p) => p.part === part) ?? [];
+  return own.length ? own.filter((p) => p.basis !== "guess").length / own.length : null;
+});
+
+const RIGHT = "Is this right?";
+/** Whether the person said so with a press, which they can take back: words of their own they cannot. */
+export const confirmed = (v: Version, p: Point) => v.words.some((w) => w.asked === RIGHT && w.said === p.text);
+
+/** The person says a guess is right, or that it is a guess after all. */
+export function confirm(v: Version, n: number, text: string, right: boolean) {
+  const point = v.sheet?.points[n];
+  if (point?.text !== text || (right ? point.basis !== "guess" : !confirmed(v, point))) throw new Error("That line changed meanwhile.");
+  point.basis = right ? "said" : "guess";
+  v.words = right ? [...v.words, { asked: RIGHT, said: text }] : v.words.filter((w) => w.asked !== RIGHT || w.said !== text);
+}
+
 /** The line of the tree each version is on: the first to grow out of one goes on with its line, the others start their own. */
-export function lanes(versions: Version[]): number[] {
+export function lanes(versions: Pick<Version, "id" | "parent">[]): number[] {
   const line = new Map<number, number>(), grew = new Set<number>();
   let last = 0;
   return versions.map(({ id, parent }) => {
@@ -84,7 +104,7 @@ export function add(before: Research | undefined, now: Research): Research {
 export function settle(raw: any, words: Word[], found?: Research): Sheet {
   const said = words.map((w) => ` ${plain(w.said)} `);
   const urls = new Set(found ? [...found.others, ...found.support, ...found.against, ...found.answers].map((f) => f.url) : []);
-  const points = list(raw?.points).filter((p) => p?.part in PARTS && text(p.text)).map((p): Point => {
+  const points = list(raw?.points).filter((p) => Object.hasOwn(PARTS, p?.part) && text(p.text)).map((p): Point => {
     const quote = plain(text(p.quote)), url = link(p.url);
     const base = { part: p.part as Part, text: text(p.text) };
     if (p.basis === "said" && quote.length > 3 && said.some((s) => s.includes(` ${quote} `))) return { ...base, basis: "said" };
@@ -94,8 +114,10 @@ export function settle(raw: any, words: Word[], found?: Research): Sheet {
   return { points, next: list(raw?.next).map(text).filter(Boolean).slice(0, 3) };
 }
 
+export type Made = Pick<Version, "title" | "change" | "text" | "words" | "sheet">;
+
 /** Adds a version that grew out of `parent`, and goes to it. */
-export function grow(idea: Idea, parent: Version, made: Pick<Version, "change" | "text" | "words" | "sheet">, name: string): Idea {
+export function grow(idea: Idea, parent: Version, made: Made, name: string): Idea {
   const id = Math.max(...idea.versions.map((v) => v.id)) + 1;
   idea.versions.push({ id, parent: parent.id, at: new Date().toISOString(), ...made });
   idea.current = id;
@@ -105,21 +127,25 @@ export function grow(idea: Idea, parent: Version, made: Pick<Version, "change" |
 
 export type Piece = { text: string; kind: "same" | "gone" | "new" };
 
-/** The words that went and came between two texts. */
+/** The words that went and came between two texts. Another capital or comma is no other word. */
 export function compare(from: string, to: string): Piece[] {
-  const a = from.split(/(?<=\s)/), b = to.split(/(?<=\s)/);
+  const a = from.split(/(?<=\s)/), b = to.split(/(?<=\s)/), letters = (w: string) => plain(w).replaceAll(" ", "") || w.trim();
+  const was = a.map(letters), is = b.map(letters);
   const long = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
   for (let i = a.length - 1; i >= 0; i--)
     for (let j = b.length - 1; j >= 0; j--)
-      long[i][j] = a[i].trim() === b[j].trim() ? long[i + 1][j + 1] + 1 : Math.max(long[i + 1][j], long[i][j + 1]);
+      long[i][j] = was[i] === is[j] ? long[i + 1][j + 1] + 1 : Math.max(long[i + 1][j], long[i][j + 1]);
   const out: Piece[] = [];
   const add = (word: string, kind: Piece["kind"]) => {
     const last = out.at(-1);
-    if (last?.kind === kind) last.text += word; else if (word) out.push({ text: word, kind });
+    if (!word) return;
+    // A text's last word has no space after it: what is gone brings the one that keeps two words apart.
+    if (last && !/\s$/.test(last.text)) { if (kind === "gone") word = " " + word; else last.text += " "; }
+    if (last?.kind === kind) last.text += word; else out.push({ text: word, kind });
   };
   let i = 0, j = 0;
   while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i].trim() === b[j].trim()) { add(b[j++], "same"); i++; }
+    if (i < a.length && j < b.length && was[i] === is[j]) { add(b[j++], "same"); i++; }
     else if (j >= b.length || (i < a.length && long[i + 1][j] >= long[i][j + 1])) add(a[i++], "gone");
     else add(b[j++], "new");
   }

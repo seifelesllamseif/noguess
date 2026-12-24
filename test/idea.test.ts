@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compare, grow, lanes, research, settle, type Idea, type Research, type Version } from "../lib/idea.ts";
+import { lanes, compare, confirm, confirmed, fills, grow, research, settle, type Idea, type Research, type Version } from "../lib/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
-  ({ id, parent, at: "", change: "", text: "", words: [], ...more });
+  ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
 const found: Research = { at: "", others: [{ name: "A", text: "a", url: "https://a.example/" }], support: [], against: [], gap: "", answers: [] };
 const basis = (point: object, words = [{ said: "Students at my university lose their notes" }]) =>
   settle({ points: [{ part: "who", text: "x", ...point }] }, words, found).points[0]?.basis;
@@ -29,7 +29,7 @@ test("what is not a point is left out", () => {
 
 test("a version grows out of any earlier one, and both stay", () => {
   const idea: Idea = { id: "i", name: "Notes", state: "shaping", current: 2, open: [], versions: [v(1, null), v(2, 1)] };
-  grow(idea, idea.versions[0], { change: "c", text: "t", words: [] }, "");
+  grow(idea, idea.versions[0], { title: "T", change: "c", text: "t", words: [] }, "");
   assert.deepEqual(idea.versions.map((x) => [x.id, x.parent]), [[1, null], [2, 1], [3, 1]]);
   assert.equal(idea.current, 3);
   assert.equal(idea.name, "Notes");
@@ -49,6 +49,26 @@ test("compare gives back both texts", () => {
   assert.ok(pieces.some((p) => p.kind === "new" && p.text.includes("and teachers")));
   assert.deepEqual(compare("same", "same"), [{ text: "same", kind: "same" }]);
   assert.equal(compare("", "new").filter((p) => p.kind === "new")[0].text, "new");
+  const read = (from: string, to: string) => compare(from, to).map((p) => p.text).join("");
+  assert.equal(read("they trust each other", "they trust each neighbour"), "they trust each other neighbour");
+  assert.equal(read("they trust each other", "they trust"), "they trust each other");
+});
+
+test("a text that is only tidied up has not changed", () => {
+  assert.deepEqual(compare("maybe i cant pay for it", "Maybe I can't pay for it."), [{ text: "Maybe I can't pay for it.", kind: "same" }]);
+  assert.deepEqual(compare("in my fridge", "In our fridge,").map((p) => `${p.kind} ${p.text}`), ["same In ", "gone my ", "new our ", "same fridge,"]);
+});
+
+test("a guess the person says is right can be taken back, their own words cannot", () => {
+  const one = v(1, null, { words: [{ said: "for students" }], sheet: { points: [{ part: "who", text: "Students", basis: "said" }, { part: "who", text: "In exam weeks", basis: "guess" }], next: [] } });
+  assert.deepEqual(fills(one.sheet), [null, 0.5, null, null, null, null]);
+  confirm(one, 1, "In exam weeks", true);
+  assert.ok(confirmed(one, one.sheet!.points[1]));
+  assert.equal(fills(one.sheet)[1], 1);
+  assert.throws(() => confirm(one, 0, "Students", false), /changed/);
+  confirm(one, 1, "In exam weeks", false);
+  assert.deepEqual([one.sheet!.points[1].basis, one.words.length], ["guess", 1]);
+  assert.throws(() => confirm(one, 1, "Something else by now", true), /changed/);
 });
 
 test("a second way out of a version starts its own line", () => {

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
+import { basename } from "node:path";
 
 /** The line of a failed CLI's output that says what went wrong, not its banner. */
 export function reason(err: string, out: string, cmd: string, code: number | null): string {
@@ -19,7 +20,7 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, sign
       reject(new Error(why));
     };
     const onAbort = () => stop("cancelled");
-    const timer = setTimeout(() => stop(`${cmd} took longer than ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
+    const timer = setTimeout(() => stop(`${basename(cmd)} took longer than ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
     const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); };
     let out = "", err = "";
     // A letter can arrive in two halves: without this, both are lost.
@@ -35,7 +36,7 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, sign
     p.on("close", (code) => {
       done();
       if (code === 0) resolve(out);
-      else reject(new Error(reason(err, out, cmd, code)));
+      else reject(new Error(reason(err, out, basename(cmd), code)));
     });
     if (signal?.aborted) onAbort();
     else signal?.addEventListener("abort", onAbort, { once: true });

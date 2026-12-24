@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { flower, path } from "../app/flower.ts";
+import { flower, path } from "../ui/film/flower.ts";
 
 test("the icon is the logo as the page draws it", async () => {
   const icon = await readFile(new URL("../app/icon.svg", import.meta.url), "utf8"), { petals, dot, y } = flower(0);

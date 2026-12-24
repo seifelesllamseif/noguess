@@ -31,6 +31,7 @@ Needs Node 22, pnpm and [Claude Code](https://claude.com/claude-code), logged in
 pnpm install
 pnpm dev      # http://127.0.0.1:3200
 pnpm check    # types and tests
+pnpm page     # the built page in Chrome, with a stand-in for Claude
 ```
 
 Ideas are JSON files in `data/`, which git ignores; `IDEAS_DIR` puts them elsewhere.
@@ -46,9 +47,11 @@ looks for. Nothing else leaves the computer.
 | `lib/store.ts` | The files, one change at a time |
 | `lib/handover.ts` | The nomiss map |
 | `lib/run.ts` | Runs Claude Code, with web search or no tools at all |
-| `app/` | The page and its API, for this computer only; `app/flower.ts` holds the logo and [how it turns into nomiss’s](docs/noguess-to-nomiss.mp4) |
+| `app/` | The page's colours and its API, for this computer only |
+| `ui/` | The page: `world.tsx` is the map of versions, `version.tsx` the one you are at, `cards.tsx` what stands above the toolbar, `details.tsx` a version in full |
+| `ui/film/` | The logo, and [how it turns into nomiss’s](docs/noguess-to-nomiss.mp4) |
 
-The font is [Inter](app/fonts/Inter-OFL.txt), under the SIL Open Font License.
+The look is nomiss's. What others made is in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Not in it yet
 

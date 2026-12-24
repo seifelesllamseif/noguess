@@ -6,6 +6,14 @@ const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", weight: 
 
 export const metadata: Metadata = { title: "noguess" };
 
+// Before anything is drawn, or a dark page starts with a white flash. ui/theme.ts goes on from there.
+const THEME = `try { const t = localStorage.getItem("noguess-theme"); document.documentElement.classList.toggle("dark", t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) } catch {}`;
+
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="en" className={inter.variable}><body>{children}</body></html>;
+  return (
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
+      <body>{children}</body>
+    </html>
+  );
 }
