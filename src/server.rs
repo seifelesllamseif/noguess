@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use std::io::{self, ErrorKind, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::process::exit;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -21,8 +22,10 @@ const TICK: Duration = Duration::from_millis(200);
 /// macOS lets a program hold 256 things open, the guests' door among them.
 static DOOR: Door = Door::new(64, 32);
 
-pub fn link(port: u16, key: &str) -> String {
-    format!("http://127.0.0.1:{port}/#k={key}")
+/// What opens the page, on the idea behind the project in the folder `from` where there is one.
+pub fn link(port: u16, key: &str, from: &str) -> String {
+    let coded: String = from.bytes().map(|b| if b.is_ascii_alphanumeric() || b"/~._-".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
+    format!("http://127.0.0.1:{port}/#k={key}{}{coded}", if from.is_empty() { "" } else { "&from=" })
 }
 
 pub fn serve(listener: TcpListener, key: String) -> ! {
@@ -70,6 +73,8 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
             "remove" => { share::remove(word("id"), word("name")); Ok(Value::Null) }
             _ => Err("Nothing here does that".into()),
         }, 400),
+        // Whatever it started ends with it.
+        ("POST", ["stop"]) => { Answer::said(Ok(Value::Null), 400).send(stream, OURS)?; exit(0) }
         _ => nothing(),
     };
     answer.send(stream, OURS)

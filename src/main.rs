@@ -29,9 +29,10 @@ fn say(line: &str) -> Result<(), String> {
 fn help() -> String {
     format!("noguess: think an idea through, version by version
 
-Usage: noguess [options]
+Usage: noguess [folder] [options]
 
 It gives you a link to open in your browser, and runs until you press Ctrl-C.
+With the folder of a project it opens the idea behind it, as its nomiss map says it.
 Your ideas are files in {}.
 
 Options:
@@ -43,11 +44,17 @@ Options:
 fn begin() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned());
     let mut port = std::env::var("NOGUESS_PORT").ok().filter(|port| !port.is_empty()).unwrap_or("6410".into());
+    let mut from = String::new();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => return say(&help()),
             "-V" | "--version" => return say(concat!("noguess ", env!("CARGO_PKG_VERSION"))),
             "--port" => port = args.next().ok_or("--port needs a number")?,
+            // The page brings it in: one noguess alone writes to the ideas.
+            folder if from.is_empty() && !folder.starts_with('-') => {
+                let at = std::path::absolute(folder).map_err(|e| format!("{folder}: {e}"))?;
+                from = handover::bring(&at.to_string_lossy())?.folder;
+            }
             other => port = other.strip_prefix("--port=").ok_or(format!("Unknown option '{other}': noguess --help has them all"))?.into(),
         }
     }
@@ -62,7 +69,7 @@ fn begin() -> Result<(), String> {
         for _ in 0..20 {
             let mut at = String::new();
             running.rewind().and_then(|()| running.read_to_string(&mut at)).map_err(failed)?;
-            if let (Ok(at), Some(key)) = (at.parse(), store::key()) { return say(&format!("noguess is open already: {}", server::link(at, &key))) }
+            if let (Ok(at), Some(key)) = (at.parse(), store::key()) { return say(&format!("noguess is open already: {}", server::link(at, &key, &from))) }
             sleep(Duration::from_millis(100));
         }
         return Err("it is open already".into());
@@ -74,7 +81,7 @@ fn begin() -> Result<(), String> {
             Ok(listener) => {
                 let port = listener.local_addr().map_err(failed)?.port(); // of 0 it is any that is free
                 running.write_all(port.to_string().as_bytes()).map_err(failed)?;
-                say(&format!("noguess: {}", server::link(port, &key)))?;
+                say(&format!("noguess: {}", server::link(port, &key, &from)))?;
                 server::serve(listener, key)
             }
             Err(e) if e.kind() == ErrorKind::AddrInUse => say(&format!("port {port} is in use, trying the next one"))?,

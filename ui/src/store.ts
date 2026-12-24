@@ -50,8 +50,8 @@ interface Now {
   share: Around | null
   /** Who a guest is here. */
   me: Visit["me"] | null
-  /** What a guest stands before: who they are is not known yet, their link does not work any more, or nobody answers. Or the person themselves, who came without the key. */
-  door: "name" | "over" | "away" | "key" | null
+  /** What a guest stands before: who they are is not known yet, their link does not work any more, or nobody answers. Or the person themselves, who came without the key or stopped it. */
+  door: "name" | "over" | "away" | "key" | "stopped" | null
   /** What the idea they are invited to is called. */
   called: string
   /** Where the person came from as they went back, to go on to again. */
@@ -91,8 +91,10 @@ export const useLive = () => useSyncExternalStore(follow, () => live)
 export const usePart = (on = true) => useSyncExternalStore(follow, () => on ? live.part : undefined)
 
 const KEY = "noguess-key"
-// The link noguess prints ends in it. The browser keeps it, so from then on the address alone is enough.
-let key = /^#k=([0-9a-f]{32})$/.exec(location.hash)?.[1] ?? null
+// The link noguess prints ends in it, and in the folder of a project where it was started for one. The browser keeps the key, so from then on
+// the address alone is enough.
+const [, given = null, from] = /^#k=([0-9a-f]{32})(?:&from=(.+))?$/.exec(location.hash) ?? []
+let key = given
 if (key) history.replaceState(null, "", location.pathname)
 
 const GONE = "noguess is not running"
@@ -141,6 +143,8 @@ export const show = (id: string | null) => id ? call<Idea>("/api/ideas/" + id).t
 export async function load() {
   if (GUEST) return visit()
   await refresh()
+  // Anyone can make a link with a folder in it: only one with the key to this page brings it in.
+  if (from && now.rows && key === given) return take(decodeURIComponent(from)).catch(failed)
   const has = (id: string | null) => now.rows?.find((r) => r.id === id)?.id
   const id = has(location.hash.slice(1)) ?? has(localStorage.getItem(LAST)) ?? now.rows?.[0]?.id
   if (id) await show(id)
@@ -161,6 +165,9 @@ export async function take(folder: string) {
   open(idea, idea.versions.length > 1 ? undefined : now.scene)
   void refresh()
 }
+
+/** Ends noguess itself: someone else may have started it, where no terminal shows it. */
+export const end = () => call("/api/stop", {}).then(() => set({ door: "stopped" }), failed)
 
 let stopping: AbortController | null = null
 export const stop = () => stopping?.abort()

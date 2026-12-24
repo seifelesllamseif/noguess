@@ -11,10 +11,12 @@ noguess
 
 It prints a link to open in your browser, and runs until you press Ctrl-C. The key at the
 end of the link lets the page in. Your browser keeps it, so the address without it works
-from then on, and it stays the same when you start noguess again.
+from then on, and it stays the same when you start noguess again. **Stop noguess**, in the
+search (`⌘K`), ends it from the page.
 
 | Option | What it does |
 |---|---|
+| `<folder>` | The folder of a project with a [nomiss](#going-on-with-nomiss) map: the page opens on the idea behind it |
 | `--port <n>` | The port to try first, else 6410. If it is in use, noguess takes the next free one |
 | `-V`, `--version` | Prints the version |
 | `-h`, `--help` | Prints the options |
@@ -117,7 +119,9 @@ computer, one press installs it from npm first.
 
 Hand a later version over and the map is not written again: each step it changes gets a task
 that says what the idea says now. **Bring in from nomiss** goes the other way and makes an
-idea of a project's map, to think it over.
+idea of a project's map, to think it over. So does `noguess .` in the project's folder. Bring
+the same project in again and you get the same idea, with a new version if its map says
+something new.
 
 ## What it costs
 

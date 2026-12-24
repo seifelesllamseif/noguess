@@ -53,6 +53,35 @@ fn a_folder_of_ideas_has_one_noguess_and_one_link() {
 }
 
 #[test]
+fn the_folder_of_a_project_goes_along_in_the_link() {
+    let ours = Ours::new("from");
+    let link = format!("noguess is open already: http://127.0.0.1:{}/#k={}&from=~/Mia%20%26%20Co/caf%C3%A9", ours.port, ours.key);
+    let at = ours.home("Mia & Co/café");
+    put(&at.join("map/MAP.md"), "---\nstage: 1\n---\n# Café\n\nCoffee that is brought to a desk.\n");
+    let there = |args: &[&str]| { let out = noguess(&ours.at, args).current_dir(&at).output().unwrap(); String::from_utf8([out.stdout, out.stderr].concat()).unwrap().trim().to_string() };
+    for args in [["."], ["map"], [at.to_str().unwrap()]] { assert_eq!(there(&args), link, "{args:?}") }
+    // What cannot be brought in is said where they wrote it, and nothing is started for it.
+    assert_eq!(says(&ours.at, &[ours.home("").to_str().unwrap()]), (1, "noguess: No nomiss map in ~".into()));
+    assert!(there(&[".", "map"]).starts_with("noguess: Unknown option 'map'"));
+    assert_eq!(ours.ask("GET /api/ideas", None).unwrap(), json!([]), "the page brings it in, not the command");
+    // One that is started for it says it too.
+    let new = folder("from-new");
+    let mut it = noguess(&new, &[at.to_str().unwrap(), "--port", "0"]).stdout(Stdio::piped()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(it.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    it.kill().unwrap();
+    it.wait().unwrap();
+    assert!(line.starts_with("noguess: http://127.0.0.1:") && line.trim().ends_with(&format!("&from={}", at.display().to_string().replace(' ', "%20").replace('&', "%26").replace('é', "%C3%A9"))), "{line}");
+}
+
+#[test]
+fn the_page_can_stop_it() {
+    let mut ours = Ours::new("stop");
+    assert_eq!(ours.ask("POST /api/stop", Some(json!({}))), Ok(Value::Null));
+    assert!(ours.it.wait().unwrap().success());
+}
+
+#[test]
 fn started_many_times_at_once_there_is_one_and_every_link_opens_it() {
     let at = folder("once");
     let mut all: Vec<_> = (0..8).map(|_| noguess(&at, &["--port", "0"]).stdout(Stdio::piped()).spawn().unwrap()).collect();
@@ -99,7 +128,7 @@ fn without_the_key_there_is_the_page_and_nothing_in_it() {
     let (id, own) = (ours.create("MY IDEA"), format!("Bearer {}", ours.key));
     let short = format!("Bearer {}", &ours.key[1..]);
     let strangers: [&[(&str, &str)]; 5] = [&[], &[("Authorization", "Bearer ")], &[("Authorization", &short)], &[("Authorization", &own), ("Origin", "https://evil.example")], &[("Authorization", &own), ("Host", "evil.example")]];
-    for what in ["GET /api/ideas", &format!("GET /api/ideas/{id}"), &format!("POST /api/ideas/{id}"), "POST /api/ideas", "GET /api/projects", "POST /api/projects", &format!("GET /api/share?id={id}"), "POST /api/share", "GET /api", "GET /api/nothing"] {
+    for what in ["GET /api/ideas", &format!("GET /api/ideas/{id}"), &format!("POST /api/ideas/{id}"), "POST /api/ideas", "GET /api/projects", "POST /api/projects", &format!("GET /api/share?id={id}"), "POST /api/share", "POST /api/stop", "GET /api", "GET /api/nothing"] {
         for headers in strangers {
             let got = ask(ours.port, what, headers, what.starts_with("POST").then_some(&json!({})));
             assert!(got.code == 401 && !got.text().contains("MY IDEA"), "{what} {headers:?}");

@@ -84,6 +84,7 @@ export const RefreshCw = drawn(<g data-m="half"><Path d="M4 11.5V6h11M20 12.5V18
 export const SunMoon = drawn(<><Path data-m="wave" d="M20 14.7A8.6 8.6 0 1 1 9.3 4a7.4 7.4 0 0 0 10.7 10.7z" /><Solid m="grow" d="m17.5 2 3 3-3 3-3-3z" /></>)
 export const Globe = drawn(<><Ring r={9} n={2} gap={1.5} at={-2.5} /><Path data-m="open" strokeLinejoin="bevel" d="M12 3 8 8v8l4 5 4-5V8z" /><Path d="M3 12h18" /></>)
 export const PencilLine = drawn(<><Path data-m="wave" d="M15.5 3.5l5 5L9 20H4v-5zM12 7l5 5" /><Draw d="M13.5 20h8" /></>)
+export const Power = drawn(<><Path data-m="drop" strokeWidth="2.6" d="M12 2v9.5" /><Path d="M8 5.2 4 9.2v6.6L8.7 20.5h6.6L20 15.8V9.2l-4-4" /></>)
 export const Route = drawn(<><Draw d="M10 18.5h9.5V12h-15V5.5h9" /><Dot m="grow" x={5.5} y={18.5} s={6} /><Path data-m="grow" d="M16 3h5v5h-5z" /></>)
 
 export const Folder = drawn(<><Path d="M15 7.5h6V20H3V4.5h6.5l3 3" /><Solid m="rise" d="M6.5 11.5h7v5h-7z" /></>)

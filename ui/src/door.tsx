@@ -50,12 +50,16 @@ const up = (el: HTMLElement | null) => () => {
 }
 
 const WIDE = 300, PAD = 24, FLOWER = 240
+const SAYS = {
+  key: ["Not the whole link", "Open the one noguess printed"], stopped: ["It is stopped", "Start it again, then reload"],
+  over: ["This link is over", "Ask for a new one"], away: ["No answer yet", "Trying again"],
+}
 /** Before the idea: an invitation on a cord. The flower of the idea is on it, and opens with every letter of the name one signs with. */
 export function Door() {
-  const { door, called } = useNow(), [name, keep] = useKept("name", ""), [why, setWhy] = useState(""), [who, setWho] = useState<{ name: string; face?: string } | null>(null)
+  const { door, called } = useNow(), own = door === "key" || door === "stopped", [name, keep] = useKept("name", ""), [why, setWhy] = useState(""), [who, setWho] = useState<{ name: string; face?: string } | null>(null)
   const tag = useRef<HTMLDivElement>(null), hung = useRef<ReturnType<typeof hang>>(undefined), signed = name.trim()
   // The more of a name there is, the more it opens, and all the way as they pull.
-  const want = () => door === "over" || door === "key" ? 0 : door === "away" ? breathing() : Math.max(1 - 0.62 ** signed.length, Number(getComputedStyle(tag.current!).getPropertyValue("--pull")))
+  const want = () => door === "over" || own ? 0 : door === "away" ? breathing() : Math.max(1 - 0.62 ** signed.length, Number(getComputedStyle(tag.current!).getPropertyValue("--pull")))
   useEffect(() => {
     if (!door || still()) return
     const it = hung.current = hang(tag.current!)
@@ -83,7 +87,7 @@ export function Door() {
             onPointerDown={(e) => { if (e.button || !hung.current || (e.target as Element).closest("input, button")) return; from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }}
             onPointerMove={(e) => { if (from.current !== undefined) hung.current?.hold(e.clientX - from.current, e.clientY) }}
             onPointerUp={() => { from.current = undefined; hung.current?.drop() }} onPointerCancel={() => { from.current = undefined; hung.current?.drop() }}>
-            <p className="truncate px-6 text-center text-[13px] leading-5 text-muted-foreground"><bdi>{called || (door === "key" ? "noguess" : "An idea")}</bdi></p>
+            <p className="truncate px-6 text-center text-[13px] leading-5 text-muted-foreground"><bdi>{called || (own ? "noguess" : "An idea")}</bdi></p>
             <div className="relative mx-auto" style={{ width: FLOWER, height: FLOWER }}>
               <Bloom name={called} size={FLOWER} want={want} />
               {who && door === "name" && <span key={who.name + who.face} ref={fades} className="lands absolute top-1/2 left-1/2 -mt-5.5 -ml-5.5 rounded-full ring-4 ring-background dark:ring-card"><Face name={who.name} face={who.face} className="size-11 text-base" /></span>}
@@ -102,8 +106,8 @@ export function Door() {
                 </form>
               ) : (
                 <div role="status" className="pb-2">
-                  <h1 className="text-[26px] leading-8 font-semibold tracking-tight whitespace-nowrap">{door === "key" ? "Not the whole link" : door === "over" ? "This link is over" : "No answer yet"}</h1>
-                  <p className={cn("mt-1 text-[15px] leading-6 text-muted-foreground", door === "away" && "shimmer w-fit")}>{door === "key" ? "Open the one noguess printed" : door === "over" ? "Ask for a new one" : "Trying again"}</p>
+                  <h1 className="text-[26px] leading-8 font-semibold tracking-tight whitespace-nowrap">{SAYS[door][0]}</h1>
+                  <p className={cn("mt-1 text-[15px] leading-6 text-muted-foreground", door === "away" && "shimmer w-fit")}>{SAYS[door][1]}</p>
                 </div>
               )}
             </div>

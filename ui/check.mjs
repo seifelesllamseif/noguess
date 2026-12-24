@@ -286,6 +286,8 @@ async function screens(name, options, which) {
     await press("Share"); await press("Sara: Can answer"); await press("Remove"); await button(page, /Copy new link$/).waitFor(); await look("a new link", DIALOG); await sara.getByText("This link is over").waitFor(); await look("a link that is over", undefined, sara);
     await sara.route("**/data*", (route) => route.abort()); await sara.reload(); await sara.getByText("No answer yet").waitFor(); await look("nobody answers", undefined, sara);
     const bare = await fresh("without the key", more); await bare.goto(address); await bare.getByText("Not the whole link").waitFor(); await sleep(400); await look("without the key", undefined, bare);
+    // The program goes on here, for the others.
+    await page.route("**/api/stop", (route) => route.fulfill({ body: '{"data":null}' })); await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill("Stop noguess"); await page.keyboard.press("Enter"); await page.getByText("It is stopped").waitFor(); await sleep(400); await look("stopped");
   };
   const read = async ({ page, look, press }) => {
     await press("Open");
@@ -899,6 +901,31 @@ async function moving() {
   await page.getByText("Version 2 is in its map").waitFor();
 }
 
+/** The link of a noguess that was started for a project opens the idea behind it, once however often it is opened, and only with the key to this page. */
+async function folder() {
+  const at = join(temp, "folder & project"), page = await fresh("a project"), from = `&from=${encodeURIComponent(at)}`, here = page.locator("aside [aria-current=page]");
+  project(at);
+  const to = async (link) => { await page.goto("about:blank"); await page.goto(link); await page.locator("aside").waitFor(); await still(page); };
+  const mine = async () => (await page.evaluate(async () => (await (await fetch("/api/ideas", { headers: { Authorization: `Bearer ${localStorage.getItem("noguess-key")}` } })).json()).data)).filter((r) => saved(r.id).map?.folder === at);
+  await to(given);
+  await to(`${address}#k=${"0".repeat(32)}${from}`);
+  assert.deepEqual([await mine(), await here.innerText().then((s) => /Bread/.test(s))], [[], false], "a link anyone could make brings a folder in");
+  for (let i = 0; i < 2; i++) {
+    await to(given + from);
+    await page.getByRole("group", { name: "Version 1, From its map" }).waitFor();
+    await here.getByText("Bread on the corner").waitFor();
+    assert.deepEqual([(await mine()).length, page.url().includes("from")], [1, false]);
+  }
+  // It is gone since: the page says so and goes on.
+  rmSync(at, { recursive: true });
+  await to(given + from);
+  const says = page.getByLabel("It did not work").getByText(/No nomiss map in/);
+  await says.waitFor();
+  await still(page);
+  assert.ok(await says.evaluate((e) => e.checkVisibility({ opacityProperty: true }) && !e.closest("[inert]")), "with no idea open nobody sees what went wrong");
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "folder-gone.png") });
+}
+
 /** An idea becomes a project in a folder that is picked, never typed, and nomiss opens on it: no command is left to the person. */
 async function opening() {
   const page = await open("opening"), dialog = page.getByRole("dialog"), told = (folder) => readFileSync(join(home, ".nomiss"), "utf8").split("\n").filter((line) => line.endsWith(`/${folder}`)).map((line) => line.split(" ")[0]);
@@ -1210,7 +1237,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, sounding, starting,
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.
