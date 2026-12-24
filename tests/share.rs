@@ -232,7 +232,7 @@ fn whoever_is_put_out_while_they_are_still_writing_is_not_heard_and_does_not_com
     let lena = enter(&ours, &link, "Lena");
     enter(&ours, &link, "Sara");
     let late = slowly(&ours, "POST /answer", &lena, &json!({ "about": "", "said": "too late" }).to_string(), || remove(&ours, &id, "Lena"));
-    assert_eq!(late.json()["error"], "You can only look at this one");
+    assert_eq!((late.code, late.json()["error"].as_str()), (403, Some("This link is over")));
     let next = invite(&ours, &id);
     enter(&ours, &next, "Tom");
     let max = json!({ "name": "Max" }).to_string();

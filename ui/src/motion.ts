@@ -48,6 +48,25 @@ const goes = (el: HTMLElement | null, y: number) => () => {
   })
 }
 
+const there = new WeakSet<Element>()
+/** For a panel, the list in it, a row of that and what opens below one: each makes its own room as it comes to the one it is in, and gives it back as it goes. What a panel opens with is just there. */
+export const unfolds = (el: HTMLElement | null) => {
+  if (!el) return
+  const list = el.parentElement!, shut = { height: "0px", paddingBlock: "0px", marginBlock: "0px", opacity: 0, overflow: "clip" }, open = () => ({ height: el.offsetHeight + "px", overflow: "clip" }), how = { duration: 220, easing: EASE }
+  if (there.has(list) && !still()) el.animate([shut, open()], how)
+  queueMicrotask(() => there.add(el))
+  return () => {
+    const next = el.nextSibling, from = open()
+    // After React's commit, before the next paint.
+    queueMicrotask(() => {
+      if (el.isConnected || !list.isConnected || still()) return
+      el.inert = true
+      list.insertBefore(el, next?.parentNode === list ? next : null)
+      el.animate([from, shut], how).onfinish = () => el.remove()
+    })
+  }
+}
+
 /** For a row that was not in the list a moment ago: it makes its own room. */
 export const comes = (el: HTMLElement | null) => { if (el && !still()) el.animate({ height: ["0px", el.offsetHeight + "px"], minHeight: ["0px", "0px"], overflow: ["clip", "clip"], opacity: [0, 1] }, { duration: 260, easing: EASE }) }
 

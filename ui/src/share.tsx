@@ -6,7 +6,7 @@ import { Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { Bloom, breathing } from "@/bloom"
 import { Globe, Invite, Link, Trash2 } from "@/icons"
-import { fades, grows, swaps } from "@/motion"
+import { fades, swaps, unfolds } from "@/motion"
 import { Button } from "@/parts/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { allow, invite, remove, useNow } from "@/store"
@@ -19,7 +19,7 @@ import { Tip } from "@/tip"
 function Choices({ name, answers, onChange, onRemove }: { name: string; answers: boolean; onChange: (answers: boolean) => void; onRemove: () => void }) {
   const row = "flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] whitespace-nowrap outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
   return (
-    <div ref={fades} role="group" aria-label={`What ${name} may do`} className="my-1 flex gap-1 rounded-lg bg-muted/60 p-1">
+    <div ref={unfolds} role="group" aria-label={`What ${name} may do`} className="my-1 flex gap-1 rounded-lg bg-muted/60 p-1">
       {([true, false] as const).map((may) => <button key={String(may)} type="button" aria-pressed={answers === may} onClick={() => onChange(may)} className={cn(row, answers !== may && "text-muted-foreground")}>{answers === may && <Check className="size-3.5 shrink-0" />}{may ? "Can answer" : "Can view"}</button>)}
       <button type="button" onClick={onRemove} className={cn(row, "text-destructive")}><Trash2 className="size-3.5! shrink-0" />Remove</button>
     </div>
@@ -58,7 +58,7 @@ function Invitation() {
   const all: Person[] = link ? [{ name: "", answers: link.answers, here: false }, ...people] : []
   const says = at === "coming" ? "Making the link" : at === "copied" ? "Copied" : link && (link.fresh || !open) ? "Copy new link" : "Copy link"
   return (
-    <div ref={grows} className="[--behind:var(--card)]">
+    <div ref={unfolds} className="[--behind:var(--card)]">
       <button type="button" onClick={() => void copy()} className="tag ticket dark w-full bg-background text-start text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">
         <Bloom name={idea!.name} size={60} want={() => at === "coming" ? breathing() : link && open ? 1 : 0} />
         <span className="grid min-w-0 flex-1 grid-cols-1">
@@ -68,13 +68,13 @@ function Invitation() {
         <Swap on={at === "copied"} from={<Link className="size-5!" />} to={<Check className="size-5" />} />
       </button>
       <p role="status" className="sr-only">{at === "copied" && "Copied"}</p>
-      <Wrong>{why}</Wrong>
+      {why && <div ref={unfolds}><Wrong>{why}</Wrong></div>}
       {all.length > 0 && (
-        <ul aria-label="Who has access" className="mt-1.5 grid grid-cols-1 gap-0.5">
+        <ul ref={unfolds} aria-label="Who has access" className="mt-1.5">
           {all.map(({ name, face, answers, here }) => {
             const who = name || "Anyone with the link", may = answers ? "Can answer" : "Can view", chosen = choosing === name
             return (
-              <li key={name} ref={fades}>
+              <li key={name} ref={unfolds}>
                 <div className="flex h-10 items-center gap-1.5 ps-1">
                   {name ? <Face name={name} face={face} /> : <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted"><Globe className="size-3.5!" /></span>}
                   <span className="flex min-w-0 flex-1 items-baseline gap-2"><bdi className="truncate max-[374px]:text-[13px]">{who}</bdi>{here && <span className="text-xs text-muted-foreground">Here</span>}</span>

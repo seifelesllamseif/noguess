@@ -177,16 +177,18 @@ fn given(request: &Request, stream: &TcpStream, known: &dyn Fn(&str)) -> Result<
     if guest.is_none() && request.path == "/join" { return join(&request.json(stream, LONGEST)?, token) }
     let Some(guest) = guest else { return Ok(Answer::json(401, &json!({ "error": "What is your name?", "name": store::get(&id)?["name"] }))) };
     known(token);
+    let mut heard = Ok(());
     if request.path == "/answer" {
         let body = request.json(stream, LONGEST)?;
-        store::change(&id, |idea| {
+        heard = store::change(&id, |idea| {
             // Whoever was put out while this waited says nothing more.
             if !who(token).and_then(|(_, guest)| guest).is_some_and(|guest| guest.answers) { return Err("You can only look at this one".into()) }
             hear(idea, &guest, &body)
-        })?;
+        }).map(drop);
     }
     let guest = held(&SHOWN).iter_mut().flat_map(|here| &mut here.guests).find(|guest| guest.token == token).map(|guest| { guest.seen = Instant::now(); guest.clone() });
     let Some(guest) = guest else { return Ok(over()) };
+    heard?;
     let mut seen = json!({ "idea": view(&store::get(&id)?, &guest)?, "me": me(&guest) });
     let mut tag = DefaultHasher::new();
     seen.to_string().hash(&mut tag);
