@@ -1306,7 +1306,7 @@ async function sounding() {
     for (const how of ["setValueAtTime", "exponentialRampToValueAtTime"]) {
       const does = AudioParam.prototype[how];
       AudioParam.prototype[how] = function (value, at) {
-        if (value > 20) { const now = performance.now(); if (!(now - window.heard.at(-1)?.at < 8)) window.heard.push({ at: now, notes: [] }); window.heard.at(-1).notes.push(Math.round(12 * Math.log2(value / 523.25))); }
+        if (value > 20) { const now = performance.now(); if (!(now - window.heard.at(-1)?.at < 8)) window.heard.push({ notes: [] }); const last = window.heard.at(-1); last.at = now; last.notes.push(Math.round(12 * Math.log2(value / 523.25))); }
         return does.call(this, value, at);
       };
     }
@@ -1338,7 +1338,7 @@ async function sounding() {
   const pull = await heard(async () => { await page.mouse.move(...from); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(from[0] + i * 12, from[1]); await sleep(20); } await sleep(120); });
   assert.ok(pull.length > 3 && pull.every((one, i) => !i || one[0] > pull[i - 1][0]), `its notches do not climb: ${JSON.stringify(pull)}`);
   await once("it goes home", () => page.mouse.up());
-  await sleep(1000);
+  await still(page); // its tag swings for longer than the handle does
   const [run, goes] = await heard(() => handle.click(), 2);
   assert.ok(run.length > 20 && goes?.length, "a click does not pull it");
   await page.getByRole("group", { name: /^Version 5/ }).waitFor();

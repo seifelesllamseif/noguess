@@ -276,6 +276,8 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
       mood = next
       since = performance.now()
       beat = -1
+      // There is something to do: a joy that lasts is short then.
+      if (next !== "rest") gladUntil = Math.min(gladUntil, since + 1000)
       stir()
       blink()
       if (next === "oops") s.x.v = 9
