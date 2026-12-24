@@ -249,7 +249,7 @@ function NewIdea() {
         {BEGINNINGS.map(([name], i) => (
           <button key={name} type="button" data-hit data-at={at === i || undefined} style={{ "--i": i } as React.CSSProperties} onClick={() => { play("pick", i + 1); setAt(null); does[i]() }}
             onPointerEnter={(e) => { if (e.pointerType !== "touch") { play("pluck", i); setAt(i) } }} onPointerLeave={() => setAt(null)} onFocus={(e) => { if (e.target.matches(":focus-visible")) setAt(i) }} onBlur={() => setAt(null)}>
-            <span className="sheet"><span className="block text-[13px] leading-4 font-medium text-muted-foreground">{name}</span><span aria-hidden className="art">{art[i]}</span></span>
+            <span className="card"><span className="block text-[13px] leading-4 font-medium text-muted-foreground">{name}</span><span aria-hidden className="art">{art[i]}</span></span>
           </button>
         ))}
         <input ref={file} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = "" }} />

@@ -181,8 +181,8 @@
   & .fresh-page { break-after: page; }
   & .fresh-page + section { margin-top: 0; }
   & .words { max-width: 150mm; margin-top: 12pt; font-size: 12pt; line-height: 1.65; }
-  & .step { padding: 12pt 0; border-bottom: 0.75pt solid #e5e5e5; }
-  & .step:last-child { border-bottom: 0; }
+  & .known { padding: 12pt 0; border-bottom: 0.75pt solid #e5e5e5; }
+  & .known:last-child { border-bottom: 0; }
   & .points { margin-top: 7pt; }
   & .points > li { break-inside: avoid; }
   & .points > li > div { display: flex; gap: 6pt; padding-inline-start: 18pt; }
@@ -383,6 +383,8 @@ button:has(> .rays) { position: relative; }
 @keyframes clears { to { --mark: transparent; } }
 /* A list that goes on fades out where it is cut. The row one is at is brought clear of that. */
 .goes-on { scroll-padding-block: 1.75rem; }
+/* Firefox stops at the list itself too. */
+.goes-on:focus-visible { outline-offset: -3px; }
 @property --above { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --under { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @supports (animation-timeline: scroll()) {
@@ -401,9 +403,9 @@ button:has(> .rays) { position: relative; }
 .composer { position: relative; container-type: inline-size; display: flex; flex-direction: column; justify-content: end; min-height: 10.25rem; }
 .fan { position: absolute; inset: 0 0 1.75rem; clip-path: inset(-6rem -4rem 0); transition: opacity 0.2s ease-out; }
 .fan > button { --w: clamp(5.5rem, 27cqw, 7.25rem); --step: min(var(--w) + 0.375rem, (100cqw - var(--w)) / 2 - 0.5rem); position: absolute; bottom: -0.25rem; left: calc(50% - var(--w) / 2 + (var(--i) - 1) * var(--step)); width: var(--w); height: 8rem; outline: none; }
-.sheet { --tilt: calc((var(--i) - 1) * 4.75deg + 0.5deg); --high: calc((var(--i) - 1) * (var(--i) - 1) * 6px); position: relative; display: block; height: 100%; padding: 0.625rem 0.25rem; border-radius: var(--radius-2xl); text-align: center; white-space: nowrap; transform-origin: 50% 100%; translate: 0 var(--high); rotate: var(--tilt);
+.card { --tilt: calc((var(--i) - 1) * 4.75deg + 0.5deg); --high: calc((var(--i) - 1) * (var(--i) - 1) * 6px); position: relative; display: block; height: 100%; padding: 0.625rem 0.25rem; border-radius: var(--radius-2xl); text-align: center; white-space: nowrap; transform-origin: 50% 100%; translate: 0 var(--high); rotate: var(--tilt);
   background: linear-gradient(var(--paper) 45%, color-mix(in oklab, var(--paper), var(--foreground) 5%)); box-shadow: inset 0 0 0 1px var(--edge), 0 1px 2px rgb(0 0 0 / 0.05); }
-.fan > :focus-visible > .sheet { --edge: var(--ring); }
+.fan > :focus-visible > .card { --edge: var(--ring); }
 .art { position: absolute; inset: 2.125rem 0 0; display: grid; place-content: start center; color: color-mix(in oklab, var(--foreground) 15%, transparent); transition: color 0.25s ease-out; }
 .fan > [data-at]:not(:last-of-type) .art { color: color-mix(in oklab, var(--foreground) 75%, transparent); }
 .art > svg { width: 4rem; height: 4rem; }
@@ -418,18 +420,18 @@ button:has(> .rays) { position: relative; }
 .art .petal, .art .leaf, .art .dot { animation: none !important; }
 /* The page of notes has a corner turned over. */
 @property --fold { syntax: "<length>"; inherits: true; initial-value: 18px; }
-.fan > :nth-child(2) > .sheet { padding-inline-end: 1.125rem; clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%); }
-.fan > :nth-child(2) > .sheet::before { content: ""; position: absolute; top: 0; right: 0; width: var(--fold); height: var(--fold); border-bottom-left-radius: 0.375rem; background: linear-gradient(45deg, var(--paper), color-mix(in oklab, var(--paper), var(--foreground) 16%) 50%); box-shadow: inset 1px -1px 0 var(--edge), -1px 1px 3px rgb(0 0 0 / 0.07); }
+.fan > :nth-child(2) > .card { padding-inline-end: 1.125rem; clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%); }
+.fan > :nth-child(2) > .card::before { content: ""; position: absolute; top: 0; right: 0; width: var(--fold); height: var(--fold); border-bottom-left-radius: 0.375rem; background: linear-gradient(45deg, var(--paper), color-mix(in oklab, var(--paper), var(--foreground) 16%) 50%); box-shadow: inset 1px -1px 0 var(--edge), -1px 1px 3px rgb(0 0 0 / 0.07); }
 @media (prefers-reduced-motion: no-preference) {
-  .sheet { transition: translate 0.55s var(--ease-swing), rotate 0.55s var(--ease-swing), scale 0.55s var(--ease-swing), box-shadow 0.3s ease-out, --fold 0.55s var(--ease-swing); animation: deals 0.6s var(--ease-swing) calc(0.15s + var(--i) * 0.055s) backwards; }
+  .card { transition: translate 0.55s var(--ease-swing), rotate 0.55s var(--ease-swing), scale 0.55s var(--ease-swing), box-shadow 0.3s ease-out, --fold 0.55s var(--ease-swing); animation: deals 0.6s var(--ease-swing) calc(0.15s + var(--i) * 0.055s) backwards; }
   @keyframes deals { from { translate: 0 120%; rotate: 0deg; scale: 0.92; } }
   /* The one that is pointed at comes up, and those beside it make room. */
   .fan > [data-at] { z-index: 1; }
-  .fan > [data-at] > .sheet { --fold: 24px; translate: 0 calc(var(--high) - 1rem); rotate: calc(var(--tilt) * 0.3); scale: 1.05; box-shadow: inset 0 0 0 1px var(--edge), 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 18px -10px rgb(0 0 0 / 0.25); }
-  .fan > :has(+ [data-at]) > .sheet { translate: -0.5rem calc(var(--high) - 3px); rotate: calc(var(--tilt) - 1.5deg); }
-  .fan > [data-at] + button > .sheet { translate: 0.5rem calc(var(--high) - 3px); rotate: calc(var(--tilt) + 1.5deg); }
-  .fan > button:active > .sheet { scale: 0.98; }
-  .fan[inert] .sheet { translate: 0 120%; rotate: 0deg; scale: 0.92; animation: none; transition-duration: 0.35s; transition-timing-function: var(--ease-spring); }
+  .fan > [data-at] > .card { --fold: 24px; translate: 0 calc(var(--high) - 1rem); rotate: calc(var(--tilt) * 0.3); scale: 1.05; box-shadow: inset 0 0 0 1px var(--edge), 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 18px -10px rgb(0 0 0 / 0.25); }
+  .fan > :has(+ [data-at]) > .card { translate: -0.5rem calc(var(--high) - 3px); rotate: calc(var(--tilt) - 1.5deg); }
+  .fan > [data-at] + button > .card { translate: 0.5rem calc(var(--high) - 3px); rotate: calc(var(--tilt) + 1.5deg); }
+  .fan > button:active > .card { scale: 0.98; }
+  .fan[inert] .card { translate: 0 120%; rotate: 0deg; scale: 0.92; animation: none; transition-duration: 0.35s; transition-timing-function: var(--ease-spring); }
   .art > svg { transition: rotate 0.7s var(--ease-swing), scale 0.7s var(--ease-swing); }
   .fan > :first-child[data-at] svg { rotate: 90deg; scale: 1.12; }
   .fan > [data-at] i { animation: rules 0.5s var(--ease-soft) calc(var(--n) * 0.06s) backwards; }

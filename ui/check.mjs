@@ -747,7 +747,7 @@ async function ways(page) {
     await page.waitForFunction(() => window.printed);
     await page.emulateMedia({ media: "print" });
     const got = await page.evaluate(() => {
-      const all = document.getElementById("paper"), got = { title: window.printed, text: all.innerText, dir: getComputedStyle(all.querySelector(".cover, .paper")).direction, page: document.querySelector("main").checkVisibility(), wide: [...all.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth).map((e) => e.outerHTML.slice(0, 120)) };
+      const all = document.getElementById("paper"), got = { title: window.printed, text: all.innerText, dir: getComputedStyle(all.querySelector(".cover, .paper")).direction, page: document.querySelector("main").checkVisibility(), wide: [...all.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth || getComputedStyle(e, "::before").content !== "none").map((e) => e.outerHTML.slice(0, 120)) };
       window.printed = null; dispatchEvent(new Event("afterprint"));
       return { ...got, after: document.title, left: !!document.getElementById("paper") };
     });
@@ -789,6 +789,7 @@ async function exporting() {
   // More of it: another version, what changed since one, and without what the signs mean.
   await pick("More options…");
   const dialog = page.getByRole("dialog"), choose = (row, one) => dialog.getByRole("radiogroup", { name: row }).getByRole("radio", { name: one }).click(), whole = await shown();
+  assert.deepEqual(await dialog.locator(".sheet").evaluate((e) => { const at = e.getBoundingClientRect(), box = e.parentElement.getBoundingClientRect(); return ["left", "top", "width", "height"].map((side) => Math.round(at[side] - box[side])); }), [0, 0, 0, 0], "the paper's first page is not in its place in the window");
   assert.deepEqual(await dialog.getByRole("radiogroup", { name: "Language" }).getByRole("radio").allInnerTexts(), ["English", "Other…"], "a language is offered that they never wrote or picked");
   await choose("Version", "2");
   assert.match((await shown()).words, /It starts with tools only\. /);
@@ -859,7 +860,7 @@ async function beginning() {
   await button(page, "New idea").click();
   await still(page);
   /** Which of its cards one can see and press. */
-  const cards = () => page.evaluate(() => [...document.querySelectorAll(".fan > button")].filter((b) => { const { x, y, width, height } = b.querySelector(".sheet > span").getBoundingClientRect(); return b.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }).map((b) => b.innerText));
+  const cards = () => page.evaluate(() => [...document.querySelectorAll(".fan > button")].filter((b) => { const { x, y, width, height } = b.querySelector(".card > span").getBoundingClientRect(); return b.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }).map((b) => b.innerText));
   const bar = () => page.locator(".bar").evaluate((e) => { const { bottom, height } = e.getBoundingClientRect(); return { bottom: Math.round(bottom), height }; }), all = ["From nomiss", "Your notes", "An example"];
   const empty = await bar();
   assert.ok(empty.height < 56, `the bar is ${empty.height} high with nothing in it`);

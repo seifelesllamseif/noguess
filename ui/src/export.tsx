@@ -184,7 +184,8 @@ export function picture(idea: Idea, v: Version, base: Version | null, dark = fal
     }
   }
   const w = W + 96, h = Math.ceil(y) + 96
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-48 -48 ${w} ${h}" width="${w}" height="${h}" font-family="${FONT}"><rect x="-48" y="-48" width="${w}" height="${h}" fill="${C.bg}"/>${out}</svg>`
+  // Shown small, Safari and Firefox set the letters wider than they were measured, and a line ran out of the picture.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-48 -48 ${w} ${h}" width="${w}" height="${h}" font-family="${FONT}" text-rendering="geometricPrecision"><rect x="-48" y="-48" width="${w}" height="${h}" fill="${C.bg}"/>${out}</svg>`
 }
 
 function save(href: string, file: string) {
@@ -274,7 +275,7 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
           <section>
             <Title of={base ? "What changed" : "What is known and what is a guess"} />
             {parts.map(({ part, list }) => { const fill = known[KEYS.indexOf(part)]; return (
-              <div key={part} className="step">
+              <div key={part} className="known">
                 <Row className="head">{({ t }) => <h3><Petal fill={fill} /><bdi>{t(PARTS[part])}</bdi><span><bdi>{t(state(fill))}</bdi></span></h3>}</Row>
                 <ul className="points">{list.map((p, i) => <Row as="li" key={i}>{({ say, dir }) => <><Petal fill={p.basis === "guess" ? 0 : 1} /><span dir={dir(p.text)}><span className={EDIT[p.kind]}>{say(p.text)}</span>{p.url && <> <Link url={p.url} /></>}</span></>}</Row>)}</ul>
               </div>
