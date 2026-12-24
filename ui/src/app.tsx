@@ -125,7 +125,7 @@ function Page() {
           <Tip label={copied ? "Copied" : "Export"} side="bottom"><DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Swap on={copied} from={<Download />} to={<Check />} /></DropdownMenuTrigger></Tip>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="truncate"><span className="tabular-nums">Version {v.id}</span>, <bdi>{v.title}</bdi></DropdownMenuLabel>
+              <DropdownMenuLabel className="flex gap-1"><span className="shrink-0 tabular-nums">Version {v.id},</span><bdi className="truncate">{v.title}</bdi></DropdownMenuLabel>
               <DropdownMenuItem onClick={() => send("md")}><Copy />{AS.md}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => send("pdf")}><FileDown />{AS.pdf}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => send("png")}><ImageDown />{AS.png}</DropdownMenuItem>

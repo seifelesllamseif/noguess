@@ -211,11 +211,11 @@ async function fits(page, screen) {
     const panels = [...document.querySelectorAll("aside, main ~ header, main ~ header > div, section[aria-label], [role=dialog], [role=menu]")].filter((e) => !e.closest("[inert]") && e.checkVisibility({ opacityProperty: true }));
     const outside = ({ left, top, right, bottom }) => left < 0 || top < 0 || right > innerWidth || bottom > innerHeight;
     const cut = (e) => { const { overflowX, textOverflow } = getComputedStyle(e); return e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && /hidden|clip/.test(overflowX) && textOverflow !== "ellipsis" && !e.closest("svg, input, [inert]"); };
-    // Not the idea's own words, nor what is broken in two on purpose, as the names around its flower are.
+    // Not the idea's own words but in the head of a card, nor what is broken in two on purpose, as the names around its flower are.
     const lines = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
     for (let n; (n = walk.nextNode());) {
       const e = n.parentElement;
-      if (!n.data.trim() || n.data.trim().includes("\n") || e.closest("script, style, .sr-only, bdi, [dir=auto], .paper, svg, textarea, [inert], [aria-hidden=true]") || e.offsetHeight < 2 || !e.checkVisibility({ opacityProperty: true })) continue;
+      if (!n.data.trim() || n.data.trim().includes("\n") || e.closest("script, style, .sr-only, bdi:not(header bdi), [dir=auto], .paper, svg, textarea, [inert], [aria-hidden=true]") || e.offsetHeight < 2 || !e.checkVisibility({ opacityProperty: true })) continue;
       range.selectNodeContents(n);
       if (range.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(e).fontSize)) lines.push(`on two lines: ${n.data.trim()}`);
     }
@@ -709,7 +709,7 @@ async function placed() {
   }
 }
 
-/** What belongs to a text that reads from the right stands on its side: on the card, on a direction and in the panel. */
+/** What belongs to a text that reads from the right stands on its side: on the card, on a direction and in the panel. A name of it that is too long keeps its beginning. */
 async function mirrored() {
   const page = await open("mirrored");
   const sides = async () => {
@@ -720,6 +720,12 @@ async function mirrored() {
   assert.deepEqual(await sides(), ["ltr", "ltr", "ltr"]);
   await arabic(page, "mirrored");
   assert.deepEqual(await sides(), ["rtl", "rtl", "rtl"]);
+  await rewrite(page, "mirrored", (v) => { v.title = khubz; });
+  await button(page, "Ask me 2").click();
+  await button(page, "Export").click();
+  await page.getByRole("menu").waitFor();
+  const cut = await page.evaluate((title) => [...document.querySelectorAll("*")].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" && e.textContent.includes(title)).map((e) => getComputedStyle(e).direction + " " + (e.closest("[role=menu]") ? "menu" : e.closest("header") ? "card" : "page")), khubz);
+  assert.ok(cut.every((e) => e.startsWith("rtl")) && cut.includes("rtl menu") && cut.includes("rtl card"), `a long name is cut off where it begins: ${cut}`);
 }
 
 /** No tooltip opens over a card that stands on the toolbar, not even under a pointer that never moved. */

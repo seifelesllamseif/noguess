@@ -12,6 +12,8 @@ import { Tip } from "@/tip"
 import { side } from "@/version"
 
 const away = () => { play("down"); set({ card: null }) }
+/** What a card is for, and which version it is about: on one line however long that one's name is, cut off where the name ends and not where it begins. */
+const head = (does: string, v: Version) => <span className="flex gap-1"><span className="shrink-0 tabular-nums">{does} {v.id}</span><bdi className="truncate">{v.title}</bdi></span>
 
 /** One card at a time above the toolbar: what went wrong, what is being done, then what the person is at. */
 export function Above() {
@@ -38,7 +40,7 @@ function Change({ idea, v }: { idea: Idea; v: Version }) {
   const [text, keep] = useKept("change-" + idea.id, "")
   const send = async () => { if (await run("say", { said: text.trim() })) keep(null) }
   return (
-    <Card escape label="Change it" icon={<PencilLine />} title={<>Change <span className="tabular-nums">{v.id}</span> <bdi>{v.title}</bdi></>} onClose={away}>
+    <Card escape label="Change it" icon={<PencilLine />} title={head("Change", v)} onClose={away}>
       <Field label="What would you change?" value={text} onChange={keep} onSend={send} onAway={away} />
     </Card>
   )
@@ -64,7 +66,7 @@ function Questions({ idea, v, questions }: { idea: Idea; v: Version; questions: 
   const pick = (answer: Given) => { if (going.current) return; going.current = true; put(answer); setTimeout(() => { going.current = false; settle(answer) }, 180) }
   const ready = answered(given).length, field = writing || own !== null
   return (
-    <Card escape label="Questions" icon={<CircleHelp />} title={<>About <span className="tabular-nums">{v.id}</span> <bdi>{v.title}</bdi></>} at={at} of={questions.length} onBack={at ? () => step(at - 1) : undefined} onClose={away}
+    <Card escape label="Questions" icon={<CircleHelp />} title={head("About", v)} at={at} of={questions.length} onBack={at ? () => step(at - 1) : undefined} onClose={away}
       aside={<Tip label="Ask me something else"><Button variant="ghost" size="icon-sm" aria-label="Ask me something else" onClick={() => void run("ask")}><RefreshCw /></Button></Tip>}>
       <Body of={at} dir={side(q)}>
         <Ask>{q}</Ask>

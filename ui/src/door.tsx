@@ -87,7 +87,7 @@ export function Door() {
             onPointerDown={(e) => { if (e.button || !hung.current || (e.target as Element).closest("input, button")) return; from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }}
             onPointerMove={(e) => { if (from.current !== undefined) hung.current?.hold(e.clientX - from.current, e.clientY) }}
             onPointerUp={() => { from.current = undefined; hung.current?.drop() }} onPointerCancel={() => { from.current = undefined; hung.current?.drop() }}>
-            <p className="truncate px-6 text-center text-[13px] leading-5 text-muted-foreground"><bdi>{called || (own ? "noguess" : "An idea")}</bdi></p>
+            <p className="px-6 text-center text-[13px] leading-5 text-muted-foreground"><bdi className="block truncate">{called || (own ? "noguess" : "An idea")}</bdi></p>
             <div className="relative mx-auto" style={{ width: FLOWER, height: FLOWER }}>
               <Bloom name={called} size={FLOWER} want={want} />
               {who && door === "name" && <span key={who.name + who.face} ref={fades} className="lands absolute top-1/2 left-1/2 -mt-5.5 -ml-5.5 rounded-full ring-4 ring-background dark:ring-card"><Face name={who.name} face={who.face} className="size-11 text-base" /></span>}
