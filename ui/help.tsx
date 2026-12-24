@@ -30,6 +30,8 @@ const KEYS: [string, ...string[][]][] = [
   ["See everything", [SHIFT, "1"]],
   ["This version", [SHIFT, "2"]],
   ["Zoom to 100%", [SHIFT, "0"]],
+  ["Tie wires", [SHIFT, "Drag"]],
+  ["Untie them", ["Double-click"]],
   ["Close", ["Esc"]],
   ["Sidebar", [MOD, "B"]],
 ]

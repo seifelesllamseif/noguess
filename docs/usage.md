@@ -64,6 +64,10 @@ says, and whether the page is right, is for you to read.
 Every change is a version that grows out of the one you were at. They branch across the
 map: press one to go there, change it, and a new branch starts. None is overwritten.
 
+Wires that leave the same version run through a tie. Drag it where it suits you: the wires
+come along. Hold Shift and draw a line across some wires to tie those too, and double-click
+a tie to take it off. Your browser keeps them the way you left them.
+
 Opened large, with the button in its corner, a version shows all it holds: its guesses, what
 to find out next, its directions, what the web said, your own words so far, and what changed
 since any other version.

@@ -5,6 +5,7 @@ import type { Around, Visit } from "@/lib/share.ts"
 import type { Row } from "@/lib/store.ts"
 import type { Live } from "@/lib/think.ts"
 import { tell } from "@/ui/alerts"
+import type { Kept } from "@/ui/ties"
 
 /** The page of someone who was let in (lib/share.ts): one idea, to look at or to say what they know of it. */
 export const GUEST = location.pathname === "/idea"
@@ -67,6 +68,9 @@ const listeners = new Set<() => void>()
 export const set = (next: Partial<Now>) => { now = { ...now, ...next }; listeners.forEach((l) => l()) }
 export const useNow = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => now)
 export const current = (idea = now.idea) => idea?.versions.find((v) => v.id === idea.current)
+/** Where someone put the ties of the wires of this idea (ui/ties.ts). */
+export const tied = (): Record<string, Kept> => JSON.parse(localStorage.getItem(`noguess-ties-${now.idea?.id}`) ?? "{}")
+export const tie = (key: string, as?: Kept) => localStorage.setItem(`noguess-ties-${now.idea?.id}`, JSON.stringify({ ...tied(), [key]: as }))
 
 // Apart from all else: it changes many times a second, and only what shows it is drawn again.
 const NONE: Live = { searched: [], at: "", text: "", names: [] }

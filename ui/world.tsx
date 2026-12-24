@@ -9,7 +9,8 @@ import { Go } from "@/ui/go"
 import { Info, Route, Scale } from "@/ui/icons"
 import { fades, leave, sized, still, whenSized } from "@/ui/motion"
 import { place, type Box } from "@/ui/place.ts"
-import { doing, go, grows, run, set, useNow, type Job } from "@/ui/store"
+import { doing, go, grows, run, set, tie, tied, useNow, type Job } from "@/ui/store"
+import { ties, type Ends } from "@/ui/ties"
 import { Steps } from "@/ui/timeline"
 import { HIGH, KEYS, Names, Opened, SPOT, face, side, type Room } from "@/ui/version"
 
@@ -23,19 +24,13 @@ export const roomFor = (free: number): Room => free < 720 ? { w: Math.min(free, 
 const el = (key: string) => document.getElementById("n:" + key)!
 const put = (key: string, { x, y, w, h }: Box) => Object.assign(el(key).style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" })
 
-/** The lines between the cards as they are now, on their way too. */
-function draw(svg: SVGSVGElement) {
-  const box = (key: string) => { const e = el(key); return { x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight } }
-  for (const line of svg.querySelectorAll<SVGPathElement>("[data-to]")) {
-    const a = box(line.dataset.from!), b = box(line.dataset.to!)
-    if (line.dataset.down) {
-      const x = a.x + a.w / 2, y = a.y + a.h, to = b.x + b.w / 2
-      line.setAttribute("d", `M${x} ${y}C${x} ${y + BELOW * 0.7} ${to} ${b.y - BELOW * 0.7} ${to} ${b.y}`)
-    } else {
-      const x = a.x + a.w, y = a.y + a.h / 2, to = b.y + b.h / 2
-      line.setAttribute("d", `M${a.x} ${y}H${x}C${x + 52} ${y} ${b.x - 52} ${to} ${b.x} ${to}`) // from behind its card: it goes on to the edge where that is out of the way
-    }
-  }
+const box = (e: HTMLElement): Box => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })
+/** Where the wire between two cards starts and ends now, on their way too. The string something hangs on under a card is none: it is drawn here. */
+function ends(line: SVGPathElement): Ends | undefined {
+  const a = box(el(line.dataset.from!)), b = box(el(line.dataset.to!))
+  if (!line.dataset.down) return { a: [a.x + a.w, a.y + a.h / 2], b: [b.x, b.y + b.h / 2], out: 1, into: 1, lead: a.x } // from behind its card: it goes on to the edge where that is out of the way
+  const x = a.x + a.w / 2, y = a.y + a.h, to = b.x + b.w / 2
+  line.setAttribute("d", `M${x} ${y}C${x} ${y + BELOW * 0.7} ${to} ${b.y - BELOW * 0.7} ${to} ${b.y}`)
 }
 /** Once its card is about where it goes: before that, a line would cross the others. */
 const LINE = "animate-in fill-mode-backwards animation-delay-300 animation-duration-200 fade-in-0"
@@ -65,8 +60,9 @@ const NEW: Version = { id: 1, parent: null, at: "", title: "", change: "", text:
 /** The versions of an idea as they grew out of each other: the one the person is at is open, with the ways it could go under it. */
 export function World({ room }: { room: Room }) {
   const { idea, job, part, card } = useNow()
-  const world = useRef<HTMLDivElement>(null), lines = useRef<SVGSVGElement>(null)
+  const world = useRef<HTMLDivElement>(null), wires = useRef<ReturnType<typeof ties>>(undefined)
   const [ground] = useState(() => (e: HTMLDivElement | null) => { world.current = e; return fades(e) })
+  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(".node")].map(box), kept: tied, keep: tie }); return wires.current.stop })
   const [tall, setTall] = useState<Record<string, number>>({})
   const [pointed, setPointed] = useState<number | null>(null), [about, setAbout] = useState<number[]>([])
   const [over, setOver] = useState<string[]>([]), turned = useRef<string>(undefined)
@@ -136,11 +132,7 @@ export function World({ room }: { room: Room }) {
     else stay()
     stood.current = at
     turned.current = undefined
-    const until = performance.now() + TIME + 60
-    let frame = 0
-    const follow = () => { draw(lines.current!); if (performance.now() < until) frame = requestAnimationFrame(follow) }
-    follow()
-    return () => cancelAnimationFrame(frame)
+    wires.current!.draw(TIME + 60)
   }, [sign, ready, over])
 
   // What had the focus was the small card, which is open now.
@@ -151,9 +143,10 @@ export function World({ room }: { room: Room }) {
   const spot = SPOT(room), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (
     <div ref={ground} data-first="" className="world absolute top-0 left-0 size-px origin-top-left">
-      <svg ref={lines} aria-hidden className="pointer-events-none absolute top-0 left-0 size-px overflow-visible fill-none stroke-muted-foreground/45 stroke-[1.5]">
+      <svg aria-hidden className="pointer-events-none absolute top-0 left-0 size-px overflow-visible fill-none stroke-muted-foreground/45 stroke-[1.5]">
         {cards.map(({ id, parent }) => parent !== null && <path key={id} ref={lineOut} data-from={parent} data-to={id} strokeDasharray={id === making ? "5 5" : undefined} className={cn(LINE, id === making && "runs")} />)}
         {under.map((key, i) => <path key={key} ref={lineOut} data-from={at} data-to={key} data-down strokeDasharray="5 5" style={{ "--i": i } as React.CSSProperties} className={looking ? "runs" : "string"} />)}
+        <g ref={layer} />
       </svg>
       {cards.map(({ id }) => {
         const v = versions.find((v) => v.id === id), open = id === at

@@ -96,7 +96,7 @@
   .stacked > [hidden] { display: block !important; }
   button:not(:disabled), [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="switch"], [role="radio"], a[href], summary, label:has(:enabled) { cursor: pointer; }
   [aria-disabled="true"], button:disabled { cursor: not-allowed; }
-  [data-grabbing] * { cursor: grabbing; }
+  [data-grabbing], [data-grabbing] * { cursor: grabbing; }
 }
 
 * { scrollbar-width: none; }
@@ -229,7 +229,7 @@
 .leaving, .leaving * { animation: none !important; }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .card-in, .shimmer, .runs, .draws, .string, .way, .turn, .flower *, .step, .step .rail svg, .chip, .word, .bone::after, .lands, .opens, .opens > * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas { transition: none !important; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
+@media (prefers-reduced-motion: reduce) { .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step .rail svg, .chip, .word, .bone::after, .lands, .opens, .opens > * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect { transition: none !important; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
 
 /* What the AI does, step by step on one rail (ui/timeline.tsx), and a line that is edited where it stands (ui/version.tsx). After Pin UI (THIRD-PARTY.md). */
 .step { position: relative; animation: rises 0.24s var(--ease-soft) both; }
@@ -319,6 +319,20 @@ button:has(> .rays) { position: relative; }
 /* A line to what is still being made. It comes as the others do (LINE in ui/world.tsx), and need not come again once that is made. */
 .runs { animation: enter 0.2s ease 0.3s backwards, runs 0.7s linear infinite; }
 @keyframes runs { to { stroke-dashoffset: -10; } }
+/* Cable ties (ui/ties.ts). The wires go behind them. */
+.tie { pointer-events: all; cursor: grab; }
+.tie rect { x: -4px; y: calc(var(--tall) / -2); width: 8px; height: var(--tall); rx: 3.5px; transition: y 0.4s var(--ease-swing), height 0.4s var(--ease-swing), stroke 0.15s ease-out; }
+.tie .near { stroke: transparent; stroke-width: 20; vector-effect: non-scaling-stroke; }
+.tie .band { fill: var(--card); stroke: var(--muted-foreground); transform-box: fill-box; transform-origin: center; animation: ties 0.5s var(--ease-swing) backwards; }
+@media (hover: hover) { .tie:hover .band { stroke: var(--foreground); } }
+.tie[data-held] .band { stroke: var(--foreground); }
+@keyframes ties { from { scale: 0.2; opacity: 0; } }
+[data-to] { transition: stroke 0.15s ease-out; }
+[data-to][data-lit] { stroke: color-mix(in oklab, var(--foreground) 80%, transparent); }
+/* With Shift held a line is drawn across the wires that shall be in one. */
+[data-tying], [data-tying] * { cursor: crosshair !important; }
+.tying path { stroke: var(--foreground); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.tying text { fill: var(--foreground); stroke: none; font-size: 0.8125rem; }
 /* The tree of versions in the sidebar. */
 .node-dot { transform-box: fill-box; transform-origin: center; transition: scale 0.3s var(--ease-spring), fill 0.3s ease-out; }
 .draws { stroke-dasharray: 1; animation: draws 0.6s var(--ease-spring) both; }

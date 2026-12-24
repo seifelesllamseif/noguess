@@ -578,6 +578,65 @@ async function pulling() {
   await page.getByRole("group", { name: "Version 5, A cupboard for the building" }).waitFor();
 }
 
+/** The wires of a version run through a tie. It goes with its card and where one drags it, never under a card, and holds what one draws a line across. The map stays where it is. */
+async function tying() {
+  const page = await open("tying"), ties = page.locator(".tie:not(.off) .band"), card = (id) => page.locator(`[id='n:${id}']`);
+  const middle = async (what) => { const { x, y, width, height } = await what.boundingBox(); return [x + width / 2, y + height / 2]; };
+  const rest = () => page.evaluate(async () => { const all = () => [...document.querySelectorAll("[data-to], .tie")].map((e) => e.getAttribute("d") ?? e.getAttribute("transform")).join(); for (let had; had !== all();) { had = all(); for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame); } });
+  /** Which wires go through a tie. */
+  const held = (n) => page.evaluate((n) => { const { x, y, width, height } = document.querySelectorAll(".tie:not(.off) .band")[n].getBoundingClientRect(), inside = (p) => p.x > x - 1 && p.x < x + width + 1 && p.y > y - 1 && p.y < y + height + 1; return [...document.querySelectorAll("[data-to]:not([data-down])")].filter((e) => Array.from({ length: 400 }, (_, i) => e.getPointAtLength((e.getTotalLength() * i) / 399).matrixTransform(e.getScreenCTM())).some(inside)).map((e) => `${e.dataset.from}>${e.dataset.to}`); }, n);
+  const drag = async ([x, y], [u, v]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(u, v, { steps: 6 }); }, beside = async () => { const [x, y] = await middle(ties.first()), b = await card(1).boundingBox(); return [x - b.x - b.width, y - b.y - b.height / 2].map(Math.round); };
+  // It stays beside its card while that moves.
+  await card(2).getByRole("button").click();
+  const far = await page.evaluate(async () => { const all = new Set(), end = performance.now() + 700, own = document.getElementById("n:1"); while (performance.now() < end) { await new Promise(requestAnimationFrame); await new Promise((ok) => setTimeout(ok)); all.add(Math.round(+/translate\(([^,]+)/.exec(document.querySelector(".tie").getAttribute("transform"))[1] - own.offsetLeft - own.offsetWidth)); } return [...all]; });
+  assert.ok(Math.max(...far) - Math.min(...far) <= 1, `on its way it is ${far} from its card`);
+  await page.keyboard.press("ControlOrMeta+z"); await page.locator("[id='n:1'][role=group]").waitFor();
+  await page.keyboard.press("Shift+Digit1");
+  await still(page); await rest();
+  assert.equal(await ties.count(), 1);
+  assert.deepEqual(await held(0), ["1>2", "1>4"]);
+  // A line across both ties them again, further on.
+  const map = await card(1).boundingBox(), [x, y] = await middle(ties.first()), z = map.width / await card(1).evaluate((e) => e.offsetWidth);
+  await page.keyboard.down("Shift");
+  await drag([x + 24 * z, y - 30 * z], [x + 26 * z, y + 40 * z]);
+  assert.equal(await page.locator(".tying text").textContent(), "2 wires");
+  assert.equal(await page.locator("[data-to][data-lit]").count(), 2);
+  await page.mouse.up(); await rest();
+  assert.deepEqual([await held(0), await held(1)], [["1>2", "1>4"], ["1>2", "1>4"]]);
+  // With Shift held a press is still a press.
+  await card(2).click(); await page.keyboard.up("Shift");
+  await page.locator("[id='n:2'][role=group]").waitFor();
+  await page.keyboard.press("ControlOrMeta+z"); await page.locator("[id='n:1'][role=group]").waitFor();
+  await page.keyboard.press("Shift+Digit1"); await still(page); await rest();
+  // Untied, its wires are free from there on, and those of the other one stay in it.
+  await page.mouse.dblclick(...await middle(ties.nth(1))); await rest();
+  assert.equal(await ties.count(), 1);
+  // It is where the hand is, and stays there, for whoever comes back too.
+  const from = await middle(ties.first());
+  await drag(from, [from[0] + 10 * z, from[1] - 60 * z]);
+  assert.deepEqual((await middle(ties.first())).map((v, i) => Math.abs(v - from[i] - [10, -60][i] * z) < 2), [true, true], "it is not where the hand is");
+  await page.mouse.up(); await rest();
+  const at = await beside();
+  assert.deepEqual(await card(1).boundingBox(), map, "the map comes along");
+  await page.reload(); await page.locator(".tie").first().waitFor(); await page.keyboard.press("Shift+Digit1"); await still(page); await rest();
+  assert.deepEqual(await beside(), at, "it is not where it was left");
+  await drag(await middle(ties.first()), await middle(card(2)));
+  const on = await page.evaluate(() => { const t = document.querySelector(".tie .band").getBoundingClientRect(); return [...document.querySelectorAll(".node")].filter((e) => { const r = e.getBoundingClientRect(); return t.left < r.right && t.right > r.left && t.top < r.bottom && t.bottom > r.top; }).map((e) => e.id); });
+  assert.deepEqual(on, [], "it lies under a card");
+  await page.mouse.up(); await rest();
+  await page.mouse.dblclick(...await middle(ties.first())); await rest();
+  assert.equal(await ties.count(), 0);
+  await page.reload(); await still(page); await rest();
+  assert.equal(await ties.count(), 0, "it is back");
+  // Who wants less motion sees each where it goes, at once.
+  const calm = await open("tying-calm", { reducedMotion: "reduce" }), lines = () => calm.evaluate(async () => { await new Promise(requestAnimationFrame); return [...document.querySelectorAll("[data-to]")].map((e) => e.getAttribute("d")); });
+  await calm.keyboard.press("Shift+Digit1"); await still(calm); await sleep(300);
+  const [u, v] = await middle(calm.locator(".tie .band").first());
+  await calm.mouse.move(u, v); await calm.mouse.down(); await calm.mouse.move(u + 8, v - 50); await calm.mouse.up();
+  const first = await lines(); await sleep(150);
+  assert.deepEqual(await lines(), first, "the wires swing");
+}
+
 /** The petals go from what was known to what is known now, where one can see it. */
 async function filling() {
   const page = await open("filling"), cdp = await page.context().newCDPSession(page);
@@ -899,7 +958,7 @@ async function editing() {
   // What is written has its room at once: a card that comes after it would cut it off.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const room = await field.evaluate(async (e) => {
-    const card = e.closest(".node"), left = () => Math.round(card.getBoundingClientRect().bottom - [...card.querySelectorAll("li")].at(-1).getBoundingClientRect().bottom), write = async (times) => { document.execCommand("insertText", false, " And everyone in the building knows where to go for it.".repeat(times)); for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); return left(); };
+    const card = e.closest(".node"), at = (e) => e.getBoundingClientRect(), left = () => Math.round((at(card).bottom - at([...card.querySelectorAll("li")].at(-1)).bottom) * card.offsetWidth / at(card).width), write = async (times) => { document.execCommand("insertText", false, " And everyone in the building knows where to go for it.".repeat(times)); for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); return left(); };
     return [await write(16), await write(4), await write(4)]; // the first is already more than fits beside the flower
   });
   assert.ok(Math.max(...room) - Math.min(...room) <= 2, `the card is behind what is written in it: ${room}`);
@@ -1043,7 +1102,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const CHECKS = {
   light: () => screens("light", {}), dark: () => screens("dark", { colorScheme: "dark" }),
   phone: () => screens("phone", small(390)), narrow: () => screens("narrow", { ...small(320), colorScheme: "dark" }),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, starting,
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.
