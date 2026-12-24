@@ -1,0 +1,29 @@
+# A push lands on next. main moves there by itself once every check is green, so it never holds what fails one.
+name: next
+
+on:
+  push:
+    branches: [next]
+
+permissions:
+  contents: read
+
+# A newer push holds the older one: only the newest needs to pass.
+concurrency:
+  group: next
+  cancel-in-progress: true
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  main:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Only forward: GitHub refuses it when main has something next lacks.
+      - run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false --silent
+        env:
+          GH_TOKEN: ${{ github.token }}

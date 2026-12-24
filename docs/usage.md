@@ -1,0 +1,159 @@
+# Using noguess
+
+What the page does, what counts as known, sharing, exports, going on with nomiss, and
+what it costs. Back to the [README](../README.md).
+
+## Starting it
+
+```bash
+noguess
+```
+
+It prints a link to open in your browser, and runs until you press Ctrl-C. The key at the
+end of the link lets the page in. Your browser keeps it, so the address without it works
+from then on, and it stays the same when you start noguess again.
+
+| Option | What it does |
+|---|---|
+| `--port <n>` | The port to try first, else 6410. If it is in use, noguess takes the next free one |
+| `-V`, `--version` | Prints the version |
+| `-h`, `--help` | Prints the options |
+
+One noguess runs for one folder of ideas. Start a second, and it says where the first is.
+
+## Thinking an idea through
+
+Write the idea as roughly as you have it, in any language, and press **Start**. noguess
+sorts what you said from what is still a guess and shows it as a flower. Each of its six
+petals is a part of the idea: the problem, who it is for, what it is, what they use today,
+why they would switch and what must be true. A petal is an outline while its part is a
+guess, and full once it is known. Press one to read its lines, each with where it comes
+from. **That's right** settles a guess; **Not quite** lets you say what is true instead.
+
+Then go on from the bar below, in any order and as often as you like:
+
+- **Change it.** Say what you would change, and it is worked into the idea.
+- **Ask me.** The few questions whose answers would change the idea most, starting from its
+  guesses. Pick an answer or write your own. **I don't know** is an answer too: have the
+  likeliest one suggested and marked as a guess, have it looked up with the next web
+  search, or keep the question for later.
+- **Directions.** Three other ways it could go, one of them bold, each with what it would
+  cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
+- **Web.** What does this already, what speaks for the idea, what speaks against it and
+  what nobody seems to do yet, each with its link. **Work it in** puts right what the search
+  shows to be wrong.
+
+There is no score and no verdict. An idea is **Shaping**, **Parked**, **Dropped** or
+**Building** because you say so, and a dropped one is kept too.
+
+## What counts as known
+
+| A line says | It means | Checked in code |
+|---|---|---|
+| **You said** | It is in your own words | The words it stands on are in what you wrote |
+| **Lena said** | Someone you shared the idea with said it | The same, in their words |
+| **Its map says** | It came with a project from nomiss | The same, in the words of its map |
+| the name of a site | A web search found it | Its link is one that search brought back |
+| **A guess** | Nobody said so yet | What does not pass the checks above ends up here |
+
+The check is that the words and the link are really there. Whether they say what the line
+says, and whether the page is right, is for you to read.
+
+## Versions
+
+Every change is a version that grows out of the one you were at. They branch across the
+map: press one to go there, change it, and a new branch starts. None is overwritten.
+
+Opened large, with the button in its corner, a version shows all it holds: its guesses, what
+to find out next, its directions, what the web said, your own words so far, and what changed
+since any other version.
+
+## Sharing it
+
+Press **Share**, then **Copy link**, and send it. Whoever opens it signs with a name and
+sees the version you are at with its guesses, what was found and what is still open. They
+can call a guess right, say what is true instead, or tell you what they think of all of it.
+They do not see what you wrote word for word, the other versions, your other ideas or what
+somebody else said.
+
+What they say waits under your idea, with their name on it, until you press **Work them
+in**.
+
+Under the link is who has access. Press what someone can do to have them only look, or to
+remove them. That ends the link too, so that they cannot come back by it: the others stay,
+and the next link you copy is a new one. Fifty people fit at one idea.
+
+The link leads to your own computer and works while noguess runs there. It goes through
+`cloudflared` if that is installed, else through `ssh`, whose way in closes after an hour.
+Neither needs an account.
+
+## Exporting it
+
+**Copy as Markdown**, **Save as PDF**, **Download as PNG** or **as SVG**, under your idea's own
+name and with nothing of noguess in it. **More options** has any version, two of them beside
+each other, and the legend.
+
+When an idea is not in English, the first export asks which language you want: as it is,
+all of it in the idea's language, in English, both beside each other, or another one you
+name. What was put into a language once is kept.
+
+## Going on with nomiss
+
+[nomiss](https://github.com/seifelesllamseif/nomiss) keeps what a software project has
+decided, from idea to retirement, in the project's own folder.
+
+**Build it** writes the version you are at as such a map, in a new folder beside your last
+project or in one you choose. What is known goes in with where it comes from, and each guess
+becomes a task to confirm it: no step counts as decided. **Open in nomiss** runs
+`nomiss init` and `nomiss serve` there and shows the map. If nomiss is not on this
+computer, one press installs it from npm first.
+
+Hand a later version over and the map is not written again: each step it changes gets a task
+that says what the idea says now. **Bring in from nomiss** goes the other way and makes an
+idea of a project's map, to think it over.
+
+## What it costs
+
+Each answer is a call of its own to Claude, through the login you have: it is told the idea
+and what is known of it, and nothing else. Measured on one short idea, twice each:
+
+| | Tokens in | Tokens out | Cost | Time |
+|---|---|---|---|---|
+| The first look at an idea | 1,700 | 470 | $0.01 | 5 to 8 s |
+| **Change it**, or answers worked in | 2,200 | 400 | $0.01 | 4 to 6 s |
+| **Ask me** | 1,700 | 310 | $0.01 | 4 to 5 s |
+| **Directions** | 1,800 | 570 | $0.01 | 6 s |
+| **Web** | 27,000 to 42,000 | 3,000 | $0.19 to $0.22 | 31 to 39 s |
+| What the web said worked in | 3,600 | 1,400 | $0.03 | 11 to 12 s |
+
+The cost is at Anthropic's list prices; on a Claude plan it counts towards what the plan
+allows instead. A web search is the large one because it is eight to ten searches, whose
+results are read. A longer idea with more said about it costs more each time, but what does
+not change is not written again: a change gives back only the lines it touches.
+
+## Keys
+
+| | |
+|---|---|
+| Search, or do anything the page can do | `⌘K` |
+| Change it | `C` |
+| Back a version, and on again | `⌘Z`, `⇧⌘Z` |
+| See everything, this version, 100% | `⇧1`, `⇧2`, `⇧0` |
+| Zoom | `⌘` and scroll, `+`, `-` |
+| Sidebar | `⌘B` |
+
+On Linux, `Ctrl` stands for `⌘`. Help, below in the sidebar, has them too.
+
+## Your files
+
+Each idea is one JSON file in `~/.noguess`. Copy the folder to keep a second one or to take
+your ideas to another computer. To delete an idea for good, delete its file: its name is at
+the end of the page's address, after the `#`.
+
+## Environment variables
+
+| Name | What it sets |
+|---|---|
+| `NOGUESS_DIR` | Where your ideas are, else `~/.noguess` |
+| `NOGUESS_PORT` | The port to try first, as `--port` does |
+| `CLAUDE_BIN` | Where Claude Code is, if `claude` is not on your `PATH` |

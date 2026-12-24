@@ -1,0 +1,33 @@
+name: Bug
+description: noguess did something wrong or unexpected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead. Leave out what your idea is, unless it matters here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Start a new idea
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `noguess --version`
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: System and browser
+      placeholder: macOS, Chrome
+    validations:
+      required: true

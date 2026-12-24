@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # a push to next and a release run these first
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # A private repository pays ten times as much for a minute on macOS: until it is public, Linux stands for both.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # the oldest it runs on
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      # The README says so. What grew it: the sizes `npm run build` prints.
+      - name: what people install works with nothing beside it, and stays under 1 MB
+        run: |
+          packaging/pack.sh "$RUNNER_TEMP"
+          npm install --global --prefix "$RUNNER_TEMP/there" "$RUNNER_TEMP"/noguess-*.tgz
+          cd "$RUNNER_TEMP/there" && bin/noguess --version
+          bytes=$(find lib -type f -exec cat {} + | wc -c); echo "$bytes bytes"; test "$bytes" -lt 1000000
+
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run page

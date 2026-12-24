@@ -1,0 +1,103 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Only the jobs that publish can write.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Tag matches package.json
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm ci --ignore-scripts
+      # Made once: npm, the release and what the formula says of them are the same files.
+      - run: |
+          mkdir out
+          packaging/pack.sh out
+          packaging/homebrew.sh "${GITHUB_REF_NAME#v}" out > noguess.rb
+          cd out && sha256sum noguess-* > checksums.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: made
+          path: |
+            out
+            noguess.rb
+      # This release's section of CHANGELOG.md, then GitHub's list of changes.
+      - run: awk -v head="## ${GITHUB_REF_NAME#v} " 'index($0, "## ") == 1 { on = index($0, head) == 1; next } on' CHANGELOG.md > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  npm:
+    needs: release
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: made
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Run again after it went through, that version is there.
+      - run: npm view "noguess@${GITHUB_REF_NAME#v}" version || npm publish out/noguess-*.tgz --access public --provenance
+
+  homebrew:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: made
+      - name: Update the tap
+        env:
+          TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/tap_key"
+          printf '%s\n' "$TAP_KEY" > "$RUNNER_TEMP/tap_key"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone git@github.com:seifelesllamseif/homebrew-tap.git tap
+          mv noguess.rb tap/Formula/
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/noguess.rb
+          # Run again after the push went through, there is nothing left to commit.
+          git diff --cached --quiet || git commit -m "noguess ${GITHUB_REF_NAME#v}"
+          git push
+
+  verify:
+    needs: [npm, homebrew]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # A new version takes a while to reach everyone.
+      - run: for i in $(seq 40); do rm -rf "$(npm config get cache)/_npx"; npx --yes --prefer-online "noguess@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
+      - run: |
+          export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
+          brew install seifelesllamseif/tap/noguess 2>&1 | tee brew.log && grep -q "Pouring noguess" brew.log && "$(brew --prefix)/bin/noguess" --version

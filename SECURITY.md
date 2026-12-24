@@ -1,0 +1,59 @@
+# Security
+
+## Report a vulnerability
+
+Please do not open a public issue. Report it privately on GitHub: the
+**Security** tab of this repository, then **Report a vulnerability**
+(<https://github.com/seifelesllamseif/noguess/security/advisories/new>). Only the
+maintainer sees it.
+
+Say what is affected, how to reproduce it, and what someone could do with it.
+
+## Supported versions
+
+Fixes go into the latest release. `noguess --version` says which one you have, and
+[docs/install.md](docs/install.md#update) how to get the latest.
+
+## In scope
+
+- the program and the page it serves on this computer
+- the door it opens for people you share an idea with
+- what it writes into a project when you hand an idea over to nomiss
+- the npm package and the Homebrew formula and bottle
+
+## Known limits
+
+- The page listens on 127.0.0.1 only and takes the key at the end of the link noguess prints,
+  which is kept in `~/.noguess/.key`, a file only your account can read. It stays the same, so
+  that a page you left open goes on. Whoever has the link and is on this computer can do what
+  you can: delete that file and start noguess again for a new one. A program that runs as you
+  can read your ideas without it.
+- Claude is given what you write, what people you shared with said and what a search brought
+  back. Text from someone else could try to tell it what to do. It has web search or no tools
+  at all, and none of your settings or files: the worst such a text can do is to spoil an answer
+  or what is searched for.
+- That a line is yours or was found is checked by its words and its link, not by what they mean.
+  A page can be wrong, and an answer can read more into it than it says.
+- Sharing opens a way in from the internet, for as long as noguess runs or until the last guest
+  is removed. Guests come in by a server of their own, which knows nothing but the ideas you
+  shared and has no way to a file, an agent or a setting. Whoever has the link can sign as
+  anyone: a name on an answer is what they wrote, and nobody checked it. The company whose tunnel
+  carries the link (Cloudflare or Pinggy) can read what passes, and the address of a link can
+  show your internet address to whoever has it.
+- `checksums.txt` is part of the release it describes. It catches a damaged download, not a
+  release someone replaced.
+
+## What noguess contacts
+
+It sends no telemetry and does not look for updates. It goes online only for these:
+
+- Every answer: Claude, through Claude Code and your own login, with the idea and what was said
+  about it. A web search gives a search engine the words Claude picks from it.
+- Sharing: Cloudflare, through your own `cloudflared`, or Pinggy, through `ssh`, from the moment
+  you ask for a link. noguess gives them no name of yours, account or key. It asks Cloudflare's
+  own name server when the new address is there.
+- Someone who signs as `@name` or with an email address: GitHub or Gravatar, for their picture,
+  from the pages that show it. Gravatar gets a fingerprint of the address (SHA-256). The address
+  itself goes nowhere: what stands before the `@` is their name.
+- **Install it**, where nomiss is missing: npm. What nomiss contacts is in
+  [its own SECURITY.md](https://github.com/seifelesllamseif/nomiss/blob/main/SECURITY.md#what-nomiss-contacts).

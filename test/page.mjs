@@ -1,5 +1,5 @@
 // Opens the built page in Chrome, with a stand-in for Claude: it can be read and used by everyone, from the keyboard and on
-// a small phone too, nothing jumps, and nothing someone wrote gets lost. `pnpm page` builds it first.
+// a small phone too, nothing jumps, and nothing someone wrote gets lost. `npm run page` builds it first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

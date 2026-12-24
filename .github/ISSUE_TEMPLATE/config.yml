@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/seifelesllamseif/noguess/security/advisories/new
+    about: Report it privately, not in a public issue.
+  - name: How do I...?
+    url: https://github.com/seifelesllamseif/noguess/blob/main/docs/usage.md
+    about: What the page does, sharing, exports and going on with nomiss.

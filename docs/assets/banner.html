@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- The README banner, drawn as nomiss's is. Render: open in Chrome at 1280x220 and screenshot the canvas (docs/assets/banner.png). -->
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="1280" height="220"></canvas>
+<script>
+const W = 1280, H = 220, CELL = 2
+const c = document.getElementById("c"), ctx = c.getContext("2d")
+// 1. Light: shapes drawn in grey on a low-resolution buffer, then dithered to pixels.
+const low = new OffscreenCanvas(W / CELL, H / CELL), l = low.getContext("2d")
+l.fillStyle = "#000"; l.fillRect(0, 0, low.width, low.height)
+const glow = (x, y, r, a) => { const g = l.createRadialGradient(x, y, 0, x, y, r); for (let k = 0; k <= 10; k++) g.addColorStop(k / 10, `rgba(255,255,255,${a * (1 - k / 10) ** 2.2})`); l.fillStyle = g; l.fillRect(0, 0, low.width, low.height) }
+glow(92, 58, 230, 0.6)
+// The logo, from ui/icon.svg: six petals in a ring, a seventh for the stem, and the dot. A part nobody knows yet is an outline.
+const PETAL = new Path2D("M0 -4.7C-4.76 -7.9 -3.64 -13.5 0 -16.1C3.64 -13.5 4.76 -7.9 0 -4.7Z"), STEM = new Path2D("M0 -7.1C-4.76 -10.3 -3.64 -15.9 0 -18.6C3.64 -15.9 4.76 -10.3 0 -7.1Z")
+const flower = (x, y, s, rot, a, guesses = []) => {
+  l.save(); l.translate(x, y); l.rotate(rot); l.scale(s, s); l.fillStyle = l.strokeStyle = `rgba(255,255,255,${a})`; l.lineWidth = 0.9
+  for (const turn of [-90, -45, 0, 45, 90, 135, 180]) {
+    l.save(); l.rotate(turn * Math.PI / 180)
+    const path = turn === 180 ? STEM : PETAL
+    if (guesses.includes(turn)) { l.save(); l.clip(path); l.fillStyle = "#000"; l.fill(path); l.lineWidth = 1.8; l.stroke(path); l.restore() } else l.fill(path)
+    l.restore()
+  }
+  l.beginPath(); l.arc(0, 25.8, 3.5, 0, 7); l.fill(); l.restore()
+}
+// Versions grow out of each other, and branch: a small flower at the end of each.
+const way = (from, to, bend, a, b, n) => { for (let i = 0; i <= n; i++) {
+  const t = i / n, k = t * t * (3 - 2 * t), x = from[0] + (to[0] - from[0]) * t, y = from[1] + (to[1] - from[1]) * k + Math.sin(t * Math.PI) * bend
+  l.beginPath(); l.arc(x, y, 2.9 - t * 1.1, 0, 7); l.fillStyle = `rgba(255,255,255,${a + (b - a) * t})`; l.fill()
+} }
+way([180, 50], [290, 28], -7, 0.8, 0.45, 12)
+way([180, 50], [298, 83], 7, 0.8, 0.4, 13)
+way([330, 27], [396, 45], -5, 0.4, 0.22, 8)
+flower(92, 40, 2.3, 0, 0.92, [45, 135])
+flower(309, 25, 0.72, 0, 0.5)
+flower(317, 82, 0.6, 0, 0.36)
+flower(412, 45, 0.52, 0, 0.24)
+// 2. Ordered (Bayer 4x4) dithering: each low pixel becomes a lit or dark CELL.
+let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const px = l.getImageData(0, 0, low.width, low.height).data
+ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H)
+for (let y = 0; y < low.height; y++) for (let x = 0; x < low.width; x++) {
+  const v = px[(y * low.width + x) * 4] / 255
+  // A little noise on the threshold, so the edges scatter instead of ending in a line.
+  if (v > 0.02 && v > (B[(y % 4) * 4 + (x % 4)] + 0.5) / 16 + (rand() - 0.5) * 0.12) { ctx.fillStyle = v > 0.8 ? "#d8d4cc" : "#8a857c"; ctx.fillRect(x * CELL, y * CELL, CELL, CELL) }
+}
+// 3. Type: the name in pixels (drawn small, scaled up without smoothing), the line in mono.
+const pixelText = (text, size, scale, x, y) => {
+  const t = new OffscreenCanvas(600, 40), tc = t.getContext("2d")
+  tc.font = `bold ${size}px Menlo, monospace`; tc.fillStyle = "#fff"; tc.textBaseline = "top"; tc.fillText(text, 0, 0)
+  const w = Math.ceil(tc.measureText(text).width), d = tc.getImageData(0, 0, w, size + 4).data
+  for (let j = 0; j < size + 4; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 110) { ctx.fillStyle = "#f2efe8"; ctx.fillRect(x - w * scale + i * scale, y + j * scale, scale, scale) }
+}
+pixelText("NOGUESS", 13, 5, W - 64, 26)
+ctx.fillStyle = "#f2efe8"; ctx.textAlign = "right"; ctx.font = "30px Menlo, monospace"
+ctx.fillText("NO GUESS PASSES", W - 64, 140)
+ctx.fillText("FOR A FACT", W - 64, 180)
+</script>

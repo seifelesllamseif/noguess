@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from "vite";
 
 const here = import.meta.dirname;
 
-/** `pnpm dev`: the page as it is being written, with its API behind it. Who is let in gets the built one. */
+/** `npm run dev`: the page as it is being written, with its API behind it. Who is let in gets the built one. */
 const dev = (): Plugin => ({
   name: "noguess-dev",
   apply: "serve",
