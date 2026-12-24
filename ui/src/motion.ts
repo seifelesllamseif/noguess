@@ -49,6 +49,54 @@ const goes = (el: HTMLElement | null, y: number) => () => {
   })
 }
 
+type Word = { word: string; x: number; y: number; h: number }
+/** Every word in `el`, and where it stands on the card that `el` is on. */
+function words(el: HTMLElement): Word[] {
+  const card = el.closest<HTMLElement>(".node")!, at = card.getBoundingClientRect(), k = at.width / card.offsetWidth, text = el.firstChild as Text, range = document.createRange()
+  return [...text.data.matchAll(/\S+/g)].map((m) => {
+    range.setStart(text, m.index)
+    range.setEnd(text, m.index + m[0].length)
+    const r = range.getBoundingClientRect()
+    return { word: m[0], x: (r.x - at.x) / k - card.clientLeft, y: (r.y - at.y) / k - card.clientTop, h: r.height / k }
+  })
+}
+let sent: { field: HTMLTextAreaElement; from: Word[] } | undefined
+/** What is written in a field on a card is sent: `lands` has the words fly from there. */
+export function sends(field: HTMLTextAreaElement) {
+  const twin = document.createElement("div")
+  twin.dir = "auto"
+  twin.style.cssText = `position:absolute;white-space:pre-wrap;overflow-wrap:break-word;width:${field.clientWidth}px`
+  twin.textContent = field.value
+  field.before(twin)
+  // Words that are out of sight in a long text have nowhere to come from.
+  sent = field.scrollHeight > field.clientHeight + 1 ? undefined : { field, from: words(twin) }
+  twin.remove()
+}
+/** For the `ref` of the text that was just sent: each word flies to its place, and what stands around it waits for that. */
+export const lands = (el: HTMLElement | null) => {
+  const was = sent, to = el && was ? words(el) : []
+  sent = undefined
+  if (!el || !was || still() || to.length !== was.from.length || to.some((w, i) => w.word !== was.from[i].word)) return
+  const [dx, dy] = (["x", "y"] as const).map((k) => to.reduce((n, w, i) => n + w[k] - was.from[i][k], 0) / to.length)
+  // On a phone they are there already: they would only cross each other to be on other lines.
+  if (Math.hypot(dx, dy) < 100) return
+  // Those that are furthest on the way leave first: none runs into another.
+  const flock = document.createElement("div"), wave = Math.min(150, to.length * 12), on = was.from.map((w) => w.x * dx + w.y * dy), first = Math.max(...on), last = Math.min(...on)
+  flock.ariaHidden = "true"
+  flock.className = el.className + " mt-0!"
+  to.forEach(({ word, x, y, h }, i) => {
+    const one = document.createElement("span"), a = was.from[i]
+    one.textContent = word
+    one.style.cssText = `position:absolute;white-space:pre;transform-origin:0 0;left:${x}px;top:${y}px;line-height:${h}px`
+    flock.append(one)
+    one.animate({ transform: [`translate(${a.x - x}px,${a.y - y}px) scale(${a.h / h})`, "none"] }, { duration: 480, delay: ((first - on[i]) / (first - last || 1)) * wave, easing: EASE, fill: "backwards" })
+  })
+  el.closest(".node")!.append(flock)
+  was.field.style.color = "transparent"
+  for (const e of el.parentElement!.children) if (e !== el) e.animate({ opacity: [0, 1] }, { duration: 260, delay: 320 + wave / 2, easing: "ease-out", fill: "backwards" })
+  el.animate({ opacity: [0, 0] }, { duration: 480 + wave }).onfinish = () => flock.remove()
+}
+
 const there = new WeakSet<Element>()
 /** For a panel, the list in it, a row of that and what opens below one: each makes its own room as it comes to the one it is in, and gives it back as it goes. What a panel opens with is just there. */
 export const unfolds = (el: HTMLElement | null) => {

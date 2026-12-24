@@ -299,10 +299,10 @@ button:has(> .rays) { position: relative; }
 .world { animation: appears 0.3s ease-out; }
 @keyframes appears { from { opacity: 0; } }
 .node { transition: left 0.48s var(--ease-spring), top 0.48s var(--ease-spring), width 0.48s var(--ease-spring), height 0.48s var(--ease-spring), border-radius 0.48s var(--ease-spring), border-color 0.15s ease-out, box-shadow 0.3s ease-out, opacity 0.15s ease-out var(--gone, 0s); }
-/* While one writes in it, a card is as high as the words at once: nothing is cut off until it has caught up. */
-.node:has(textarea:focus), .node:has(textarea:focus) .bloom { transition: none; }
+/* While one writes in it, a card is as high as the words at once: nothing is cut off until it has caught up. The flower follows only beside a line that is put right: it moves as a new idea is sent, when its field still has the focus. */
+.node:has(textarea:focus), .node:has(.opens textarea:focus) .bloom { transition: none; }
 .world[data-alone] .node[data-before] { opacity: 0; pointer-events: none; --gone: 0.2s; }
-.world[data-set] .bloom, .world[data-anim] { transition: transform 0.48s var(--ease-spring); }
+.world[data-set] .bloom, .world[data-anim] { transition: transform 0.48s var(--ease-spring), width 0.48s var(--ease-spring), height 0.48s var(--ease-spring); }
 .canvas[data-anim] { transition: background-position 0.48s var(--ease-spring), background-size 0.48s var(--ease-spring); }
 /* A direction hangs from its version like a tag: the string comes down, the tag swings out at its end, and turns about it. */
 .string { animation: string 0.26s ease-out calc(var(--late) + var(--i) * 0.07s) backwards; }
@@ -445,6 +445,21 @@ button:has(> .rays) { position: relative; }
 .world[data-first] .flower[data-open]:not(.sign) .petal { animation: grows 0.85s var(--ease-swing) calc(var(--i) * 0.06s + 0.1s) backwards; }
 .world:not([data-first]) .flower[data-open]:not(.sign, [data-working]) .leaf { animation: wave 0.6s ease-in-out calc(var(--i) * 0.06s + 0.2s); }
 .flower[data-open] .dot { animation: lands 0.5s ease-in-out calc(var(--wait, 0.1s) + 0.55s); }
+/* The dot, alive (dot.ts): what it is at has a colour, as nomiss's agents have. */
+.flower .dot[data-mood] { cursor: pointer; pointer-events: auto; touch-action: none; color: var(--foreground); transition: color 0.45s ease-out; animation: none; }
+.dot [data-ink] { transition: opacity 0.25s ease-out; }
+.dot :is([data-eye], [data-lens]) { fill: var(--card); }
+.dot :is([data-eye], [data-mouth]) { stroke: var(--card); }
+.dot [data-eye] { stroke-width: 0.07; stroke-linejoin: round; }
+.flower .dot[data-mood="think"] { color: oklch(0.6 0.2 292); }
+.flower .dot[data-mood="search"] { color: oklch(0.62 0.19 256); }
+.flower .dot[data-mood="read"] { color: oklch(0.65 0.12 200); }
+.flower .dot[data-mood="write"] { color: oklch(0.65 0.2 350); }
+.flower .dot[data-mood="ask"] { color: oklch(0.72 0.17 60); }
+.flower .dot[data-mood="oops"] { color: oklch(0.6 0.21 25); }
+.flower .dot[data-mood="glad"] { color: oklch(0.64 0.18 150); }
+.flower .dot[data-held] { cursor: grabbing; }
+/* end of the dot */
 @keyframes grows { from { scale: 0; } }
 @keyframes wave { 40% { scale: 1.06; } }
 @keyframes lands { 45% { scale: 1.28; } }

@@ -38,8 +38,8 @@ export default function App() {
 }
 
 function Page() {
-  const now = useNow(), { idea, job, card, part, scene, rows, wrong, news } = now, v = current(idea), { back: before, on: after } = around(now)
-  const width = useSyncExternalStore(onSize, () => innerWidth), dark = useDark()
+  const now = useNow(), { idea, job, card, part, scene, rows, from, wrong, news } = now, v = current(idea), { back: before, on: after } = around(now)
+  const width = useSyncExternalStore(onSize, () => innerWidth), high = useSyncExternalStore(onSize, () => innerHeight), dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN); return saved ? saved === "1" : innerWidth < 768 || !rows?.length })
   const [finding, setFinding] = useState(false), [settings, setSettings] = useState(false), [sharing, setSharing] = useState(false), [exporting, setExporting] = useState<boolean | Kind>(false), [copied, setCopied] = useState(false)
   const above = useRef<HTMLDivElement>(null)
@@ -113,7 +113,7 @@ function Page() {
   const tool = "gap-1.5 px-2 max-sm:w-8 max-sm:px-0", gone = !idea && "pointer-events-none opacity-0", leaves = cn("transition-[opacity,translate] duration-300 ease-spring motion-reduce:transition-none", gone, !idea && "motion-safe:translate-y-3")
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
-      <Canvas inert={under} onBackground={() => { if (card || part) set({ card: null, part: null }) }}><h1 className="sr-only">{idea?.name ?? "noguess"}</h1><World key={scene} room={roomFor(width - beside - (width < 640 ? 24 : 80))} /></Canvas>
+      <Canvas inert={under} onBackground={() => { if (card || part) set({ card: null, part: null }) }}><h1 className="sr-only">{idea?.name ?? "noguess"}</h1><World key={scene} room={roomFor(width - beside - (width < 640 ? 24 : 80), idea || from ? 0 : high)} /></Canvas>
 
       <Sidebar min={min} onToggle={toggle} onSearch={() => setFinding(true)} settings={settings} onSettings={() => setSettings((s) => !s)} />
       <SettingsPanel open={settings && !min} onClose={() => setSettings(false)} />

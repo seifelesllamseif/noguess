@@ -1,12 +1,16 @@
-import { useLayoutEffect, useRef } from "react"
+import { useEffect, useLayoutEffect, useRef } from "react"
 import { cn } from "cn"
+import { dot as comesAlive, type Dot as Creature, type Mood } from "@/dot"
 import { RING, TURNS, flower, path, type Petal as Shape } from "@/film/flower.ts"
+import { play } from "@/sound"
 
 const { y, petals, dot } = flower(0)
 const STEM = petals[TURNS.length].petal
 /** The same petal with its foot at 0, to grow from there. */
 const rooted = (p: Shape) => path(p.map((v, i) => (i === 1 || i === 3 ? v : v - p[0])) as Shape)
 const LEAF = rooted(RING), STALK = rooted(STEM)
+/** The dot that lives is larger than the one that is drawn, and stands a little lower. */
+const LIVES = 4.3, STANDS = dot.y + dot.r + 0.9 - LIVES
 
 /** The logo in a drawing of 48 by 48. */
 export const Mark = () => <>
@@ -40,8 +44,10 @@ const Leaf = ({ d, fill }: { d: string; fill: Fill }) => (
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties
 
 /** The logo as the idea itself: each petal is one part of it, and the stem all of them. */
-export function Flower({ fills, open, late, working, lit = [], className, onPick, onPoint }: {
+export function Flower({ fills, open, late, working, lit = [], className, alive, onPick, onPoint }: {
   fills: Fill[]
+  /** In the place of its dot: one that lives. */
+  alive?: React.ReactNode
   /** Large, with outlines and petals to press. */
   open?: boolean
   /** It opens just now: its petals fill after that. */
@@ -76,9 +82,18 @@ export function Flower({ fills, open, late, working, lit = [], className, onPick
         <g transform={`rotate(180) translate(0 ${-STEM[0]})`} style={order(fills.length)} className="petal"><Leaf d={STALK} fill={fills.every((f) => f === null) ? null : all} /></g>
       </g>
       {/* Another one for each change: it lands when the petals have. */}
-      <circle key={fills.join()} cx="24" cy={dot.y} r={dot.r} className="dot" />
+      {alive ? <g transform={`translate(24 ${STANDS}) scale(${LIVES})`}>{alive}</g> : <circle key={fills.join()} cx="24" cy={dot.y} r={dot.r} className="dot" />}
     </svg>
   )
+}
+
+/** The dot as the creature it is (dot.ts), glad each time `joy` goes up. A poke has a note, and eight of them are a scale. */
+export function Dot({ mood, joy }: { mood: Mood; joy: number }) {
+  const at = useRef<SVGGElement>(null), it = useRef<Creature>(null), had = useRef(0)
+  useLayoutEffect(() => { it.current = comesAlive(at.current!, (n) => play("pluck", n % 8), !!at.current!.closest("[data-first]")); return it.current.end }, [])
+  useEffect(() => it.current!.be(mood), [mood])
+  useEffect(() => { if (joy > had.current) it.current!.glad(); had.current = joy }, [joy])
+  return <g ref={at} data-hit className="dot" />
 }
 
 /** One petal as a sign: full for what is known, an outline for a guess, dashed where nothing is said. With `i` it points as that part does in the flower. */

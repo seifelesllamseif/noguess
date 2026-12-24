@@ -854,7 +854,7 @@ async function speaking() {
 
 /** A new idea begins in one slim bar: the other ways to begin stand behind it, and duck into it as one writes. */
 async function beginning() {
-  const page = await open("beginning", { viewport: { width: 1280, height: 760 } }), field = page.getByLabel("Your idea"), ideas = () => readdirSync(temp).filter((f) => f.endsWith(".json")).length;
+  const page = await open("beginning", { viewport: { width: 1280, height: 760 } }), field = page.getByLabel("Your idea");
   await button(page, "New idea").click();
   await still(page);
   /** Which of its cards one can see and press. */
@@ -896,17 +896,99 @@ async function beginning() {
   await field.fill("");
   await still(page);
   // The example writes itself. Sent before its end, all of it is sent, once.
-  const had = ideas();
   await button(page, "An example").click();
   await page.waitForFunction(() => document.querySelector(".bar textarea").value.length > 5);
   await page.keyboard.press("Enter");
   await page.getByRole("group", { name: /^Version 1/ }).waitFor();
   await button(page, "Change it").waitFor();
-  assert.equal(ideas(), had + 1);
-  const made = readdirSync(temp).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(temp, f), "utf8"))).find((i) => /^Everyone in my building/.test(i.versions[0].text));
-  assert.match(made.versions[0].words[0].said, /^Everyone in my building .* each other things\?$/);
+  const made = readdirSync(temp).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(temp, f), "utf8"))).filter((i) => /^Everyone in my building/.test(i.versions[0].text));
+  assert.equal(made.length, 1);
+  assert.match(made[0].versions[0].words[0].said, /^Everyone in my building .* each other things\?$/);
   await button(page, "New idea").click();
   assert.equal(await field.inputValue(), "", "what was used is gone");
+  // The flower stands above the bar, and glides to the side as the idea is sent: it does not jump there, and the words end where they are read.
+  await still(page);
+  const middle = (what) => page.locator(what).first().evaluate((e) => { const { x, width } = e.getBoundingClientRect(); return x + width / 2; }), flower = ".flower[data-open]:has(.dot[data-mood])", from = await middle(flower);
+  assert.ok(Math.abs(from - await middle(".bar")) < 1, "the flower is not above the bar");
+  const cdp = await page.context().newCDPSession(page), words = "A shelf in the hall where neighbours leave what others may borrow.";
+  await field.fill(words);
+  await still(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
+  await page.keyboard.press("Enter");
+  await page.getByRole("group", { name: /^Version 1/ }).waitFor();
+  const soon = await middle(flower), flown = page.locator(".node > [aria-hidden=true]:not(.leaving) > span");
+  assert.equal(await flown.count(), words.split(" ").length, "the words do not fly to their place");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.timeline !== document.timeline || a.effect.getComputedTiming().endTime === Infinity || a.finish()));
+  await still(page);
+  const to = await middle(flower);
+  assert.ok(from - to > 100 && from - soon < (from - to) / 2, `it jumps to the side: from ${from} over ${soon} to ${to}`);
+  await flown.first().waitFor({ state: "detached" });
+  assert.ok(await page.getByText(words).isVisible());
+}
+
+/** The dot under the flower lives: it looks where the hand is, says what the AI does, and can be played with. Nothing of it runs while nothing happens. */
+async function living() {
+  const page = await open("living"), dot = page.locator(".dot[data-mood]"), is = async (mood, on = page) => { await on.locator(`.dot[data-mood=${mood}]`).waitFor(); await sleep(400); assert.doesNotMatch(await on.locator(".dot[data-mood]").innerHTML(), /NaN|undefined/, mood); };
+  const box = (part = "[data-body]") => dot.locator(part).boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
+  /** How far to the right its eyes are, and how far down. */
+  const looks = async (x, y) => { await hand(x, y); await sleep(600); return dot.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2)); };
+  await is("rest");
+  const [left, right, up, down] = [await looks(-300, 0), await looks(300, 0), await looks(0, -200), await looks(0, 200)];
+  assert.ok(left[0] < -0.2 && right[0] > 0.2 && up[1] < down[1] - 0.2, `it does not look where the hand is: ${JSON.stringify([left, right, up, down])}`);
+  /** The longest time in which nothing of the page was drawn anew, out of `ms`. */
+  const rests = async (on, ms) => on.evaluate((ms) => new Promise((ok) => {
+    const real = window.requestAnimationFrame, from = performance.now(), at = [from];
+    window.requestAnimationFrame = (f) => { at.push(performance.now()); return real(f); };
+    setTimeout(() => { window.requestAnimationFrame = real; at.push(performance.now()); ok(Math.max(...at.slice(1).map((t, i) => t - at[i]))); }, ms);
+  }), ms);
+  assert.ok(await rests(page, 3000) > 700, "it never comes to rest");
+  // A poke, and pulled like jelly: the map stays where it is.
+  const map = () => page.locator(".world").evaluate((e) => e.style.transform), stood = await map(), wide = (await box()).width;
+  await hand(0, 0);
+  assert.equal(await dot.evaluate((e) => getComputedStyle(e).cursor), "pointer");
+  await page.mouse.down();
+  await page.mouse.up();
+  await is("glad");
+  await is("rest");
+  await hand(0, 0);
+  await page.mouse.down();
+  await hand(90, 0);
+  await sleep(400);
+  assert.ok((await box()).width > wide * 1.2, "it cannot be pulled");
+  assert.equal(await dot.evaluate((e) => getComputedStyle(e).cursor), "grabbing");
+  await page.mouse.up();
+  assert.equal(await map(), stood);
+  await is("glad");
+  // What the AI does.
+  await button(page, "Ask me 2").click();
+  await is("ask");
+  await slowly(page, "living");
+  await button(page, "Directions").click();
+  await is("write");
+  await button(page, "Stop").click();
+  await is("rest");
+  await button(page, "Web").click();
+  await is("search");
+  await button(page, "Stop").click();
+  await rewrite(page, "living", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
+  await button(page, "Directions").click();
+  await is("oops");
+  await rewrite(page, "living", (v) => { v.text = v.text.replace(" BREAK", ""); });
+  await page.evaluate(() => { window.moods = []; new MutationObserver((all) => all.forEach((m) => window.moods.push(m.target.dataset.mood))).observe(document.querySelector(".dot"), { attributeFilter: ["data-mood"] }); });
+  await button(page, "Directions").click();
+  await is("glad");
+  assert.match((await page.evaluate(() => window.moods)).filter((m, i, all) => m !== all[i - 1]).join(" "), /^think (write )?glad/);
+  // Who wants nothing to move sees the same in its colour and its face, and nothing runs.
+  const calm = await open("calm", { reducedMotion: "reduce" }), eye = () => calm.locator(".dot [data-eye]").first().evaluate((e) => e.getBBox().height);
+  await is("rest", calm);
+  assert.ok(await eye() > 0.3, "its eyes are shut");
+  assert.ok(await rests(calm, 1000) > 900, "it moves for who wants nothing to move");
+  const at = await calm.locator(".dot [data-body]").boundingBox();
+  await calm.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await is("glad", calm);
+  await is("rest", calm);
 }
 
 /** A project comes in from its nomiss map, and goes back into it: no AI is asked, a guess stays one, and nothing there is written over. */
@@ -1294,7 +1376,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, beginning, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

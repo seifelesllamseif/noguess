@@ -35,6 +35,11 @@ why they would switch and what must be true. A petal is an outline while its par
 guess, and full once it is known. Press one to read its lines, each with where it comes
 from. **That's right** settles a guess; **Not quite** lets you say what is true instead.
 
+The dot under the flower shows what the AI is doing. It thinks in violet, searches in blue,
+reads in teal and writes in pink. In amber it has a question for you, and in red something
+went wrong. It smiles when an answer is there or more of the idea is known, and says nothing
+about the idea by that. It can be poked and pulled, too.
+
 Then go on from the bar below, in any order and as often as you like:
 
 - **Change it.** Say what you would change, and it is worked into the idea.

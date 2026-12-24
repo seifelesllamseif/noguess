@@ -7,19 +7,22 @@ import { Face } from "@/avatar"
 import { RING, TURNS } from "@/film/flower.ts"
 import { Flower, Nomiss, Petal } from "@/flower"
 import { Folder, Globe, ListChecks, Maximize, PencilLine, Search, UserRound } from "@/icons"
-import { fades, grows, pops, sized, still, swaps } from "@/motion"
+import { fades, grows, lands, pops, sends, sized, still, swaps } from "@/motion"
 import { Button } from "@/parts/button"
 import { play } from "@/sound"
 import { GUEST, answer, begin, bringIn, choose, doing, failed, quick, run, set, show, take, takeBack, useKept, useLive, useNow, type Job } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 
-export interface Room { w: number; stacked: boolean }
+export interface Room { w: number; stacked: boolean; /** The largest the flower may be. */ most: number }
 const COLUMN = 426
 /** The least room the flower needs, with its names. */
 export const HIGH = 350
+/** Half of what the flower measures up to the names, in its drawing of 48 by 48. */
+const OUT = RING[5] + 1
+const tight = ({ w }: Room) => w < 500
 /** Where the flower stands on the open card. On a phone it leaves room for the longest name beside it, 90 px. */
-export const SPOT = ({ w, stacked }: Room) => { const size = stacked ? Math.round(Math.min(252, w * 0.63, ((w / 2 - 96) * 48) / (RING[5] + 1))) : 288; return { size, x: (stacked ? w : COLUMN - 4) / 2 - size / 2, y: stacked ? 44 : 48 } }
+export const SPOT = (room: Room) => { const { w, stacked, most } = room, size = Math.round(Math.min(most, w * 0.63, ((w / 2 - 96) * 48) / OUT)); return { size, x: (stacked ? w : COLUMN - 4) / 2 - size / 2, y: tight(room) ? 44 : 48 } }
 
 export const KEYS = Object.keys(PARTS) as Part[]
 export const said = (v: Version) => v.sheet?.points ?? []
@@ -27,12 +30,12 @@ export const guesses = (v: Version) => said(v).filter((p) => p.basis === "guess"
 
 /** The parts of an idea, each at the tip of its petal: they grow and shrink with the flower they are on. Where some petals are lit, only their names are. */
 export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room: Room; lit?: number[]; pointed: number | null; onPick?: (p: Part) => void }) {
-  const { part } = useNow(), { size } = SPOT(room), unit = size / 48, known = fills(v.sheet)
+  const { part } = useNow(), known = fills(v.sheet), share = (n: number) => `${(n / 48) * 100}%`
   return <div ref={swaps} className="absolute inset-0 animate-in fill-mode-backwards animation-delay-100 animation-duration-300 fade-in-0">{KEYS.map((key, i) => {
-    const turn = (TURNS[i] * Math.PI) / 180, out = (RING[5] + 1) * unit, at = size / 2 + Math.sin(turn) * out, top = 17 * unit - Math.cos(turn) * out
+    const turn = (TURNS[i] * Math.PI) / 180, across = Math.abs(Math.sin(turn)) * OUT, top = share(17 - Math.cos(turn) * OUT)
     const side = TURNS[i] < 0 ? "-translate-y-1/2 text-end" : TURNS[i] > 0 ? "-translate-y-1/2 text-start" : "-translate-x-1/2 -translate-y-full"
-    const look = cn("absolute rounded-md py-1 text-[13px] leading-4 font-medium whitespace-pre", room.stacked ? "px-1" : "px-1.5", side, lit.length ? lit.includes(i) ? "text-foreground" : "text-muted-foreground" : known[i] === 1 ? "text-foreground" : "text-muted-foreground")
-    const style = { top, ...(TURNS[i] < 0 ? { right: size - at } : { left: at }) }
+    const look = cn("absolute rounded-md py-1 text-[13px] leading-4 font-medium whitespace-pre", tight(room) ? "px-1" : "px-1.5", side, lit.length ? lit.includes(i) ? "text-foreground" : "text-muted-foreground" : known[i] === 1 ? "text-foreground" : "text-muted-foreground")
+    const style = { top, [TURNS[i] < 0 ? "right" : "left"]: share(24 + across) }
     // On two lines when it is long, so that its box is no wider than its words.
     const name = PARTS[key].replace(/^(.{8,}?) (?=.{5})/, "$1\n")
     return onPick
@@ -53,7 +56,7 @@ export function Opened({ v, room, job }: { v: Version; room: Room; job: Job | nu
       className={cn("pointer-events-none absolute top-0 left-0 animate-in fill-mode-backwards animation-delay-100 animation-duration-300 fade-in-0 *:pointer-events-auto", !room.stacked && "flex")}>
       <div className="pointer-events-none! shrink-0" style={room.stacked ? { height: spot.y + spot.size + 14 } : { width: COLUMN, height: HIGH }} />
       {/* Not `relative`: what goes stays where it was on the card, while what comes finds its own middle. */}
-      <div className={cn("min-w-0", room.stacked ? "px-4 pb-5" : "flex-1 self-center py-10 pe-10")}>
+      <div className={cn("min-w-0", !room.stacked ? "flex-1 self-center py-10 pe-10" : tight(room) ? "px-4 pb-5" : "px-8 pb-8")}>
         <div key={idea ? part ?? "text" : from ? "from" : "new"} ref={swaps} dir={side(v.text)}>
           {!idea ? from ? <FromNomiss /> : <NewIdea /> : part ? <OnePart v={v} part={part} /> : <Words v={v} job={job} />}
         </div>
@@ -89,7 +92,7 @@ function Words({ v, job }: { v: Version; job: Job | null }) {
   return <>
     <h2 key={idea!.name} ref={swaps} dir="auto" className={cn(NAME, "pe-8")}>{idea!.name}</h2>
     <p className="mt-1 text-sm text-pretty text-muted-foreground"><span className="tabular-nums">{v.id}</span> <bdi>{v.title}</bdi></p>
-    <p dir="auto" className="mt-4 text-[15px] leading-6.5 text-pretty whitespace-pre-line wrap-anywhere">{pieces ? <Marked pieces={pieces} fresh /> : v.text}</p>
+    <p ref={lands} dir="auto" className="mt-4 text-[15px] leading-6.5 text-pretty whitespace-pre-line wrap-anywhere">{pieces ? <Marked pieces={pieces} fresh /> : v.text}</p>
     <div className="relative mt-5 min-h-7">
       <div key={job?.what === "read" ? "reading" : v.sheet ? "read" : "not"} ref={swaps} className="flex flex-wrap items-center gap-2 max-sm:gap-1 max-sm:[&_button]:px-2 max-[374px]:[&_svg]:hidden">
         {job?.what === "read" ? <p role="status" className="flex min-h-7 items-center gap-2 text-sm"><span key={marks} ref={swaps} className="shimmer">{marks}</span><Seconds since={job.since} /></p>
@@ -220,7 +223,7 @@ function NewIdea() {
   const here = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), typing = useRef(0)
   const write = (words: string) => { clearInterval(typing.current); typing.current = 0; keep(words) }
   useEffect(() => () => clearInterval(typing.current), [])
-  const start = () => { const words = typing.current ? EXAMPLE : text.trim(); write(words); setBusy(true); void begin(words).then(() => keep(null), (e: Error) => { failed(e); setBusy(false) }) }
+  const start = () => { const words = typing.current ? EXAMPLE : text.trim(); write(words); setBusy(true); sends(here.current!.querySelector("textarea")!); void begin(words).then(() => keep(null), (e: Error) => { failed(e); setBusy(false) }) }
   const focus = () => here.current!.querySelector("textarea")!.focus()
   const example = () => {
     let n = 0
