@@ -1,0 +1,21 @@
+[package]
+name = "noguess"
+version = "0.1.0"
+edition = "2024"
+description = "Think an idea through, version by version, where no guess passes for a fact."
+license = "MIT"
+repository = "https://github.com/seifelesllamseif/noguess"
+
+# The same few as nomiss, picked for their size.
+[dependencies]
+regex = { package = "regex-lite", version = "0.1" }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[build-dependencies]
+flate2 = "1"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "z" # small: noguess waits for the AI and the disk, not for its own arithmetic

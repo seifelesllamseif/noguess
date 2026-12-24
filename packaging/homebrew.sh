@@ -1,46 +1,62 @@
 #!/usr/bin/env bash
-# What Homebrew needs of a release: packaging/homebrew.sh <version> <folder with noguess-<version>.tgz> puts the bottle there and
-# prints the formula. noguess is the same files on every system, so one bottle does for all of them. Without one, Homebrew builds
-# from source, which it refuses on a Mac whose Command Line Tools are a little old.
+# What Homebrew needs of a release: packaging/homebrew.sh <version> <folder with the archives of build.sh> puts a bottle for each
+# system there and prints the formula. Without one Homebrew builds from source, which it refuses on a Mac whose Command Line Tools
+# are a little old.
 set -euo pipefail
 
 version="$1"
 dist="$(cd "$2" && pwd)"
 base="https://github.com/seifelesllamseif/noguess/releases/download/v$version"
-package="noguess-$version.tgz" bottle="noguess-$version.all.bottle.tar.gz"
 sha() { shasum -a 256 "$dist/$1" | cut -d' ' -f1; }
+from() { printf 'url "%s"\n      sha256 "%s"' "$base/noguess-$1.tar.gz" "$(sha "noguess-$1.tar.gz")"; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# As `install` below leaves it.
-tar -xzf "$dist/$package" -C "$work"
-keg="$work/noguess/$version"
-mkdir -p "$keg/libexec" "$keg/bin"
-mv "$work/package/dist" "$keg/libexec/"
-mv "$work/package/LICENSE" "$work/package/README.md" "$work/package/THIRD-PARTY.md" "$keg/"
-chmod +x "$keg/libexec/dist/noguess.js"
-ln -s ../libexec/dist/noguess.js "$keg/bin/noguess"
-tar -czf "$dist/$bottle" -C "$work" noguess
+# As `install` below leaves it. A newer macOS takes the bottle of an older one.
+bottles=""
+for entry in "aarch64-apple-darwin arm64_sonoma" "x86_64-apple-darwin sonoma" "aarch64-unknown-linux-musl arm64_linux" "x86_64-unknown-linux-musl x86_64_linux"; do
+  read -r target system <<<"$entry"
+  keg="$work/$system/noguess/$version" bottle="noguess-$version.$system.bottle.tar.gz"
+  mkdir -p "$keg/bin"
+  tar -xzf "$dist/noguess-$target.tar.gz" -C "$keg"
+  mv "$keg/noguess" "$keg/bin/"
+  COPYFILE_DISABLE=1 tar --no-xattrs -czf "$dist/$bottle" -C "$work/$system" noguess
+  bottles="$bottles
+    $(printf 'sha256 cellar: :any_skip_relocation, %-13s "%s"' "$system:" "$(sha "$bottle")")"
+done
 
 cat <<RUBY
 class Noguess < Formula
   desc "Think an idea through, version by version, where no guess passes for a fact"
   homepage "https://github.com/seifelesllamseif/noguess"
-  url "$base/$package"
-  sha256 "$(sha "$package")"
+  version "$version"
   license "MIT"
 
   bottle do
-    root_url "$base"
-    sha256 cellar: :any_skip_relocation, all: "$(sha "$bottle")"
+    root_url "$base"$bottles
   end
 
-  depends_on "node"
+  on_macos do
+    on_arm do
+      $(from aarch64-apple-darwin)
+    end
+    on_intel do
+      $(from x86_64-apple-darwin)
+    end
+  end
+
+  on_linux do
+    on_arm do
+      $(from aarch64-unknown-linux-musl)
+    end
+    on_intel do
+      $(from x86_64-unknown-linux-musl)
+    end
+  end
 
   def install
-    libexec.install "dist"
-    chmod "+x", libexec/"dist/noguess.js"
-    bin.install_symlink libexec/"dist/noguess.js" => "noguess"
+    bin.install "noguess"
+    prefix.install "LICENSE", "THIRD-PARTY.md"
   end
 
   test do

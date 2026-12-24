@@ -1,0 +1,179 @@
+//! Everything that happens to an idea, as the page asks for it.
+use crate::handover::{beside, hand, spot};
+use crate::helpers::{list, push, text};
+use crate::idea::{STATES, add, agree, confirm, grow, research, version, version_mut};
+use crate::local::{choose, install, nomiss, place, short};
+use crate::run::{On, Seen};
+use crate::think::{self, Made};
+use crate::{store, store::change};
+use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::sync::atomic::AtomicBool;
+use std::thread;
+
+/// `v` is the version on the screen, which may not be the newest. Gives the idea as it is then.
+pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Result<Value, String> {
+    let last = RefCell::new(Value::Null);
+    let seen = |now: &Seen| {
+        let now = think::live(now);
+        if *last.borrow() != now { say(now.clone()); last.replace(now); }
+    };
+    let on = On { gone, seen: Some(&seen) };
+    let (idea, n) = (store::get(id)?, body["v"].as_i64().unwrap_or(0));
+    let (v, words) = (version(&idea, n)?, |key: &str| text(&body[key]));
+    let (found, open) = (research(&idea, v), list(&idea["open"]));
+    // The model works on what was read above; what it made goes into the idea as it is by then.
+    let grown = |from: &Value, news: &str, said: Vec<Value>, title: &str, also: &dyn Fn(&mut Value)| {
+        let Made { name, lang, mut it } = think::fold(from, news, said, found, &on)?;
+        if !title.is_empty() { it["title"] = title.into() }
+        change(id, |idea| {
+            also(idea);
+            if let Some(lang) = lang { idea["lang"] = lang.into() }
+            grow(idea, n, it, &name)
+        })
+    };
+    let nothing: &dyn Fn(&mut Value) = &|_| {};
+    match words("do") {
+        "read" => {
+            let Made { name, lang, it } = think::read(v, found, &on)?;
+            change(id, |idea| {
+                version_mut(idea, n)?["sheet"] = it;
+                if !name.is_empty() { idea["name"] = name.into() }
+                if let Some(lang) = lang { idea["lang"] = lang.into() }
+                Ok(())
+            })
+        }
+        "say" => {
+            let said = words("said");
+            if said.is_empty() { return Err("Write it first".into()) }
+            grown(v, said, vec![json!({ "said": said })], "", nothing)
+        }
+        "ask" => {
+            let asked = think::questions(v, found, open, &on)?;
+            change(id, |idea| { version_mut(idea, n)?["questions"] = asked; Ok(()) })
+        }
+        "answer" => {
+            let given: Vec<(&str, &str, &str)> = list(&body["answers"]).iter().map(|a| (text(&a["q"]), text(&a["said"]), text(&a["how"]))).filter(|(q, said, how)| !q.is_empty() && !(said.is_empty() && how.is_empty())).collect();
+            if given.is_empty() { return Err("Answer at least one first".into()) }
+            let keep = |idea: &mut Value| {
+                if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !given.iter().any(|(q, ..)| o["q"] == *q)) }
+                for (q, said, how) in &given { if said.is_empty() && ["later", "look up"].contains(how) { push(&mut idea["open"], json!({ "q": q, "how": how })) } }
+            };
+            let now: Vec<_> = given.iter().filter(|(_, said, how)| !said.is_empty() || *how == "suggest").collect();
+            if now.is_empty() {
+                return change(id, |idea| { keep(idea); if let Some(v) = version_mut(idea, n)?.as_object_mut() { v.shift_remove("questions"); } Ok(()) });
+            }
+            let news: Vec<String> = now.iter().map(|(q, said, _)| format!("{q}\n-> {}", if said.is_empty() { "They do not know. Suggest the likeliest answer, as a guess." } else { said })).collect();
+            grown(v, &news.join("\n"), now.iter().filter(|(_, said, _)| !said.is_empty()).map(|(q, said, _)| json!({ "asked": q, "said": said })).collect(), "", &keep)
+        }
+        // What the people they showed it to say: which guesses are right is known from them at once, all else is worked in like an answer.
+        "hear" => {
+            let all = list(&idea["heard"]);
+            if all.is_empty() { return Err("Nobody said anything yet".into()) }
+            let told: Vec<&Value> = all.iter().filter(|h| !text(&h["said"]).is_empty()).collect();
+            let sure = change(id, |idea| agree(idea, n))?;
+            if told.is_empty() { return Ok(sure) }
+            let news: Vec<String> = told.iter().map(|h| {
+                let about = Some(text(&h["about"])).filter(|about| !about.is_empty()).map_or(String::new(), |about| format!("{about}\n-> "));
+                format!("{about}{}, who was shown the idea: {}", text(&h["by"]), text(&h["said"]))
+            }).collect();
+            let said = told.iter().map(|h| {
+                let mut word = if text(&h["about"]).is_empty() { json!({}) } else { json!({ "asked": h["about"] }) };
+                (word["said"], word["by"]) = (h["said"].clone(), h["by"].clone());
+                word
+            }).collect();
+            grown(version(&sure, n)?, &news.join("\n"), said, "", &|idea| {
+                if let Some(heard) = idea["heard"].as_array_mut() { heard.retain(|h| !told.iter().any(|t| t["by"] == h["by"] && t["at"] == h["at"])) }
+            })
+        }
+        "unhear" => change(id, |idea| {
+            if let Some(heard) = idea["heard"].as_array_mut() { heard.retain(|h| h["by"] != body["by"] || h["at"] != body["at"]) }
+            Ok(())
+        }),
+        "turn" => {
+            let ways = think::directions(v, found, &on)?;
+            change(id, |idea| { version_mut(idea, n)?["directions"] = ways; Ok(()) })
+        }
+        "take" => {
+            let way = body["n"].as_u64().and_then(|n| list(&v["directions"]).get(n as usize)).ok_or("That direction is gone")?;
+            let change = text(&way["change"]);
+            grown(v, &format!("They chose this direction: {change}\n{}", text(&way["text"])), vec![json!({ "asked": "Which direction?", "said": change })], text(&way["title"]), nothing)
+        }
+        "look" => {
+            let seen = think::look(v, open, &on)?;
+            change(id, |idea| {
+                if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !list(&seen["answers"]).iter().any(|a| a["q"] == o["q"])) }
+                let all = add(research(idea, version(idea, n)?), seen);
+                version_mut(idea, n)?["research"] = all;
+                Ok(())
+            })
+        }
+        "use" => {
+            if found.is_none() { return Err("Nothing was found yet".into()) }
+            grown(v, "Work in what the research found: correct what it shows to be wrong, and say how the idea differs from what exists.", vec![], "", nothing)
+        }
+        "confirm" => change(id, |idea| confirm(version_mut(idea, n)?, body["n"].as_u64().unwrap_or(u64::MAX) as usize, body["text"].as_str().unwrap_or(""), body["on"] != false)),
+        "go" => change(id, |idea| { idea["current"] = n.into(); Ok(()) }),
+        "state" => {
+            if !STATES.iter().any(|state| body["state"] == *state) { return Err("No such state".into()) }
+            change(id, |idea| { idea["state"] = body["state"].clone(); Ok(()) })
+        }
+        "close" => change(id, |idea| {
+            if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| o["q"] != body["q"]) }
+            Ok(())
+        }),
+        // The languages an export speaks. The model only says what was never said in them; none leaves all as it is.
+        "translate" => {
+            let told: Result<Vec<_>, String> = thread::scope(|scope| {
+                let asked: Vec<_> = list(&body["out"]).iter().take(2).map(|to| scope.spawn(|| think::translate(&idea, to, gone))).collect();
+                asked.into_iter().map(|one| one.join().unwrap_or(Err("Some lines were not translated".into()))).collect()
+            });
+            let told = told?;
+            change(id, |idea| {
+                idea["out"] = told.iter().map(|(lang, _)| lang.as_str()).collect();
+                if !told.is_empty() && !idea["told"].is_object() { idea["told"] = json!({}) }
+                for (lang, words) in told {
+                    let had = &mut idea["told"][lang];
+                    if let (Some(had), Value::Object(words)) = (had.as_object_mut(), words.clone()) { had.extend(words) } else { *had = words }
+                }
+                Ok(())
+            })
+        }
+        "hand" => {
+            let at = place(words("folder"))?;
+            let (had, folder) = (at.join("map").exists(), hand(&idea, v, &at)?);
+            change(id, |idea| {
+                let mut map = json!({ "folder": folder, "v": n });
+                if !had || idea["map"]["fresh"] == true { map["fresh"] = true.into() }
+                (idea["state"], idea["current"], idea["map"]) = ("building".into(), n.into(), map);
+                Ok(())
+            })
+        }
+        _ => Err("Nothing here does that".into()),
+    }
+}
+
+/// Has the person choose a folder in the computer's own window, or opens nomiss on the project of an idea: null where it has no such window, or
+/// no nomiss. That can be put here too.
+pub fn project(body: &Value, gone: &AtomicBool) -> Result<Value, String> {
+    let id = text(&body["id"]);
+    let idea = if id.is_empty() { Value::Null } else { store::get(id)? };
+    match text(&body["do"]) {
+        "choose" => {
+            let known = store::homes();
+            let Some(picked) = choose(if id.is_empty() { "Which project is it?" } else { "Where is this idea built?" }, &beside(&idea, &known)?, gone)? else { return Ok(Value::Null) };
+            if picked.is_empty() { return Ok(json!({ "folder": "" })) }
+            if id.is_empty() { Ok(json!({ "folder": short(&place(&picked)?) })) } else { spot(&idea, &picked, &known) }
+        }
+        "install" => install(gone).map(|()| Value::Null),
+        "open" => {
+            let Some(folder) = idea["map"]["folder"].as_str() else { return Err("Nothing here does that".into()) };
+            let (at, fresh) = (place(folder)?, idea["map"]["fresh"] == true);
+            if !at.join("map/MAP.md").exists() { return Err(format!("No map in {folder} any more")) }
+            let Some(url) = nomiss(&at, fresh)? else { return Ok(Value::Null) };
+            if fresh { change(id, |idea| { if let Some(map) = idea["map"].as_object_mut() { map.shift_remove("fresh"); } Ok(()) })?; }
+            Ok(json!({ "url": url }))
+        }
+        _ => Err("Nothing here does that".into()),
+    }
+}

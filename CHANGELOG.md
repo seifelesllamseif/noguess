@@ -14,3 +14,4 @@ The first one.
 - **Share it with one link.** People sign with their own name, see the version you are at with its guesses, and say which are right and what is true instead. It waits for you to work it in, and you can put anyone out.
 - **Take it with you.** Markdown, PDF, PNG or SVG under your idea's own name, in its language, another one or two beside each other.
 - **On to nomiss and back.** Build it writes the version you are at as a nomiss map, with each guess still to confirm, and a later version goes over as tasks. A project's map can come back as an idea to think over.
+- **One small program.** 0.9 MB with its page in it and about 2 MB of memory while it runs, with nothing to install beside it.

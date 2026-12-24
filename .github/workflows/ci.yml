@@ -19,25 +19,29 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22 # the oldest it runs on
-      - run: npm ci --ignore-scripts
-      - run: npm run check
-      # The README says so. What grew it: the sizes `npm run build` prints.
-      - name: what people install works with nothing beside it, and stays under 1 MB
+      - run: rustup component add clippy
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --no-fail-fast
+      # The README says so. What grew it: `cargo bloat --release`, and the sizes `npm run build` prints in ui/.
+      - name: the program people download works and stays under 1 MB
         run: |
-          packaging/pack.sh "$RUNNER_TEMP"
-          npm install --global --prefix "$RUNNER_TEMP/there" "$RUNNER_TEMP"/noguess-*.tgz
-          cd "$RUNNER_TEMP/there" && bin/noguess --version
-          bytes=$(find lib -type f -exec cat {} + | wc -c); echo "$bytes bytes"; test "$bytes" -lt 1000000
+          target=${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || 'x86_64-unknown-linux-musl' }}
+          packaging/build.sh $target
+          tar -xzf target/noguess-$target.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/noguess" --version
+          bytes=$(cat "$RUNNER_TEMP/noguess" | wc -c); echo "$bytes bytes"; test "$bytes" -lt 1000000
 
   page:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
       - run: npm ci --ignore-scripts
-      - run: npm run page
+      - run: npm test
+      - run: npm run build
+      - name: the committed page is the one ui/ builds
+        run: test -z "$(git status --porcelain | tee /dev/stderr)"
+      - run: cargo build --locked
+      - run: npm run check

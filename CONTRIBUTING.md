@@ -3,41 +3,43 @@
 The rules for changing noguess, for people and agents alike, are in [AGENTS.md](AGENTS.md).
 
 ```bash
-npm install
-npm run dev      # the page while you change it, on http://127.0.0.1:3200, with ideas in data/
-npm run check    # types and tests
-npm run page     # builds it and opens every screen in Chrome, with a stand-in for Claude
-npm start        # what you built, with ideas in data/
+cargo test
+cargo clippy --all-targets -- -D warnings
+NOGUESS_DIR=data cargo run     # with ideas in data/, so your own stay out of it
+
+cd ui && npm install
+npm run dev      # the page while you change it, in front of the noguess that runs: its link with 3200 for the port
+npm test         # what the page works out by itself
+npm run build    # into ui/dist, which is committed and goes into the program
+npm run check    # after cargo build: opens every screen in Chrome, with a stand-in for Claude
 ```
 
-Before a pull request, `npm run check` and `npm run page` pass. The second fails on anything
-that cannot be read or reached from the keyboard, on a page that jumps, on a short text that
-breaks into two lines and on words that get lost. `SHOTS=<folder>` keeps a picture of every
-screen, and `npm run page -- phone sharing` runs only the checks you name.
+Before a pull request, all of them pass. The last fails on anything that cannot be read or
+reached from the keyboard, on a page that jumps, on a short text that breaks into two lines and
+on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
+`npm run check phone sharing` runs only the checks you name.
 
 ## Where things are
 
 | | |
 |---|---|
-| `lib/idea.ts` | What an idea, a version and a guess are, and the checks on them |
-| `lib/think.ts` | What Claude is asked, and how its answer is read |
-| `lib/run.ts` | Runs Claude Code, with web search or no tools at all |
-| `lib/store.ts` | The files, one change at a time |
-| `lib/handover.ts` | The nomiss map, written and read |
-| `lib/share.ts`, `tunnel.ts` | Who else is at an idea, the door they come in by, and the way to it from the internet |
-| `lib/words.ts` | What an export says around the idea, in each language |
-| `lib/local.ts` | This computer's folders, its window to pick one, and nomiss |
-| `lib/cli.ts`, `server.ts`, `page.ts` | The command, what answers the page on this computer, and the page's files |
-| `api/` | What the page can ask for |
-| `ui/` | The page (React): `world.tsx` is the map of versions, `version.tsx` the one you are at, `cards.tsx` what stands above the toolbar, `timeline.tsx` how Claude's work shows, `details.tsx` a version in full |
-| `ui/share.tsx`, `door.tsx`, `guest.tsx` | The invitation you give, the one they sign, and what they see then |
-| `ui/build.tsx`, `export.tsx` | Over to nomiss, and out as a file |
-| `ui/film/` | The logo, and [how it turns into nomiss's](docs/noguess-to-nomiss.mp4) |
-| `test/` | One file for each part, and `page.mjs`, which opens the page in Chrome |
-| `packaging/` | What a release gives npm and Homebrew |
+| `src/idea.rs` | What an idea, a version and a guess are, and the checks on them |
+| `src/think.rs`, `act.rs` | What Claude is asked, how its answer is read, and what becomes of it |
+| `src/run.rs` | Runs Claude Code, with web search or no tools at all, and every other program |
+| `src/store.rs` | The files, one change at a time |
+| `src/handover.rs` | The nomiss map, written and read |
+| `src/share.rs`, `tunnel.rs` | Who else is at an idea, the door they come in by, and the way to it from the internet |
+| `src/local.rs` | This computer's folders, its window to pick one, and nomiss |
+| `src/main.rs`, `server.rs`, `http.rs`, `page.rs` | The command, what answers the page on this computer, and the page's files |
+| `tests/` | One file for each part, each test with a noguess of its own and a stand-in for every program it may start |
+| `ui/src/` | The page (React): `world.tsx` is the map of versions, `version.tsx` the one you are at, `cards.tsx` what stands above the toolbar, `timeline.tsx` how Claude's work shows, `details.tsx` a version in full |
+| `ui/src/share.tsx`, `door.tsx`, `guest.tsx` | The invitation you give, the one they sign, and what they see then |
+| `ui/src/build.tsx`, `export.tsx`, `words.ts` | Over to nomiss, out as a file, and what an export says around the idea in each language |
+| `ui/src/film/` | The logo, and [how it turns into nomiss's](docs/noguess-to-nomiss.mp4) |
+| `ui/test/`, `ui/check.mjs` | What the page works out, and the page itself in Chrome |
+| `packaging/` | What a release uses: `build.sh` for the program people download, the install script, npm and Homebrew |
 
-It is kept small: CI fails when what people install passes 1 MB, and it installs nothing
-beside it, so a package the page needs is a development dependency that the build takes in.
+It is kept small: CI builds the program as a release does and fails when it passes 1 MB.
 
 ## What stays stable
 
@@ -60,9 +62,8 @@ git config remote.origin.push refs/heads/main:refs/heads/next
 
 ## Release
 
-1. Set the version with `npm version <version> --no-git-tag-version`, and give its section
-   in `CHANGELOG.md` the date, as in `## 0.1.0 (2026-01-31)`. Commit, push, and wait until
-   `main` is there.
+1. Set the version in `Cargo.toml`, and give its section in `CHANGELOG.md` the date, as in
+   `## 0.1.0 (2026-01-31)`. `cargo build`, commit, push, and wait until `main` is there.
 2. `git tag v<version> && git push origin v<version>`. The release workflow runs CI again,
    publishes to GitHub, npm and Homebrew, and installs the result from both.
 

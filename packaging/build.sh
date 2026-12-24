@@ -1,0 +1,17 @@
+#!/bin/sh
+# Makes what a release gives people: packaging/build.sh <target> puts the program and the licences of all it holds in
+# target/noguess-<target>.tar.gz. The program is `cargo build --release`, a sixth smaller: Rust's own library is built along
+# with it, for size, and without what names the functions in a crash report, since a stripped program has no names left to give.
+# Cargo still calls those two flags unstable, and RUSTC_BOOTSTRAP makes the released compiler take them.
+set -eu
+cd "$(dirname "$0")/.."
+rustup target add "$1"
+rustup component add rust-src
+RUSTC_BOOTSTRAP=1 cargo build --release --locked --target "$1" \
+  -Zbuild-std=std,panic_unwind -Zbuild-std-features=panic-unwind,optimize_for_size
+made="target/noguess-$1"
+mkdir -p "$made"
+cp "target/$1/release/noguess" LICENSE "$made"
+{ cat THIRD-PARTY.md; echo; cat ui/fonts/Inter-OFL.txt; echo; cat ui/dist/licenses.md; } > "$made/THIRD-PARTY.md"
+# A Mac would add a file of its own beside each.
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$made.tar.gz" -C "$made" noguess LICENSE THIRD-PARTY.md

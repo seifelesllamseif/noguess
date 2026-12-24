@@ -28,7 +28,7 @@ npx noguess
 ```
 
 It gives you a link to open in your browser, and needs [Claude Code](https://claude.com/claude-code),
-logged in, and Node 22 or later.
+logged in.
 
 <p align="center">
   <img src="docs/assets/demo.webp" alt="DEMO" width="100%">
@@ -57,8 +57,8 @@ are guesses, full once they are known.
 
 ## Light on your machine and your plan
 
-- **One small program.** 0.3 MB to download, 0.9 MB on disk with its page in it, and nothing
-  installed beside it.
+- **One small program.** 0.6 MB to download, 0.9 MB on disk with its page in it, and about
+  2 MB of memory while it runs. It needs no runtime and no packages.
 - **A cent an answer.** An answer reads about 2,000 tokens, writes about 500 and takes about
   five seconds. A web search is the large one: about 20 cents and half a minute.
   [What it costs, measured](docs/usage.md#what-it-costs).
@@ -70,10 +70,10 @@ are guesses, full once they are known.
 1. **Install.** On macOS or Linux:
 
    ```bash
-   npm install -g noguess
+   curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/noguess/main/packaging/install.sh | sh
    ```
 
-   Or `brew install seifelesllamseif/tap/noguess`. The rest is in [docs/install.md](docs/install.md).
+   Or `npm install -g noguess`. Homebrew and the rest are in [docs/install.md](docs/install.md).
 
 2. **Start it** and open the link it prints:
 

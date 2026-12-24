@@ -19,7 +19,7 @@ Fixes go into the latest release. `noguess --version` says which one you have, a
 - the program and the page it serves on this computer
 - the door it opens for people you share an idea with
 - what it writes into a project when you hand an idea over to nomiss
-- the npm package and the Homebrew formula and bottle
+- the install script, the npm packages, and the Homebrew formula and its bottles
 
 ## Known limits
 

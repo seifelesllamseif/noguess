@@ -12,23 +12,39 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  release:
+  build:
     needs: test
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches Cargo.toml
+        run: test "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" = "$GITHUB_REF_NAME"
+      - run: packaging/build.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: target/noguess-${{ matrix.target }}.tar.gz
+
+  release:
+    needs: build
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/download-artifact@v8
         with:
-          node-version: 24
-      - name: Tag matches package.json
-        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
-      - run: npm ci --ignore-scripts
+          path: out
+          merge-multiple: true
       # Made once: npm, the release and what the formula says of them are the same files.
       - run: |
-          mkdir out
-          packaging/pack.sh out
           packaging/homebrew.sh "${GITHUB_REF_NAME#v}" out > noguess.rb
           cd out && sha256sum noguess-* > checksums.txt
       - uses: actions/upload-artifact@v7
@@ -46,10 +62,12 @@ jobs:
   npm:
     needs: release
     permissions:
+      contents: read
       id-token: write
     runs-on: ubuntu-latest
     environment: release
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: made
@@ -57,8 +75,7 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      # Run again after it went through, that version is there.
-      - run: npm view "noguess@${GITHUB_REF_NAME#v}" version || npm publish out/noguess-*.tgz --access public --provenance
+      - run: packaging/npm.sh "${GITHUB_REF_NAME#v}" out
 
   homebrew:
     needs: release
@@ -90,14 +107,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # One for each build: Linux on ARM and Intel, macOS on ARM and Intel.
+        os: [ubuntu-24.04-arm, ubuntu-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
+      - uses: actions/checkout@v7
+      - run: sh packaging/install.sh && "$HOME/.local/bin/noguess" --version
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       # A new version takes a while to reach everyone.
-      - run: for i in $(seq 40); do rm -rf "$(npm config get cache)/_npx"; npx --yes --prefer-online "noguess@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
-      - run: |
+      - run: for _ in $(seq 40); do rm -rf "$(npm config get cache)/_npx"; npx --yes --prefer-online "noguess@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
+      # GitHub's Linux on ARM comes without Homebrew.
+      - if: matrix.os != 'ubuntu-24.04-arm'
+        run: |
           export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
           brew install seifelesllamseif/tap/noguess 2>&1 | tee brew.log && grep -q "Pouring noguess" brew.log && "$(brew --prefix)/bin/noguess" --version

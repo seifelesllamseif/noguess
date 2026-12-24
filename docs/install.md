@@ -15,8 +15,14 @@ in the background and give me the whole link it prints, with what comes after th
 
 ## Install
 
-noguess needs [Claude Code](https://claude.com/claude-code), logged in, and Node 22 or
-later, which Homebrew brings along.
+noguess needs [Claude Code](https://claude.com/claude-code), logged in. On macOS or Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/noguess/main/packaging/install.sh | sh
+```
+
+It puts the program in `~/.local/bin`, or where `NOGUESS_INSTALL_DIR` says, and
+`NOGUESS_VERSION` picks a version. Or with a package manager:
 
 | | |
 |---|---|
@@ -25,25 +31,28 @@ later, which Homebrew brings along.
 | pnpm | `pnpm add -g noguess` |
 | bun | `bun add -g noguess` |
 | Yarn 1.x | `yarn global add noguess` |
+| Cargo | `cargo install --git https://github.com/seifelesllamseif/noguess` |
 
-Every one of them installs the same files, and nothing beside them. To try it without
+Every one of them installs the same single program. The npm, pnpm, bun and Yarn packages
+start it through a few lines for Node, so those four need Node. To try it without
 installing: `npx noguess`.
 
-It runs on macOS and Linux. Not on Windows itself: WSL is Linux, and noguess goes in
-there next to a Claude Code that is in there too.
+There is a build for macOS and Linux, on ARM and Intel. Not for Windows itself: WSL is
+Linux, and noguess goes in there next to a Claude Code that is in there too.
 
 To share an idea it uses `cloudflared` if you have it (`brew install cloudflared`), and
 `ssh` if not. [How that works](usage.md#sharing-it).
 
 ## Update
 
-The way you installed it: `brew upgrade noguess`, or `npm install -g noguess@latest`.
+The way you installed it: the script again, `brew upgrade noguess`, or
+`npm install -g noguess@latest`.
 [What changed](../CHANGELOG.md). Your ideas stay as they are.
 
 ## Uninstall
 
-1. Remove the program the way you installed it: `brew uninstall noguess`, or
-   `npm uninstall -g noguess`.
+1. Remove the program the way you installed it: `rm ~/.local/bin/noguess` after the script,
+   `brew uninstall noguess`, or `npm uninstall -g noguess`.
 2. Remove `~/.noguess` only if you no longer want your ideas: they are in there, and
    nothing else on this computer holds them.
 

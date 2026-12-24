@@ -1,17 +1,32 @@
 # Other people's work in noguess
 
-noguess is under the MIT licence ([LICENSE](LICENSE)). The page also holds the work below, each under its
-own licence. The JavaScript packages built into it have a list of their own, which the build writes: the end
-of this file where noguess is installed.
+noguess is under the MIT licence ([LICENSE](LICENSE)). The program also holds the work below, each under its
+own licence. The JavaScript packages in its page have a list of their own, which the page's build writes:
+`ui/dist/licenses.md` in the repository, the end of this file in what a release gives.
 
 ## Under the MIT licence
 
+In the program:
+
+- `equivalent`: Copyright (c) 2016--2023, by the indexmap authors
+- `hashbrown`: Copyright (c) 2016 Amanieu d'Antras
+- `indexmap`: Copyright (c) 2016--2017, by the indexmap authors
+- `itoa`, `zmij`: by David Tolnay
+- `memchr`: Copyright (c) 2015 Andrew Gallant
+- `regex-lite`: Copyright (c) 2014 The Rust Project Developers
+- `serde_core`, `serde_json`: by Erick Tryzelaar and David Tolnay
+- The Rust standard library: Copyright The Rust Project Developers (see https://thanks.rust-lang.org); its Unicode tables:
+  Copyright 1991-2024 Unicode, Inc
+- musl, in the Linux builds: Copyright (c) 2005-2020 Rich Felker, et al.
+
+In the page:
+
 - Tailwind CSS: Copyright (c) Tailwind Labs, Inc.
 - tw-animate-css: Copyright (c) 2025 Wombosvideo
-- shadcn/ui, the components in `ui/parts`: Copyright (c) 2023 shadcn
+- shadcn/ui, the components in `ui/src/parts`: Copyright (c) 2023 shadcn
 - Pin UI (https://www.pinui.xyz): by Rachit Thakur. Written again for this page after its components:
-  Thinking Timeline and Code Stream in `ui/timeline.tsx`, Edit Prompt in `ui/version.tsx`, Chat Reactions in
-  `ui/version.tsx` and `ui/motion.ts`, the cord of its Lamp Switch in `ui/door.tsx`
+  Thinking Timeline and Code Stream in `ui/src/timeline.tsx`, Edit Prompt in `ui/src/version.tsx`, Chat
+  Reactions in `ui/src/version.tsx` and `ui/src/motion.ts`, the cord of its Lamp Switch in `ui/src/door.tsx`
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -33,7 +48,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Under the zlib licence
+
+- `foldhash`: Copyright (c) 2024 Orson Peters
+
 ## Under the SIL Open Font License 1.1
 
 - Inter, the page's typeface: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter). The licence
-  is beside it, in `ui/fonts/Inter-OFL.txt`, and at the end of this file where noguess is installed.
+  is beside it, in `ui/fonts/Inter-OFL.txt`, and at the end of this file in what a release gives.

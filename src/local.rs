@@ -1,0 +1,97 @@
+//! What this computer has: its folders, its own window to choose one, and nomiss.
+use crate::helpers::secret;
+use crate::run::{NEVER, find, run, says};
+use std::env::{home_dir, temp_dir};
+use std::fs::{self, DirBuilder, File};
+use std::io;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::process::CommandExt;
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::AtomicBool;
+use std::thread::{self, sleep};
+use std::time::Duration;
+
+/// A folder as someone writes it, in full: through links, so that two ways to write it are the same one.
+pub fn place(folder: &str) -> Result<PathBuf, String> {
+    let folder = folder.trim();
+    let at = match folder.strip_prefix('~').filter(|rest| rest.is_empty() || rest.starts_with('/')) {
+        Some(rest) => home_dir().unwrap_or_default().join(rest.trim_start_matches('/')),
+        None => folder.into(),
+    };
+    if !at.is_absolute() { return Err("Write the whole path, from / or ~".into()) }
+    Ok(at.canonicalize().unwrap_or_else(|_| at.components().fold(PathBuf::new(), |mut at, part| {
+        if part == Component::ParentDir { at.pop(); } else { at.push(part) }
+        at
+    })))
+}
+
+pub fn short(at: &Path) -> String {
+    match home_dir().and_then(|home| at.strip_prefix(home).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => at.display().to_string(),
+    }
+}
+
+/// The Mac's own, in front of the browser and without an icon in the Dock.
+const PANEL: &str = r#"ObjC.import("AppKit")
+function run([title, from]) {
+  const app = $.NSApplication.sharedApplication, panel = $.NSOpenPanel.openPanel
+  app.setActivationPolicy(1)
+  panel.canChooseFiles = false
+  panel.canChooseDirectories = true
+  panel.canCreateDirectories = true
+  panel.message = title
+  panel.prompt = "Choose"
+  panel.directoryURL = $.NSURL.fileURLWithPath(from)
+  app.activateIgnoringOtherApps(true)
+  return Number(panel.runModal) === 1 ? ObjC.unwrap(panel.URL.path) : ""
+}"#;
+
+/// The folder someone picks in the computer's own window: nothing when they close it, none where it has no such window.
+pub fn choose(title: &str, from: &Path, gone: &AtomicBool) -> Result<Option<String>, String> {
+    let from = from.to_string_lossy();
+    if cfg!(target_os = "macos") { return says("osascript", &["-l", "JavaScript", "-e", PANEL, title, &from], None, gone) }
+    match says("zenity", &["--file-selection", "--directory", &format!("--title={title}"), &format!("--filename={from}/")], None, gone)? {
+        None => says("kdialog", &["--title", title, "--getexistingdirectory", &from], None, gone),
+        picked => Ok(picked),
+    }
+}
+
+/// Puts nomiss on this computer, once the person pressed the button that says so.
+pub fn install(gone: &AtomicBool) -> Result<(), String> {
+    run("npm", &["install", "--global", "nomiss"], "", Duration::from_secs(180), gone, &mut |_| {}).map(|_| ())
+}
+
+/// nomiss on the map in `project`, at the address it gives, or none where there is no nomiss. It goes on without us, and its own page stops
+/// it. `fresh`: the project's agents do not know of the map yet.
+pub fn nomiss(project: &Path, fresh: bool) -> Result<Option<String>, String> {
+    if fresh && says("nomiss", &["init"], Some(project), &NEVER)?.is_none() { return Ok(None) }
+    let Some(program) = find("nomiss") else { return Ok(None) };
+    // Into a file: what it says once we are gone has to go somewhere too.
+    let dir = temp_dir().join(format!("noguess-{}", secret()));
+    let begin = || -> io::Result<_> {
+        DirBuilder::new().mode(0o700).create(&dir)?;
+        let out = File::options().write(true).create_new(true).mode(0o600).open(dir.join("said"))?;
+        Command::new(program).arg("serve").current_dir(project).process_group(0).stdin(Stdio::null()).stdout(out.try_clone()?).stderr(out).spawn()
+    };
+    let opened = begin().map_err(|e| format!("nomiss: {e}")).and_then(|mut it| {
+        let mut said = String::new();
+        for _ in 0..100 {
+            let over = !matches!(it.try_wait(), Ok(None));
+            said = fs::read_to_string(dir.join("said")).unwrap_or(said);
+            if let Some(url) = re!(r"http://127\.0\.0\.1:\d+/\S*").find(&said) {
+                let url = url.as_str().to_string();
+                thread::spawn(move || it.wait()); // or it would stay a dead one of ours
+                return Ok(Some(url));
+            }
+            if over { return Err(format!("nomiss: {}", said.trim().lines().last().unwrap_or("it ended without a word"))) }
+            sleep(Duration::from_millis(100));
+        }
+        thread::spawn(move || it.wait());
+        Err("nomiss did not open its page".into())
+    });
+    let _ = fs::remove_dir_all(dir);
+    opened
+}

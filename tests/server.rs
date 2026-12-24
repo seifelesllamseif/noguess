@@ -1,0 +1,156 @@
+//! What answers this computer's own browser, and the command that starts it.
+mod common;
+use common::{Ours, ask, folder, noguess, runs, soon};
+use serde_json::{Value, json};
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::thread;
+
+fn says(at: &Path, args: &[&str]) -> (i32, String) {
+    let out = noguess(at, args).output().unwrap();
+    (out.status.code().unwrap(), String::from_utf8([out.stdout, out.stderr].concat()).unwrap().trim().into())
+}
+
+#[test]
+fn it_says_what_it_can_and_leaves_nothing_behind_for_a_question() {
+    let at = folder("asked");
+    assert_eq!(says(&at, &["--version"]), (0, format!("noguess {}", env!("CARGO_PKG_VERSION"))));
+    let (code, help) = says(&at, &["-h"]);
+    assert!(code == 0 && help.contains("--port <n>") && help.contains(at.join("ideas").to_str().unwrap()), "{help}");
+    assert_eq!(says(&at, &["--port", "x"]), (1, "noguess: x is no port".into()));
+    assert_eq!(says(&at, &["--port"]), (1, "noguess: --port needs a number".into()));
+    assert!(says(&at, &["--nope"]).1.starts_with("noguess: Unknown option '--nope'"));
+    assert_eq!(fs::read_dir(at).unwrap().count(), 0);
+}
+
+#[test]
+fn a_folder_of_ideas_has_one_noguess_and_one_link() {
+    let mut ours = Ours::new("one");
+    let link = format!("http://127.0.0.1:{}/#k={}", ours.port, ours.key);
+    assert_eq!(says(&ours.at, &["--port", "6000"]), (0, format!("noguess is open already: {link}")), "a second one on the same ideas would write over them");
+    let mode = |path: &str| fs::metadata(ours.at.join(path)).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode("ideas"), mode("ideas/.key")), (0o700, 0o600), "others on this computer cannot read them");
+    // One that was cut off is not taken for one that runs, and a page that was left open goes on.
+    ours.it.kill().unwrap();
+    ours.it.wait().unwrap();
+    let again = Ours::on(ours.at.clone());
+    assert_eq!(again.key, ours.key);
+    // Where the port is taken, the next one is tried.
+    let (taken, other) = (TcpListener::bind(("127.0.0.1", 0)).unwrap(), folder("another"));
+    let port = taken.local_addr().unwrap().port();
+    let mut it = noguess(&other, &[&format!("--port={port}")]).stdout(Stdio::piped()).spawn().unwrap();
+    let mut said = String::new();
+    while !said.contains("#k=") { let mut some = [0; 200]; let n = it.stdout.as_mut().unwrap().read(&mut some).unwrap(); said += &String::from_utf8_lossy(&some[..n]) }
+    it.kill().unwrap();
+    it.wait().unwrap();
+    assert!(said.starts_with(&format!("port {port} is in use, trying the next one\n")) && !said.contains(&ours.key), "{said}");
+}
+
+#[test]
+fn without_the_key_there_is_the_page_and_nothing_in_it() {
+    let ours = Ours::new("key");
+    let (id, own) = (ours.create("MY IDEA"), format!("Bearer {}", ours.key));
+    let short = format!("Bearer {}", &ours.key[1..]);
+    let strangers: [&[(&str, &str)]; 5] = [&[], &[("Authorization", "Bearer ")], &[("Authorization", &short)], &[("Authorization", &own), ("Origin", "https://evil.example")], &[("Authorization", &own), ("Host", "evil.example")]];
+    for what in ["GET /api/ideas", &format!("GET /api/ideas/{id}"), &format!("POST /api/ideas/{id}"), "POST /api/ideas", "GET /api/projects", "POST /api/projects", &format!("GET /api/share?id={id}"), "POST /api/share", "GET /api", "GET /api/nothing"] {
+        for headers in strangers {
+            let got = ask(ours.port, what, headers, what.starts_with("POST").then_some(&json!({})));
+            assert!(got.code == 401 && !got.text().contains("MY IDEA"), "{what} {headers:?}");
+        }
+    }
+    assert_eq!(common::all(&ours.ask("GET /api/ideas", None).unwrap(), "id"), [&id]);
+    for what in ["GET /api/nothing", "GET /api", "DELETE /api/ideas", "GET /api/ideas/x/y"] { assert_eq!(ask(ours.port, what, &[("Authorization", &own)], None).code, 404, "{what}") }
+    let page = ask(ours.port, "GET /", &[], None);
+    assert!(page.code == 200 && page.header("X-Frame-Options") == "DENY" && page.header("Cache-Control") == "no-store" && page.header("Content-Security-Policy").starts_with("default-src 'none'; script-src 'self' 'nonce-"));
+}
+
+#[test]
+fn it_gives_the_files_of_the_page_and_no_other() {
+    let ours = Ours::new("files");
+    for file in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/dist/assets")).unwrap().flatten() {
+        let got = ask(ours.port, &format!("GET /assets/{}", file.file_name().display()), &[], None);
+        let mut body = got.body.clone();
+        if got.header("Content-Encoding") == "gzip" {
+            let mut unpack = Command::new("gunzip").arg("-c").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+            let mut to = unpack.stdin.take().unwrap();
+            thread::spawn(move || to.write_all(&got.body).unwrap());
+            body = unpack.wait_with_output().unwrap().stdout;
+        }
+        assert!(got.code == 200 && body == fs::read(file.path()).unwrap(), "{}", file.path().display());
+    }
+    for what in ["GET /index.html", "GET /assets", "GET /assets/../index.html", "GET /assets/%2e%2e/index.html", "GET /../ideas/.key", "GET /.key", "GET //assets/a-1.js", "GET /idea", "GET /licenses.md"] { assert_eq!(ask(ours.port, what, &[], None).code, 404, "{what}") }
+}
+
+#[test]
+fn changes_at_the_same_time_all_stay() {
+    let ours = Ours::new("changes");
+    let id = ours.create("An app that finds lost socks");
+    thread::scope(|scope| for n in 0..20 { let (ours, id) = (&ours, &id); scope.spawn(move || ours.act(id, json!({ "do": "answer", "v": 1, "answers": [{ "q": format!("q{n}"), "how": "later" }] })).unwrap()); });
+    assert_eq!(ours.get(&id)["open"].as_array().unwrap().len(), 20);
+    // One that fails leaves the idea as it was.
+    let before = ours.get(&id);
+    for body in [json!({ "do": "state", "state": "best" }), json!({ "do": "go", "v": 9 }), json!({ "do": "nope", "v": 1 }), json!({ "do": "confirm", "v": 1, "n": 0, "text": "x" }), json!([])] { assert!(ours.act(&id, body.clone()).is_err(), "{body}") }
+    assert_eq!(ours.get(&id), before);
+    let left: Vec<_> = fs::read_dir(ours.at.join("ideas")).unwrap().flatten().map(|file| file.file_name().into_string().unwrap()).filter(|name| name.ends_with(".half")).collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn an_id_leads_nowhere_else_and_a_broken_file_hides_no_other() {
+    let ours = Ours::new("broken");
+    ours.create("One");
+    fs::write(ours.at.join("secret.json"), r#"{"id":"secret","versions":[{}]}"#).unwrap();
+    for id in ["..%2fsecret", "../secret", "%2e%2e/secret", ""] { assert!(ask(ours.port, &format!("GET /api/ideas/{id}"), &[("Authorization", &format!("Bearer {}", ours.key))], None).code == 404, "{id}") }
+    assert_eq!(ours.ask("POST /api/share", Some(json!({ "do": "invite", "id": "../secret" }))).unwrap_err(), "No such idea");
+    for (name, says) in [("half", "{"), ("none", r#"{"id":"none"}"#), ("list", "[]"), ("odd", r#"{"id":"odd","versions":[7,{"id":1,"sheet":{"points":[3,{"part":"who"}]}}],"open":"x"}"#)] { fs::write(ours.at.join(format!("ideas/{name}.json")), says).unwrap() }
+    let rows = ours.ask("GET /api/ideas", None).unwrap();
+    assert!(common::all(&rows, "name").contains(&"One"), "{rows}");
+    assert!(ours.ask("GET /api/ideas/half", None).unwrap_err().contains("cannot be read"));
+}
+
+#[test]
+fn what_is_too_long_says_so() {
+    let ours = Ours::new("long");
+    assert_eq!(ours.ask("POST /api/ideas", Some(json!({ "said": "x".repeat(3 << 20) }))).unwrap_err(), "That is too long");
+    assert_eq!(ours.ask("POST /api/ideas", Some(json!({ "said": " " }))).unwrap_err(), "Write the idea first");
+}
+
+#[test]
+fn what_claude_cannot_do_says_why() {
+    let ours = Ours::new("fails");
+    let id = ours.create("One");
+    let says = |what: &str| { ours.does("claude", what); ours.act(&id, json!({ "do": "say", "v": 1, "said": "more" })).unwrap_err() };
+    assert_eq!(says("echo 'ERROR: out of credits' >&2; exit 1"), "claude: out of credits");
+    assert_eq!(says(r#"echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}'; exit 1"#), "Run claude in a terminal to log in");
+    assert_eq!(says(r#"echo '{"type":"result","is_error":true,"result":"You have hit your limit · resets 3pm"}'"#), "You have hit your limit, resets 3pm");
+    assert_eq!(says("exit 0"), "claude ended without an answer");
+    assert_eq!(says(r#"echo '{"type":"result","result":"{\"text\":"}'"#), "The answer was not readable");
+    fs::remove_file(ours.at.join("bin/claude")).unwrap();
+    assert_eq!(ours.act(&id, json!({ "do": "read", "v": 1 })).unwrap_err(), "Get Claude Code first");
+    assert_eq!(ours.get(&id)["versions"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn what_is_made_for_a_page_ends_when_the_page_goes() {
+    let ours = Ours::new("gone");
+    let id = ours.create("One");
+    ours.does("claude", r#"echo '{"type":"stream_event","event":{"type":"message_start"}}'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"{\"title\": \"Only to"}}}'
+sleep 60 & echo $! > "$HERE/child"; echo $$ > "$HERE/pid.half"; mv "$HERE/pid.half" "$HERE/pid"; wait"#);
+    let mut page = TcpStream::connect(("127.0.0.1", ours.port)).unwrap();
+    let body = json!({ "do": "say", "v": 1, "said": "more" }).to_string();
+    write!(page, "POST /api/ideas/{id} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\nContent-Length: {}\r\n\r\n{body}", ours.port, ours.key, body.len()).unwrap();
+    let mut said = String::new();
+    while !said.contains("title") { let mut some = [0; 400]; let n = page.read(&mut some).unwrap(); assert!(n > 0, "{said}"); said += &String::from_utf8_lossy(&some[..n]) }
+    let last: Value = serde_json::from_str(said.lines().last().unwrap()).unwrap();
+    assert_eq!(last["live"]["at"], "title", "it shows while it is made");
+    assert!(soon(|| !ours.read("pid").is_empty()));
+    let (pid, child) = (ours.read("pid"), ours.read("child"));
+    assert!(runs(&pid) && runs(&child));
+    drop(page);
+    assert!(soon(|| !runs(&pid) && !runs(&child)), "it goes on for nobody");
+}

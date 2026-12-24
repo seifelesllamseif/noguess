@@ -1,0 +1,161 @@
+// What an idea is here: versions that grow out of each other. Nothing in it is a score. The engine has the same (src/idea.rs), and all
+// that changes one happens there.
+
+export const PARTS = {
+  problem: "The problem",
+  who: "Who it is for",
+  what: "What it is",
+  instead: "What they use today",
+  why: "Why they would switch",
+  risk: "What must be true",
+} as const
+export type Part = keyof typeof PARTS
+
+/** Where a statement comes from: the person's own words, a page found on the web, or nobody yet. */
+export type Basis = "said" | "found" | "guess"
+export type Point = { part: Part; text: string; basis: Basis; url?: string; /** Said by the map of its project, not by the person here. */ from?: "map"; /** Said by someone they showed the idea to. */ by?: string }
+export type Sheet = { points: Point[]; next: string[] }
+
+/** What the person said, and what they were asked when they said it. */
+export type Word = { asked?: string; said: string; /** Who, where that is someone they showed the idea to. */ by?: string }
+export type Question = { q: string; options: string[] }
+/** `title` is the change in a few words, for wherever there is only room for a line. */
+export type Direction = { title: string; change: string; text: string; cost: string; /** What it changes. */ parts?: Part[] }
+export type Find = { text: string; url: string }
+export type Research = { at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[] }
+
+export type Version = {
+  id: number
+  parent: number | null
+  at: string
+  title: string
+  change: string
+  text: string
+  words: Word[]
+  sheet?: Sheet
+  questions?: Question[]
+  directions?: Direction[]
+  research?: Research
+}
+
+export const STATES = { shaping: "Shaping", parked: "Parked", dropped: "Dropped", building: "Building" } as const
+export type State = keyof typeof STATES
+
+/** Said by the engine, and answered on the page with where to get it. */
+export const NO_CLAUDE = "Get Claude Code first"
+
+/** A question nobody could answer: kept for later, or to be looked up with the next research. */
+export type Open = { q: string; how: "later" | "look up" }
+/** The project an idea is built in: the folder its nomiss map is in, and the version that map has. `fresh` until nomiss was opened on it. */
+export type Home = { folder: string; v: number; fresh?: boolean }
+/** What someone they showed the idea to says: about a guess or an open question, in its words, or about all of it. Where it says nothing, that guess is right to them. */
+export type Heard = { by: string; face?: string; about: string; said: string; at: string }
+export type Idea = {
+  id: string; name: string; state: State; current: number; versions: Version[]; open: Open[]; map?: Home
+  /** What waits for the person to work it in: a guest changes nothing by it. */
+  heard?: Heard[]
+  /** The language it is written in, by its code. */
+  lang?: string
+  /** The languages its exports speak, one or two; none leaves all as it is. Not there until the person was asked. */
+  out?: string[]
+  /** What was said in another language so far: each line as it is here, and as it is there. */
+  told?: Record<string, Record<string, string>>
+}
+
+/** An idea in the sidebar: how much of each part is known, as `fills` says it. */
+export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: (number | null)[] }
+/** What the AI does right now: what it searched for, and what it wrote so far. */
+export type Live = {
+  searched: { words: string; pages: { name: string; url: string }[] | null }[]
+  /** What is being written. */
+  at: string
+  text: string
+  /** What is asked, or which ways there are. */
+  names: string[]
+  /** The part it is at. */
+  part?: Part
+}
+/** A folder with a nomiss map in it. */
+export type Project = { folder: string; name: string }
+/** Where an idea is built, or would be. */
+export type Spot = { folder: string; there: boolean }
+/** Someone who was let in. */
+export type Person = { name: string; face?: string; answers: boolean; here: boolean }
+export type Around = { people: Person[]; link: { answers: boolean; /** Nobody was given it yet. */ fresh: boolean } | null; /** It leads here. */ open: boolean; heard: Heard[] }
+/** What a guest gets. */
+export type Visit = { idea: Idea; me: Omit<Person, "here">; tag: string }
+
+export function version(idea: Idea, id: number): Version {
+  const found = idea.versions.find((v) => v.id === id)
+  if (!found) throw new Error("That version is gone")
+  return found
+}
+
+/** How much of each part is known, from 0 to 1; null where nothing is said about it yet. In the order of PARTS. */
+export const fills = (sheet?: Sheet) => (Object.keys(PARTS) as Part[]).map((part) => {
+  const own = sheet?.points.filter((p) => p.part === part) ?? []
+  return own.length ? own.filter((p) => p.basis !== "guess").length / own.length : null
+})
+
+/** Whether the person said so with a press, which they can take back: words of their own they cannot. */
+export const confirmed = (v: Version, p: Point) => v.words.some((w) => w.asked === "Is this right?" && w.said === p.text)
+
+/** The line of the tree each version is on: the first to grow out of one goes on with its line, the others start their own. */
+export function lanes(versions: Pick<Version, "id" | "parent">[]): number[] {
+  const line = new Map<number, number>(), grew = new Set<number>()
+  let last = 0
+  return versions.map(({ id, parent }) => {
+    const at = parent === null ? 0 : grew.has(parent) ? ++last : line.get(parent)!
+    if (parent !== null) grew.add(parent)
+    line.set(id, at)
+    return at
+  })
+}
+
+/** A version and those it grew out of, back to the first. */
+export function roots(idea: Idea, v: Version): Version[] {
+  const all: Version[] = []
+  for (let at: Version | undefined = v; at; at = idea.versions.find((x) => x.id === at!.parent)) all.push(at)
+  return all
+}
+
+/** The research a version stands on: its own, or that of the nearest version it grew out of. */
+export const research = (idea: Idea, v: Version): Research | undefined => roots(idea, v).find((x) => x.research)?.research
+
+/** What one version says that another does not: what is new in it, what was a guess and is known now, and what is gone. */
+export function since(was: Version, now: Version) {
+  const before = was.sheet?.points ?? [], after = now.sheet?.points ?? []
+  const same = (p: Point, all: Point[]) => all.find((x) => x.part === p.part && x.text === p.text)
+  return {
+    fresh: after.filter((p) => { const had = same(p, before); return !had || (p.basis === "guess" && had.basis !== "guess") }),
+    sure: after.filter((p) => p.basis !== "guess" && same(p, before)?.basis === "guess"),
+    gone: before.filter((p) => !same(p, after)),
+  }
+}
+
+export type Piece = { text: string; kind: "same" | "gone" | "new" }
+
+/** The words that went and came between two texts. Another capital or comma is no other word. */
+export function compare(from: string, to: string): Piece[] {
+  const a = from.split(/(?<=\s)/), b = to.split(/(?<=\s)/), letters = (w: string) => w.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || w.trim()
+  const was = a.map(letters), is = b.map(letters)
+  const long = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1))
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      long[i][j] = was[i] === is[j] ? long[i + 1][j + 1] + 1 : Math.max(long[i + 1][j], long[i][j + 1])
+  const out: Piece[] = []
+  const add = (word: string, kind: Piece["kind"]) => {
+    const last = out.at(-1)
+    if (!word) return
+    // A text's last word has no space after it: what is gone brings the one that keeps two words apart.
+    if (last && !/\s$/.test(last.text)) { if (kind === "gone") word = " " + word; else last.text += " " }
+    if (last?.kind === kind) last.text += word; else out.push({ text: word, kind })
+  }
+  let i = 0, j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && was[i] === is[j]) { add(b[j++], "same"); i++ }
+    else if (j >= b.length || (i < a.length && long[i + 1][j] >= long[i][j + 1])) add(a[i++], "gone")
+    else add(b[j++], "new")
+  }
+  return out
+}
