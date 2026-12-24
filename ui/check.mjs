@@ -1352,7 +1352,8 @@ async function sounding() {
     for (const how of ["setValueAtTime", "exponentialRampToValueAtTime"]) {
       const does = AudioParam.prototype[how];
       AudioParam.prototype[how] = function (value, at) {
-        if (value > 20) { const now = performance.now(); if (!(now - window.heard.at(-1)?.at < 8)) window.heard.push({ notes: [] }); const last = window.heard.at(-1); last.at = now; last.notes.push(Math.round(12 * Math.log2(value / 523.25))); }
+        // What is asked for in one go is one sound, however long that takes.
+        if (value > 20) { if (!window.one) { window.heard.push({ notes: window.one = [] }); queueMicrotask(() => { window.one = undefined; }); } window.one.push(Math.round(12 * Math.log2(value / 523.25))); }
         return does.call(this, value, at);
       };
     }
