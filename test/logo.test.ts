@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { flower, path } from "../ui/film/flower.ts";
 
 test("the icon is the logo as the page draws it", async () => {
-  const icon = await readFile(new URL("../app/icon.svg", import.meta.url), "utf8"), { petals, dot, y } = flower(0);
+  const icon = await readFile(new URL("../ui/icon.svg", import.meta.url), "utf8"), { petals, dot, y } = flower(0);
   assert.deepEqual([...icon.matchAll(/rotate\((-?\d+)\)" d="([^"]+)"/g)].map((m) => [Number(m[1]), m[2]]), petals.slice(0, -1).map((p) => [p.turn, path(p.petal)]));
   assert.ok(icon.includes(`translate(24 ${y})`) && icon.includes(`cy="${+(dot.y - y).toFixed(2)}" r="${dot.r}"`));
 });

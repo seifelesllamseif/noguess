@@ -3,17 +3,16 @@
 // pass for the person at this computer. One link shows one idea, to whoever has it, and they say themselves who they are.
 // Links end with the server.
 import { createHash, randomBytes } from "node:crypto";
-import { createServer, get as request, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PARTS, research, text, version, type Heard, type Idea, type Part, type Version } from "./idea.ts";
+import { HEADERS as ALL, file, page } from "./page.ts";
 import { change, dir, get } from "./store.ts";
 import { dig, type Way } from "./tunnel.ts";
 
 type Guest = { name: string; face?: string; token: string; answers: boolean; /** When they came in. */ since: string; seen: number };
 type Shown = { link: string; /** Nobody was given that link yet. */ fresh: boolean; answers: boolean; guests: Guest[] };
-// One for the whole process: each route has a copy of this file.
-const all: { ideas: Map<string, Shown>; way: Way | null; opening: Promise<Way> | null; door: Promise<number> | null; /** Where the page itself is. */ app: number; over?: NodeJS.Timeout } =
-  ((globalThis as any).noguessShare ??= { ideas: new Map(), way: null, opening: null, door: null, app: 0 });
+const all: { ideas: Map<string, Shown>; way: Way | null; opening: Promise<Way> | null; door: Promise<number> | null; over?: NodeJS.Timeout } = { ideas: new Map(), way: null, opening: null, door: null };
 
 /** More than this are not asked what they think, they are a crowd. */
 const MOST = 50, THOUGHTS = 20, LONG = 2000;
@@ -28,14 +27,13 @@ const named = (x: unknown) => { const name = text(x).normalize("NFC").replace(/\
 /** A picture is GitHub's or Gravatar's: every page of the idea loads it. */
 const pictured = (x: unknown) => (/^https:\/\/(avatars\.githubusercontent\.com\/[A-Za-z0-9-]{1,39}\?s=64|gravatar\.com\/avatar\/[0-9a-f]{64}\?s=64&d=404)$/.test(text(x)) ? { face: text(x) } : {});
 
-async function way(app: number): Promise<Way> {
-  all.app = app;
+async function way(): Promise<Way> {
   return all.way ?? (all.opening ??= door().then((port) => dig(port, dir(), (gone) => { if (all.way === gone) all.way = null; })).then((open) => (all.way = open)).finally(() => { all.opening = null; }));
 }
 /** The link to an idea, for whoever has it: the same one for as long as it lets someone in. */
-export async function invite(id: string, answers: boolean, app: number): Promise<string> {
+export async function invite(id: string, answers: boolean): Promise<string> {
   await get(id);
-  const { url } = await way(app);
+  const { url } = await way();
   clearTimeout(all.over);
   if (!all.ideas.has(id)) all.ideas.set(id, { link: secret(), fresh: true, answers, guests: [] });
   const here = all.ideas.get(id)!;
@@ -76,7 +74,7 @@ const door = () => (all.door ??= new Promise<number>((ok, no) => {
 
 const HEADERS = {
   // A browser that was here once comes by https only. Said at this door alone: on localhost it would hold for every other program there.
-  "Strict-Transport-Security": "max-age=31536000", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex",
+  ...ALL, "Strict-Transport-Security": "max-age=31536000", "X-Robots-Tag": "noindex",
 };
 const OVER = "This link is over";
 
@@ -117,8 +115,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (req.headers["x-forwarded-proto"] === "http") return void res.writeHead(301, { Location: `https://${req.headers.host}${req.url}` }).end();
   const { pathname, searchParams } = new URL(`http://door${req.url}`), ask = `${req.method} ${pathname}`;
   if (ask === "GET /") return void res.writeHead(302, { Location: "/idea" }).end();
-  if (ask === "GET /idea") return page(res);
-  if (/^GET \/(_next\/static\/[\w.~/-]+|icon\.svg)$/.test(ask)) return file(pathname, req, res);
+  if (ask === "GET /idea") return page(res, "An idea");
+  if (req.method === "GET" && file(pathname, req, res)) return;
   if (!["GET /data", "POST /join", "POST /answer"].includes(ask)) return end(404);
 
   // Who sends it comes first: nobody waits for what a stranger has to say, but for the word of a link.
@@ -155,20 +153,4 @@ async function read(req: IncomingMessage): Promise<any> {
   let size = 0;
   for await (const part of req) { if ((size += part.length) > 16_000) throw new Error("That is too long"); parts.push(part); }
   try { return JSON.parse(Buffer.concat(parts).toString()); } catch { return null; }
-}
-
-/** The page, which holds nothing of the idea yet. No script runs in it but its own. */
-async function page(res: ServerResponse) {
-  const html = await (await fetch(`http://127.0.0.1:${all.app}/idea`)).text();
-  const own = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>(.*?)<\/script>/gs)].map(([, code]) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`);
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-    "Content-Security-Policy": `default-src 'none'; script-src 'self' ${[...new Set(own)].join(" ")}; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data: blob: https://avatars.githubusercontent.com https://gravatar.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` }).end(html);
-}
-
-/** A file of the page, as it is sent to the person's own browser. */
-function file(path: string, req: IncomingMessage, res: ServerResponse) {
-  request({ host: "127.0.0.1", port: all.app, path, headers: { "accept-encoding": req.headers["accept-encoding"] ?? "identity" } }, (from) => {
-    res.writeHead(from.statusCode ?? 502, Object.fromEntries(["content-type", "content-length", "content-encoding", "cache-control", "vary"].flatMap((h) => (from.headers[h] ? [[h, from.headers[h]]] : []))));
-    from.pipe(res);
-  }).on("error", () => { if (res.headersSent) res.destroy(); else res.writeHead(502).end(); });
 }

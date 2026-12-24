@@ -31,9 +31,10 @@ const MIN = "noguess-min"
 const onSize = (l: () => void) => { addEventListener("resize", l); return () => removeEventListener("resize", l) }
 
 export default function App() {
-  const [ready, setReady] = useState(false)
-  useEffect(() => { void Promise.all([load(), document.fonts.ready]).then(() => setReady(true)) }, [])
-  return <TooltipProvider delay={400}>{ready ? GUEST ? <Guest /> : <Page /> : <div className="h-dvh bg-muted dark:bg-background" />}</TooltipProvider>
+  const [ready, setReady] = useState(false), { door } = useNow()
+  // With its letters: what is drawn is measured by them.
+  useEffect(() => { void Promise.all([load(), document.fonts.load("1em Inter")]).then(() => setReady(true)) }, [])
+  return <TooltipProvider delay={400}>{ready ? GUEST || door ? <Guest /> : <Page /> : <div className="h-dvh bg-muted dark:bg-background" />}</TooltipProvider>
 }
 
 function Page() {

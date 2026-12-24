@@ -5,10 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { all, change, create, get } from "../lib/store.ts";
 import { hand } from "../lib/handover.ts";
-import { isOwnPage } from "../lib/own.ts";
 import { ask, extractJson, reason, sofar } from "../lib/run.ts";
 
-process.env.IDEAS_DIR = await mkdtemp(join(tmpdir(), "ideas-"));
+process.env.NOGUESS_DIR = await mkdtemp(join(tmpdir(), "ideas-"));
 
 test("changes at the same time all stay", async () => {
   const { id } = await create("An app that finds lost socks");
@@ -25,7 +24,7 @@ test("a change that fails leaves the idea as it was, and the next one works", as
 
 test("an id cannot lead out of the folder, and a broken file hides no other", async () => {
   await assert.rejects(get("../package"), /No such idea/);
-  await writeFile(join(process.env.IDEAS_DIR!, "broken.json"), "{");
+  await writeFile(join(process.env.NOGUESS_DIR!, "broken.json"), "{");
   assert.ok((await all()).length >= 2);
 });
 
@@ -51,16 +50,6 @@ test("the map keeps guesses as guesses, and is never written over another", asyn
   await assert.rejects(hand(idea, idea.versions[0], other), /there already/);
 });
 
-test("only this app's own page may call it", () => {
-  assert.ok(isOwnPage("127.0.0.1:3200", null));
-  assert.ok(isOwnPage("localhost:3200", "http://localhost:3200"));
-  assert.ok(!isOwnPage("localhost:3200", "https://evil.example"));
-  assert.ok(!isOwnPage("evil.example:3200", "http://evil.example:3200"));
-  assert.ok(!isOwnPage("localhost:3200", "http://localhost:9999"));
-  assert.ok(!isOwnPage("localhost:3200", "null"));
-  assert.ok(!isOwnPage(null, null));
-});
-
 test("a failed agent says why, and can be stopped", async () => {
   assert.equal(reason("", "banner\n-----\nERROR: out of credits", "claude", 1), "claude: out of credits");
   assert.equal(reason("", "", "claude", 127), "claude exited 127");
@@ -71,7 +60,7 @@ test("a failed agent says why, and can be stopped", async () => {
   assert.throws(() => extractJson('{"a":'), /not readable/);
   process.env.CLAUDE_BIN = "/nowhere/claude";
   await assert.rejects(ask("s", "p"), /not installed/);
-  const slow = join(process.env.IDEAS_DIR!, "slow.sh");
+  const slow = join(process.env.NOGUESS_DIR!, "slow.sh");
   await writeFile(slow, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
   process.env.CLAUDE_BIN = slow;
   const stop = new AbortController(); setTimeout(() => stop.abort(), 100);

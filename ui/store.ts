@@ -51,8 +51,8 @@ interface Now {
   share: Around | null
   /** Who a guest is here. */
   me: Visit["me"] | null
-  /** What a guest stands before: who they are is not known yet, their link does not work any more, or nobody answers. */
-  door: "name" | "over" | "away" | null
+  /** What a guest stands before: who they are is not known yet, their link does not work any more, or nobody answers. Or the person themselves, who came without the key. */
+  door: "name" | "over" | "away" | "key" | null
   /** What the idea they are invited to is called. */
   called: string
   /** Where the person came from as they went back, to go on to again. */
@@ -76,12 +76,17 @@ const see = (now: Live) => { live = now; seeing.forEach((l) => l()) }
 /** What the AI is doing right now: what it searched for, and what it wrote so far. */
 export const useLive = () => useSyncExternalStore((l) => (seeing.add(l), () => { seeing.delete(l) }), () => live)
 
+const KEY = "noguess-key", key = /^#k=([0-9a-f]{32})$/.exec(location.hash)?.[1]
+// The link noguess prints ends in it. The browser keeps it, so from then on the address alone is enough.
+if (key) { localStorage.setItem(KEY, key); history.replaceState(null, "", location.pathname) }
+
 const GONE = "noguess is not running"
 /** The last line of an answer is what came of it. Those ahead of that say how far it is. */
 async function call<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   let said: { data: T; error?: string } | undefined, rest = ""
   try {
-    const { body: answer } = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal })
+    const { body: answer, status } = await fetch(path, { headers: { Authorization: `Bearer ${localStorage.getItem(KEY)}` }, ...(body && { method: "POST", body: JSON.stringify(body), signal }) })
+    if (status === 401) set({ door: "key" })
     const lines = answer!.pipeThrough(new TextDecoderStream()).getReader()
     for (let over = false; !over;) {
       const { done, value } = await lines.read()
@@ -119,7 +124,7 @@ export async function load() {
   const id = has(location.hash.slice(1)) ?? has(localStorage.getItem(LAST)) ?? now.rows?.[0]?.id
   if (id) await show(id)
 }
-addEventListener("hashchange", () => { if (GUEST) return location.reload(); const id = location.hash.slice(1); if (id && id !== now.idea?.id) void show(id) })
+addEventListener("hashchange", () => { if (GUEST || location.hash.startsWith("#k=")) return location.reload(); const id = location.hash.slice(1); if (id && id !== now.idea?.id) void show(id) })
 
 export async function begin(said: string) {
   open(await call<Idea>("/api/ideas", { said }), now.scene)

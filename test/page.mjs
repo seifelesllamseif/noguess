@@ -90,8 +90,9 @@ function project(at) {
 }
 
 const port = await new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
-const server = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: root, env: { ...process.env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, IDEAS_DIR: temp, CLAUDE_BIN: join(temp, "claude") }, stdio: ["ignore", "pipe", "inherit"] });
-await new Promise((ok, no) => { server.once("exit", () => no(new Error("the page did not start: is it built?"))); server.stdout.on("data", (d) => /Ready/.test(d) && ok()); });
+const server = spawn(process.execPath, [join(root, "dist/noguess.js"), "--port", String(port)], { env: { ...process.env, HOME: home, PATH: `${bin}:/usr/bin:/bin`, NOGUESS_DIR: temp, CLAUDE_BIN: join(temp, "claude") }, stdio: ["ignore", "pipe", "inherit"] });
+/** What it gives to open: the key is in it. */
+const given = await new Promise((ok, no) => { server.once("exit", () => no(new Error("the page did not start: is it built?"))); server.stdout.on("data", (d) => { const at = /http\S+/.exec(d)?.[0]; if (at) ok(at); }); }), key = given.split("#k=")[1];
 const browser = await chromium.launch({ channel: "chrome" });
 /** Whatever happens, nothing of it goes on. */
 function end(code) {
@@ -111,12 +112,14 @@ async function fresh(whose, options) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options });
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => { e.message = `the page of ${whose} broke: ${e.message}`; throw e; });
+  page.on("console", (m) => { if (/Content.Security.Policy/i.test(m.text())) throw new Error(`the page of ${whose} may not do what it does: ${m.text()}`); });
   return page;
 }
 /** An idea of its own for each check, open on a page. */
 async function open(id, options) {
   if (id) idea(id);
   const page = await fresh(id || "no idea", options);
+  await page.addInitScript((key) => localStorage.setItem("noguess-key", key), key);
   await page.goto(`http://127.0.0.1:${port}/${id ? "#" + id : ""}`);
   await page.locator("aside").waitFor();
   await still(page);
@@ -126,11 +129,10 @@ async function open(id, options) {
 }
 
 /** The link to an idea: the same each time. The clipboard would be one for all the checks. */
-const link = (page, id) => page.evaluate(async (id) => (await (await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, do: "invite", answers: true }) })).json()).data, id);
+const link = (page, id) => page.evaluate(async (id) => (await (await fetch("/api/share", { method: "POST", headers: { Authorization: `Bearer ${localStorage.getItem("noguess-key")}` }, body: JSON.stringify({ id, do: "invite", answers: true }) })).json()).data, id);
 /** The page of whoever has that link. The tunnel leads nowhere here: they come straight to the door it would lead to. */
 async function guest(link, options) {
   const page = await fresh("a guest", options);
-  page.on("console", (m) => { if (/Content.Security.Policy/i.test(m.text())) throw new Error(`the page of a guest may not do what it does: ${m.text()}`); });
   await page.goto(readFileSync(join(home, ".door"), "utf8").trim() + "/idea" + new URL(link).hash);
   await page.locator("main").waitFor();
   await still(page);
@@ -219,14 +221,14 @@ async function fits(page, screen) {
   assert.deepEqual(out, [], screen);
 }
 
-const DIALOG = "[role=dialog]", WRONG = "p[role=alert]" /* Next keeps an empty alert of its own in every page */, TOOLS = "section[aria-label=Tools]"; // the map behind them is looked at on its own, and is partly covered here
+const DIALOG = "[role=dialog]", WRONG = "p[role=alert]", TOOLS = "section[aria-label=Tools]"; // the map behind them is looked at on its own, and is partly covered here
 /** The answer of a computer that has no window to choose a folder in, or no nomiss. */
 const without = (page, what) => page.route("**/api/projects", (route) => route.request().postData()?.includes(`"${what}"`) ? route.fulfill({ contentType: "application/x-ndjson", body: '{"data":null}\n' }) : route.continue());
 /** Every screen there is, in walks at the same time, each through an idea of its own. */
 async function screens(name, options) {
   const phone = options.viewport?.width < 640, wrong = [];
   const walk = async (id, go) => {
-    const page = await open(id, { reducedMotion: "reduce", ...options });
+    const page = await open(id, { reducedMotion: "reduce", bypassCSP: true, ...options });
     const look = async (screen, part, on = page) => { if (part) await on.locator(part).first().waitFor(); await sleep(150); await still(on); for (const check of [readable, clean, fits]) await check(on, screen, part).catch((e) => wrong.push(`${screen}: ${e.actual?.join("\n    ") ?? e.message}`)); if (process.env.SHOTS) await on.screenshot({ path: join(process.env.SHOTS, `${name}-${screen.replaceAll(" ", "-")}.png`) }); };
     const press = async (what, on = page) => { await button(on, what).click(); await sleep(250); }, away = async () => { await page.keyboard.press("Escape"); await sleep(250); };
     await go({ id, page, look, press, away, side: async () => { if (phone) await press("Show the sidebar"); } });

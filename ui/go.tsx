@@ -17,7 +17,7 @@ function spring(speed: number, stiff: number, damp: number, duration: number): K
 
 /**
  * Goes somewhere: a handle to pull along its way. The further, the harder it pulls back, and a tag leans on its string
- * (`--pull` and `--lean` in globals.css, from 0 to 1). Let go too early, it is home again, and so it is when `onGo` says that it did
+ * (`--pull` and `--lean` in page.css, from 0 to 1). Let go too early, it is home again, and so it is when `onGo` says that it did
  * not go. A click or Enter has it run by itself.
  */
 export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: { says: string; room: number; tall?: number; /** Its way, before a hand is near. */ shown?: boolean; disabled: boolean; onGo: () => Promise<boolean>; className?: string }) {
@@ -27,7 +27,7 @@ export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: 
   /** Both go to `to` from where they are, each in its own time, and stay there. With no time given the handle is just there, and the tag comes after. */
   const move = (to: number, pull?: KeyframeAnimationOptions, lean = pull ?? { duration: 120, easing: "ease-out" }, then?: () => void) => {
     const el = on(), was = { "--pull": now("--pull"), "--lean": now("--lean") }
-    for (const a of el.getAnimations()) if (a.id === "pull" || a instanceof CSSAnimation) a.cancel() // its own, and the hint in globals.css
+    for (const a of el.getAnimations()) if (a.id === "pull" || a instanceof CSSAnimation) a.cancel() // its own, and the hint in page.css
     for (const [what, from] of Object.entries(was)) {
       el.style.setProperty(what, String(to))
       const time = what === "--pull" ? pull : lean

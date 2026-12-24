@@ -1,5 +1,8 @@
-@import "tailwindcss" source("../ui");
+@import "tailwindcss" source(".");
 @import "tw-animate-css";
+
+/* Latin letters only. Those it lacks are the system's own, as in Arabic. */
+@font-face { font-family: Inter; src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: block; }
 
 /* What the parts in ui/parts say of themselves, as shadcn's own sheet names it. */
 @custom-variant dark (&:is(.dark *));
@@ -15,7 +18,7 @@
   --ease-soft: cubic-bezier(0.23, 1, 0.32, 1);
   /* The film's own spring (ui/film/flower.ts): a little past where it goes, and back. */
   --ease-swing: linear(0, 0.038, 0.131, 0.254, 0.388, 0.52, 0.641, 0.747, 0.835, 0.904, 0.957, 0.995, 1.021, 1.036, 1.044, 1.046, 1.044, 1.04, 1.034, 1.028, 1.022, 1.016, 1.011, 1.007, 1.004, 1.002, 1, 0.999, 1);
-  --font-sans: var(--inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --color-success: var(--success);
   --color-warning: var(--warning);

@@ -2,31 +2,28 @@ import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { createServer, request } from "node:http";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { AddressInfo } from "node:net";
 
 // Stands in for the program that opens a way in from the internet: it writes down who it is and which port it leads to, and stays. As the
 // real one, it goes where the settings on this computer say, unless it is told to use none.
-const dir = (process.env.IDEAS_DIR = await mkdtemp(join(tmpdir(), "share-"))), bin = join(dir, "bin"), dug = join(dir, "dug");
+const dir = (process.env.NOGUESS_DIR = await mkdtemp(join(tmpdir(), "share-"))), bin = join(dir, "bin"), dug = join(dir, "dug");
 await mkdir(bin);
 await writeFile(join(bin, "cloudflared"), `#!/bin/sh\ncase "$*" in *"--config /dev/null "*) ;; *) exit 1;; esac\nfor a; do :; done\necho "$$ $a" >> "${dug}"\necho "INF |  https://made-up.free.pinggy.net  |" >&2\nexec sleep 60\n`, { mode: 0o755 });
 process.env.PATH = `${bin}:${process.env.PATH}`;
 const { allow, around, invite, remove } = await import("../lib/share.ts");
 const { change, create, get } = await import("../lib/store.ts");
 const { grow } = await import("../lib/idea.ts");
+const { load } = await import("../lib/page.ts");
 
-// The page itself, as Next serves it. Whatever else is asked of it, a guest's request got through.
-const asked: string[] = [], app = createServer((req, res) => {
-  asked.push(`${req.method} ${req.url}`);
-  if (req.url === "/idea") return res.end(`<script>one()</script><script src="/_next/static/a.js"></script><script id="x">two()</script>`);
-  res.setHeader("Content-Type", "text/javascript").setHeader("Set-Cookie", "secret=1").end("code");
-}).listen(0, "127.0.0.1");
-await new Promise((ok) => app.once("listening", ok));
-app.unref();
-const at = (app.address() as AddressInfo).port;
+// The page as it was built, and what lies beside it.
+await mkdir(join(dir, "page/assets"), { recursive: true });
+await writeFile(join(dir, "page/index.html"), `<title>noguess</title><script>one()</script><script src="/assets/a.js"></script><script id="x">two()</script>`);
+await writeFile(join(dir, "page/licenses.md"), "not asked for");
+await writeFile(join(dir, "page/assets/a-1.js"), "code");
+await load(join(dir, "page"));
 
 const ways = async () => (await readFile(dug, "utf8")).trim().split("\n").map((l) => { const [pid, to] = l.split(" "); return { pid: +pid, port: +new URL(to).port }; });
 const runs = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -67,7 +64,7 @@ async function lending() {
 }
 
 test("a guest gets the idea as it is now, and nothing else there is", async () => {
-  const { id } = await lending(), other = await create("ANOTHER IDEA"), sara = await enter(await invite(id, true, at), "Sara");
+  const { id } = await lending(), other = await create("ANOTHER IDEA"), sara = await enter(await invite(id, true), "Sara");
   const { data, code, headers } = await door("GET /data", sara);
   assert.deepEqual([code, data.me, data.idea.name, data.idea.versions.length, data.idea.versions[0].id], [200, { name: "Sara", answers: true }, "Lend tools", 1, 2]);
   assert.deepEqual(data.idea.versions[0].sheet.points[3], { part: "risk", text: "They come back", basis: "said" }, "who said it is not theirs to know");
@@ -75,10 +72,8 @@ test("a guest gets the idea as it is now, and nothing else there is", async () =
   assert.equal((await door(`GET /data?tag=${data.tag}`, sara)).code, 204, "what they have is not sent again");
   assert.equal(headers["strict-transport-security"], "max-age=31536000");
 
-  asked.length = 0;
-  for (const ask of ["GET /api/ideas", `GET /api/ideas/${id}`, `GET /api/ideas/${other.id}`, `POST /api/ideas/${id}`, "POST /api/projects", "GET /_next/static/../../api/ideas", "GET /_next/static/%2e%2e/%2e%2e/api/ideas", "GET /_next/static/..%2f..%2fapi/ideas", "GET //evil.example/_next/static/a.js", "GET /_next/image?url=/api/ideas", "POST /idea", "GET /icon.svg/../api/ideas", "DELETE /data", "GET /answer"])
+  for (const ask of ["GET /api/ideas", `GET /api/ideas/${id}`, `GET /api/ideas/${other.id}`, `POST /api/ideas/${id}`, "POST /api/projects", "GET /assets", "GET /assets/", "GET /licenses.md", "GET /assets/../licenses.md", "GET /assets/%2e%2e/licenses.md", "GET /assets/..%2flicenses.md", "GET //evil.example/assets/a-1.js", "POST /assets/a-1.js", "POST /idea", "DELETE /data", "GET /answer"])
     assert.ok([404, 400].includes((await door(ask, sara, ask.startsWith("POST") ? { do: "go", v: 1 } : undefined)).code), ask);
-  assert.deepEqual(asked, [], "a guest's request reached the page's own server");
   assert.equal((await get(id)).current, 2);
 
   const page = await door("GET /idea"), own = page.headers["content-security-policy"];
@@ -86,9 +81,9 @@ test("a guest gets the idea as it is now, and nothing else there is", async () =
   assert.doesNotMatch(page.said, /Lend/);
   assert.equal(own.match(/'sha256-/g).length, 2, "its own scripts run, by what they say");
   assert.doesNotMatch(own.match(/script-src[^;]*/)[0], /unsafe/);
-  const file = await door("GET /_next/static/chunks/a-1~b.js?v=1");
-  assert.deepEqual([file.code, file.said, file.headers["content-type"], file.headers["set-cookie"]], [200, "code", "text/javascript", undefined]);
-  assert.deepEqual(asked, ["GET /idea", "GET /_next/static/chunks/a-1~b.js"]);
+  assert.match(page.said, /<title>An idea</, "whoever gets the link in a chat sees that and not whose page it is");
+  const file = await door("GET /assets/a-1.js?v=1");
+  assert.deepEqual([file.code, file.said, file.headers["content-type"]], [200, "code", "text/javascript; charset=utf-8"]);
   const clear = await door("GET /idea?x", "", undefined, { "x-forwarded-proto": "http", host: "made-up.free.pinggy.net" });
   assert.deepEqual([clear.code, clear.headers.location], [301, "https://made-up.free.pinggy.net/idea?x"]);
   assert.equal((await door("GET /")).headers.location, "/idea");
@@ -96,14 +91,14 @@ test("a guest gets the idea as it is now, and nothing else there is", async () =
 });
 
 test("whoever is put out is out at once and does not come back by the link, and the others stay", async () => {
-  const { id } = await lending(), link = await invite(id, true, at), again = async () => (await around(id)).link?.fresh;
-  assert.deepEqual([await invite(id, true, at), await again()], [link, false], "it is the same link for as long as it works");
-  await assert.rejects(invite("nowhere", true, at), /No such idea/);
+  const { id } = await lending(), link = await invite(id, true), again = async () => (await around(id)).link?.fresh;
+  assert.deepEqual([await invite(id, true), await again()], [link, false], "it is the same link for as long as it works");
+  await assert.rejects(invite("nowhere", true), /No such idea/);
   const [sara, omar] = [await enter(link, "Sara"), await enter(link, "Omar")], codes = (...tokens: string[]) => Promise.all(tokens.map(async (t) => (await door("GET /data", t)).code));
   assert.deepEqual(await codes(sara, omar, token(link), "", "0".repeat(32), sara.slice(1)), [200, 200, 401, 403, 403, 403]);
   remove(id, "Sara");
   assert.deepEqual([await codes(sara, omar, token(link)), (await signs(link, "Sara 2")).code, await again()], [[403, 200, 403], 403, true]);
-  const next = await invite(id, true, at);
+  const next = await invite(id, true);
   assert.notEqual(next, link);
   await enter(next, "Lena");
   remove(id, "Omar"); remove(id, "Lena"); leave(id);
@@ -111,7 +106,7 @@ test("whoever is put out is out at once and does not come back by the link, and 
 });
 
 test("whoever has the link says a name first, one that nobody else there has", async () => {
-  const { id } = await lending(), link = await invite(id, true, at), said = await door("GET /data", token(link));
+  const { id } = await lending(), link = await invite(id, true), said = await door("GET /data", token(link));
   assert.deepEqual([said.code, JSON.parse(said.said)], [401, { error: "What is your name?", name: "Lend tools" }], "all they know of it is what it is called");
   assert.equal((await door("POST /answer", token(link), { about: "", said: "x" })).code, 401);
   for (const name of ["", "<b>", "a\u200db", " . ", "x".repeat(41)]) assert.match((await signs(link, name)).error!, /up to 40 letters/, name);
@@ -127,13 +122,13 @@ test("whoever has the link says a name first, one that nobody else there has", a
   allow(id, false);
   assert.equal((await door("GET /data", lena)).data.me.answers, false);
   remove(id, "Guest 1");
-  assert.equal((await door("GET /data", await enter(await invite(id, true, at), "Max"))).data.me.answers, false, "what one may do holds for who comes next, also by another link");
+  assert.equal((await door("GET /data", await enter(await invite(id, true), "Max"))).data.me.answers, false, "what one may do holds for who comes next, also by another link");
   leave(id);
   assert.deepEqual([(await door("GET /data", lena)).code, (await signs(link, "Tom")).code], [403, 403]);
 });
 
 test("what a guest says waits, and changes nothing", async () => {
-  const { id } = await lending(), link = await invite(id, true, at), sara = await enter(link, "Sara", "https://avatars.githubusercontent.com/sara?s=64"), say = async (body: object, who = sara) => { await sleep(2); return door("POST /answer", who, body); }; // no two at the same moment
+  const { id } = await lending(), link = await invite(id, true), sara = await enter(link, "Sara", "https://avatars.githubusercontent.com/sara?s=64"), say = async (body: object, who = sara) => { await sleep(2); return door("POST /answer", who, body); }; // no two at the same moment
   const before = (await get(id)).versions;
   await say({ about: "Neighbours", said: "" });
   await say({ about: "It is free", said: "I would pay" });
@@ -164,7 +159,7 @@ test("what a guest says waits, and changes nothing", async () => {
 });
 
 test("whoever is put out while they are still writing is not heard, and does not come in", async () => {
-  const { id } = await lending(), link = await invite(id, true, at), lena = await enter(link, "Lena"), { port } = (await ways()).at(-1)!;
+  const { id } = await lending(), link = await invite(id, true), lena = await enter(link, "Lena"), { port } = (await ways()).at(-1)!;
   await enter(link, "Sara");
   const slowly = (path: string, who: string, body: object, meanwhile: () => void) => new Promise<number>((ok, no) => {
     const req = request({ host: "127.0.0.1", port, method: "POST", path, headers: { authorization: `Bearer ${who}` } }, (res) => { res.resume(); ok(res.statusCode!); }).on("error", no), all = JSON.stringify(body);
@@ -172,16 +167,16 @@ test("whoever is put out while they are still writing is not heard, and does not
     setTimeout(() => { meanwhile(); req.end(all.slice(5)); }, 60);
   });
   assert.equal(await slowly("/answer", lena, { about: "", said: "too late" }, () => remove(id, "Lena")), 400);
-  const next = await invite(id, true, at);
+  const next = await invite(id, true);
   await enter(next, "Tom");
   assert.equal(await slowly("/join", token(next), { name: "Max" }, () => remove(id, "Tom")), 403);
   assert.deepEqual([(await around(id)).people.map((p) => p.name), (await get(id)).heard!.map((h) => h.by)], [["Sara"], ["Omar"]]);
-  assert.equal(await slowly("/join", token(await invite(id, true, at)), { name: "Max" }, () => leave(id)), 403);
+  assert.equal(await slowly("/join", token(await invite(id, true)), { name: "Max" }, () => leave(id)), 403);
 });
 
 test("the way in opens for the first one, shuts behind the last, and never stays open without us", async () => {
   const [one, two] = [await lending(), await lending()], had = (await ways()).length;
-  const [link, same, other] = await Promise.all([invite(one.id, true, at), invite(one.id, true, at), invite(two.id, true, at)]), { pid } = (await ways()).at(-1)!;
+  const [link, same, other] = await Promise.all([invite(one.id, true), invite(one.id, true), invite(two.id, true)]), { pid } = (await ways()).at(-1)!;
   assert.equal((await ways()).length, had + 1, "one way for all of them");
   assert.ok(link === same && link !== other);
   remove(one.id);
@@ -192,7 +187,7 @@ test("the way in opens for the first one, shuts behind the last, and never stays
   remove(two.id, "Sara");
   // Her page hears that it is over, for as long as it may take to ask. A link made meanwhile keeps the way open.
   assert.deepEqual([(await door("GET /data", sara)).code, runs(pid)], [403, true]);
-  await invite(one.id, true, at);
+  await invite(one.id, true);
   mock.timers.tick(60_000);
   assert.ok((await around(one.id)).open);
   remove(one.id);
@@ -201,11 +196,11 @@ test("the way in opens for the first one, shuts behind the last, and never stays
   assert.ok(await gone(pid), "it is still open");
   assert.ok(!(await around(two.id)).open);
   // One that ends by itself: the next link gets a new one, and leads to the same place.
-  const { hash } = new URL(await invite(one.id, true, at));
+  const { hash } = new URL(await invite(one.id, true));
   process.kill((await ways()).at(-1)!.pid);
   for (let i = 0; i < 40 && (await around(one.id)).open; i++) await sleep(50);
   assert.ok(!(await around(one.id)).open);
-  assert.equal(new URL(await invite(one.id, true, at)).hash, hash);
+  assert.equal(new URL(await invite(one.id, true)).hash, hash);
   assert.equal((await ways()).length, had + 3);
   leave(one.id);
   // Ours ends without a word: so does what it opened.
@@ -223,6 +218,6 @@ test("where no way in can be opened, it says so and lets nobody in", async () =>
   await writeFile(join(none, "ssh"), "#!/bin/sh\necho 'no route to host' >&2\nexit 255\n", { mode: 0o755 });
   await writeFile(join(none, "sh"), `#!/bin/sh\nexec /bin/sh "$@"\n`, { mode: 0o755 });
   process.env.PATH = none;
-  await assert.rejects(invite(id, true, at), /install cloudflared/).finally(() => { process.env.PATH = path; });
+  await assert.rejects(invite(id, true), /install cloudflared/).finally(() => { process.env.PATH = path; });
   assert.deepEqual(await around(id), { people: [], link: null, open: false, heard: [{ by: "Omar", about: "", said: "OMAR SAID", at: "1" }] });
 });

@@ -1,11 +1,9 @@
 import { dirname, join } from "node:path";
-import { projects, spot } from "../../../lib/handover.ts";
-import { text } from "../../../lib/idea.ts";
-import { choose, install, is, nomiss, place, short } from "../../../lib/local.ts";
-import { stream } from "../../../lib/run.ts";
-import { change, get, homes } from "../../../lib/store.ts";
-
-export const dynamic = "force-dynamic";
+import { projects, spot } from "../lib/handover.ts";
+import { text } from "../lib/idea.ts";
+import { choose, install, is, nomiss, place, short } from "../lib/local.ts";
+import { stream } from "../lib/run.ts";
+import { change, get, homes } from "../lib/store.ts";
 
 /** The projects on this computer that have a map, or where one idea is built or would be. */
 export async function GET(req: Request) {

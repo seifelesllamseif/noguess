@@ -1,12 +1,12 @@
 // Glass bends what is behind it along its rim, as a lens does: each panel gets a displacement map of its own size and
 // corners, which pulls the map in toward the middle near the edge, strongest at the edge itself.
 // shortcut: only Chromium draws an SVG filter as a backdrop (navigator.userAgentData tells it); elsewhere the plain blur
-// in globals.css stays. One map per panel, drawn again when it changes size.
+// in page.css stays. One map per panel, drawn again when it changes size.
 
 const PANELS = '[data-glass] :is(aside, header, section, #above > *, .behind, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover)'
 const RIM = 28 // how far in from the edge the glass bends, px
 const PUSH = 22 // how far it moves what is behind at the very edge, px
-const BLUR = "blur(10px) saturate(1.7)" // lighter than globals.css, so the bent rim shows
+const BLUR = "blur(10px) saturate(1.7)" // lighter than page.css, so the bent rim shows
 
 const NS = "http://www.w3.org/2000/svg"
 const ids = new WeakMap<Element, { id: string; size: string }>()

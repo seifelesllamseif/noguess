@@ -14,7 +14,7 @@ import { Steps } from "@/ui/timeline"
 import { HIGH, KEYS, Names, Opened, SPOT, face, side, type Room } from "@/ui/version"
 
 const SMALL = 256, MAKING = 320, BELOW = 44, GAP = 16
-/** As long as a card takes to open: globals.css has it too. */
+/** As long as a card takes to open: page.css has it too. */
 const TIME = 480
 
 /** The open card: its flower beside the words, or above them where there is no room for both. */
@@ -110,7 +110,7 @@ export function World({ room }: { room: Room }) {
     if (!ready) return
     const before = was.current, first = !before.size, from = before.get(String(at)) ?? mid, tag = boxes.get(turned.current!)
     for (const [key, to] of boxes) {
-      // A direction swings down where it hangs (globals.css). All else comes out from behind what it grew out of, or is the direction that was picked.
+      // A direction swings down where it hangs (page.css). All else comes out from behind what it grew out of, or is the direction that was picked.
       if (!first && !before.has(key) && !/^way\d/.test(key)) {
         const parent = before.get(String(cards.find((c) => String(c.id) === key)?.parent))
         put(key, key === "ways" ? { ...to, y: from.y + from.h - to.h }

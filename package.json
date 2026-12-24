@@ -1,34 +1,32 @@
 {
   "name": "noguess",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -H 127.0.0.1 -p 3200",
-    "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 3200",
-    "test": "node --test --test-force-exit test/*.test.ts",
+    "dev": "vite",
+    "build": "vite build && vite build --ssr",
+    "start": "NOGUESS_DIR=data node dist/noguess.js",
     "check": "tsc --noEmit && node --test --test-force-exit test/*.test.ts",
-    "page": "next build && node test/page.mjs"
-  },
-  "dependencies": {
-    "@base-ui/react": "1.10.0",
-    "class-variance-authority": "0.7.1",
-    "cn": "0.5.2",
-    "lucide-react": "1.94.0",
-    "next": "16.5.3",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "tw-animate-css": "1.5.0"
+    "page": "pnpm build && node test/page.mjs"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "4.3.5",
+    "@base-ui/react": "1.10.0",
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "6.4.0",
     "axe-core": "4.14.1",
+    "class-variance-authority": "0.7.1",
+    "cn": "0.5.2",
+    "lucide-react": "1.94.0",
     "playwright-core": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "tailwindcss": "4.3.5",
-    "typescript": "^5"
+    "tw-animate-css": "1.5.0",
+    "typescript": "^5",
+    "vite": "8.4.5"
   }
 }

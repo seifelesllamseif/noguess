@@ -1,11 +1,12 @@
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { bare, type Brought } from "./handover.ts";
 import { MAPPED, fills, grow, version, type Idea, type Point } from "./idea.ts";
 import { LABELS, type Words } from "./words.ts";
 
-export const dir = () => process.env.IDEAS_DIR || join(process.cwd(), "data");
+export const dir = () => process.env.NOGUESS_DIR || join(homedir(), ".noguess");
 
 function file(id: string): string {
   if (!/^[\w-]+$/.test(id)) throw new Error("No such idea");
@@ -29,7 +30,7 @@ export async function get(id: string): Promise<Idea> {
 export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: ReturnType<typeof fills> };
 
 async function ideas(): Promise<Idea[]> {
-  const names = await readdir(/* turbopackIgnore: true */ dir()).catch((e) => { if (e?.code === "ENOENT") return []; throw e; });
+  const names = await readdir(dir()).catch((e) => { if (e?.code === "ENOENT") return []; throw e; });
   const read = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => get(n.slice(0, -5)).catch((e) => { console.error(e.message); return null; })));
   return read.filter((i) => i !== null);
 }

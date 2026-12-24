@@ -1,8 +1,6 @@
-import { bring } from "@/lib/handover.ts";
-import { all, create, receive } from "@/lib/store.ts";
-import { text } from "@/lib/idea.ts";
-
-export const dynamic = "force-dynamic";
+import { bring } from "../lib/handover.ts";
+import { all, create, receive } from "../lib/store.ts";
+import { text } from "../lib/idea.ts";
 
 export async function GET() {
   return Response.json({ data: await all() });

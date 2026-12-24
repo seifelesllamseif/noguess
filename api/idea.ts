@@ -1,23 +1,19 @@
 import { join } from "node:path";
-import { STATES, add, agree, confirm, grow, list, research, text, version, type Idea, type Open, type State, type Word } from "../../../../lib/idea.ts";
-import { hand } from "../../../../lib/handover.ts";
-import { is, place } from "../../../../lib/local.ts";
-import { stream, type Seen } from "../../../../lib/run.ts";
-import { around, change, get } from "../../../../lib/store.ts";
-import { directions, fold, live, look, questions, read, translate } from "../../../../lib/think.ts";
-import { code } from "../../../../lib/words.ts";
+import { STATES, add, agree, confirm, grow, list, research, text, version, type Idea, type Open, type State, type Word } from "../lib/idea.ts";
+import { hand } from "../lib/handover.ts";
+import { is, place } from "../lib/local.ts";
+import { stream, type Seen } from "../lib/run.ts";
+import { around, change, get } from "../lib/store.ts";
+import { directions, fold, live, look, questions, read, translate } from "../lib/think.ts";
+import { code } from "../lib/words.ts";
 
-export const dynamic = "force-dynamic";
-type Ctx = { params: Promise<{ id: string }> };
-
-export async function GET(_: Request, { params }: Ctx) {
-  try { return Response.json({ data: await get((await params).id) }); }
+export async function GET(_: Request, id: string) {
+  try { return Response.json({ data: await get(id) }); }
   catch (e) { return Response.json({ error: (e as Error).message }, { status: 404 }); }
 }
 
 /** Everything that happens to an idea. `v` is the version on the screen, which may not be the newest. */
-export async function POST(req: Request, { params }: Ctx) {
-  const { id } = await params;
+export async function POST(req: Request, id: string) {
   const body = await req.json().catch(() => ({}));
   return stream(async (signal, tell): Promise<Idea> => {
     let last = "";

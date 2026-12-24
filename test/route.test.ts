@@ -4,13 +4,13 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { POST } from "../app/api/ideas/[id]/route.ts";
+import { POST } from "../api/idea.ts";
 import { change, create, get } from "../lib/store.ts";
 import { LABELS } from "../lib/words.ts";
 
 // Stands in for Claude Code: says what reply.txt holds, cut in the middle of a letter, and what it does meanwhile where that is watched. It
 // says a line in another language by naming that before it, writes down what it was asked for, and loses the line it is told to.
-const dir = (process.env.IDEAS_DIR = await mkdtemp(join(tmpdir(), "route-")));
+const dir = (process.env.NOGUESS_DIR = await mkdtemp(join(tmpdir(), "route-")));
 process.env.CLAUDE_BIN = join(dir, "claude.cjs");
 await writeFile(process.env.CLAUDE_BIN, `#!/usr/bin/env node
 const fs = require("fs"), said = fs.readFileSync(0, "utf8"), { raw, pages, first = [] } = JSON.parse(fs.readFileSync(${JSON.stringify(join(dir, "reply.txt"))}, "utf8"));
@@ -30,7 +30,7 @@ process.stdout.write(b.subarray(0, cut)); setTimeout(() => process.stdout.write(
 let ahead: any[] = [];
 async function act(id: string, body: object, raw: object = {}, pages = "", first?: object[]) {
   await writeFile(join(dir, "reply.txt"), JSON.stringify({ raw, pages, first }));
-  const res = await POST(new Request("http://localhost", { method: "POST", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
+  const res = await POST(new Request("http://localhost", { method: "POST", body: JSON.stringify(body) }), id);
   const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l)), { data, error } = lines.pop();
   ahead = lines.map((l) => l.live);
   if (error) throw new Error(error);

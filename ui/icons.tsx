@@ -6,7 +6,7 @@ import { usePrefs } from "@/ui/prefs"
 /**
  * The icons that are nomiss's own: flat ends, sharp corners, a line that is cut somewhere, and one solid piece. What has a
  * `data-m` moves when its button is pressed. Small signs (a tick, a cross, arrows, the marks of a step) are Lucide's.
- * With round corners, as Settings says, `soft` bends every corner of the same drawing, and globals.css rounds the ends of both.
+ * With round corners, as Settings says, `soft` bends every corner of the same drawing, and page.css rounds the ends of both.
  */
 type Props = React.SVGProps<SVGSVGElement>
 export type Icon = React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>

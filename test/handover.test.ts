@@ -7,7 +7,7 @@ import { bring, hand } from "../lib/handover.ts";
 import { change, create, get, receive } from "../lib/store.ts";
 import { grow, version, type Idea, type Point } from "../lib/idea.ts";
 
-process.env.IDEAS_DIR = await mkdtemp(join(tmpdir(), "ideas-"));
+process.env.NOGUESS_DIR = await mkdtemp(join(tmpdir(), "ideas-"));
 const folder = async () => realpath(await mkdtemp(join(tmpdir(), "project-")));
 const put = async (at: string, files: Record<string, string>) => { for (const [path, text] of Object.entries(files)) { await mkdir(dirname(join(at, "map", path)), { recursive: true }); await writeFile(join(at, "map", path), text); } };
 const read = (at: string, path: string) => readFile(join(at, "map", path), "utf8");
