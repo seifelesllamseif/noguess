@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from "react"
 import { version, type Around, type Idea, type Live, type Part, type Project, type Row, type Spot, type State, type Version, type Visit } from "@/idea"
 import { called, code, missing } from "@/words"
 import { tell } from "@/alerts"
+import { play } from "@/sound"
 import type { Kept } from "@/ties"
 
 /** The page of someone who was let in (src/share.rs): one idea, to look at or to say what they know of it. */
@@ -73,12 +74,15 @@ export const tie = (key: string, as?: Kept) => localStorage.setItem(`noguess-tie
 /** One search, and how long it took. */
 export type Search = Live["searched"][number] & { since: number; took?: number }
 const NONE = { searched: [] as Search[], at: "", text: "", names: [] as string[], part: undefined as Part | undefined }
-let live = NONE
+let live = NONE, was = "", nth = 0
 const seeing = new Set<() => void>()
 const see = ({ searched, ...now }: Live) => {
   const at = performance.now()
   live = { ...NONE, ...now, searched: searched.map((s, i) => { const { since = at, took } = live.searched[i] ?? {}; return { ...s, since, took: took ?? (s.pages ? at - since : undefined) } }) }
   seeing.forEach((l) => l())
+  const is = [live.searched.length, live.names.length, live.at].join()
+  if (is !== was) play("step", nth++)
+  was = is
 }
 const follow = (l: () => void) => { seeing.add(l); return () => { seeing.delete(l) } }
 /** What the AI is doing right now: what it searched for, and what it wrote so far. */
@@ -159,6 +163,7 @@ const leaving = (e: BeforeUnloadEvent) => e.preventDefault()
 export async function run(what: Work, more: { n?: number } & Record<string, unknown> = {}, on = now.idea, v = on?.current): Promise<boolean> {
   if (!on || !v || now.job) return false
   const mine = stopping = new AbortController(), again = () => void run(what, more, on, v)
+  was = "", nth = 0
   see(NONE)
   set({ job: { what, since: Date.now(), idea: on, v, n: more.n }, card: null, wrong: null, news: null, tab: null })
   addEventListener("beforeunload", leaving) // a page that goes away takes the work with it
@@ -289,6 +294,7 @@ export const takeBack = (at: string) => knock<Visit>("/answer", { drop: at }).th
 
 export function go(id: number, ahead: number[] = []) {
   if (!now.idea || id === now.idea.current) return
+  play(id > now.idea.current ? "up" : "down")
   set({ idea: { ...now.idea, current: id }, card: null, part: null, ahead, fresh: null })
   void quick("go", {}, id).catch(failed)
 }

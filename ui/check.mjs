@@ -1,6 +1,7 @@
 // Opens the built page in Chrome, with a stand-in for Claude: it can be read and used by everyone, from the keyboard and on
 // a small phone too, nothing jumps, and nothing someone wrote gets lost. It wants the page and the program built first.
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -104,10 +105,11 @@ process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); en
 /** Nothing moves any more. What is new in a text stays marked for some seconds, and a list fades with the scrolling: neither is waited for. */
 const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" }).first();
-const loads = new Map();
+const loads = new Map(), opened = new AsyncLocalStorage();
 
 async function fresh(whose, options) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options });
+  opened.getStore().push(page);
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => { e.message = `the page of ${whose} broke: ${e.message}`; throw e; });
   page.on("console", (m) => { if (/Content.Security.Policy/i.test(m.text())) throw new Error(`the page of ${whose} may not do what it does: ${m.text()}`); });
@@ -225,11 +227,13 @@ async function fits(page, screen) {
 const DIALOG = "[role=dialog]", WRONG = "p[role=alert]", TOOLS = "section[aria-label=Tools]"; // the map behind them is looked at on its own, and is partly covered here
 /** The answer of a computer that has no window to choose a folder in, or no nomiss. */
 const without = (page, what) => page.route("**/api/projects", (route) => route.request().postData()?.includes(`"${what}"`) ? route.fulfill({ contentType: "application/x-ndjson", body: '{"data":null}\n' }) : route.continue());
-/** Every screen there is, in walks at the same time, each through an idea of its own. */
-async function screens(name, options) {
+/** Every screen there is, in eight walks, each through an idea of its own. This is one of them. */
+async function screens(name, options, which) {
   const phone = options.viewport?.width < 640, wrong = [];
   const walk = async (id, go) => {
     const page = await open(id, { reducedMotion: "reduce", bypassCSP: true, ...options });
+    // A keyboard whose keys have longer names than a Mac's.
+    if (name === "narrow") { await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Win32" })); await page.reload(); await page.locator("aside").waitFor(); }
     const look = async (screen, part, on = page) => { if (part) await on.locator(part).first().waitFor(); await sleep(150); await still(on); for (const check of [readable, clean, fits]) await check(on, screen, part).catch((e) => wrong.push(`${screen}: ${e.actual?.join("\n    ") ?? e.message}`)); if (process.env.SHOTS) await on.screenshot({ path: join(process.env.SHOTS, `${name}-${screen.replaceAll(" ", "-")}.png`) }); };
     const press = async (what, on = page) => { await button(on, what).click(); await sleep(250); }, away = async () => { await page.keyboard.press("Escape"); await sleep(250); };
     await go({ id, page, look, press, away, side: async () => { if (phone) await press("Show the sidebar"); } });
@@ -317,7 +321,7 @@ async function screens(name, options) {
     await press("Change it"); await page.getByLabel("What would you change?").fill("Only tools"); await page.keyboard.press("Enter"); await page.getByRole("group", { name: "Version 2, Only tools" }).waitFor();
     await press("Build it"); await look("hand it back", DIALOG); await press("Hand over"); await page.getByText("Now a task in").waitFor(); await look("handed back", DIALOG);
   };
-  await Promise.all(Object.entries({ idea, work, watch, share, read, bars, sends, moves }).map(([which, go]) => walk(`${name}-${which}`, go)));
+  await walk(`${name}-${which}`, { idea, work, watch, share, read, bars, sends, moves }[which]);
   assert.ok(!wrong.length, wrong.join("\n  "));
 }
 
@@ -349,6 +353,20 @@ async function keyboard() {
     await dialog.waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.innerText), name, "what was opened gives the focus back");
   }
+  // Unless the person went on already: a quick hand opens the next while the last still closes.
+  const cdp = await page.context().newCDPSession(page), pace = (playbackRate) => cdp.send("Animation.setPlaybackRate", { playbackRate });
+  await cdp.send("Animation.enable");
+  await button(page, "Settings").click();
+  await page.locator(DIALOG).waitFor();
+  await pace(0.1);
+  await page.keyboard.press("Escape");
+  await button(page, "Help").click();
+  await page.locator("[role=dialog][aria-label=Settings]").waitFor({ state: "detached" });
+  await pace(1);
+  await sleep(100);
+  assert.ok(await page.evaluate(() => document.querySelector("[role=dialog][aria-label=Help]")?.contains(document.activeElement)), "what closes takes the focus away from what was opened since");
+  await page.keyboard.press("Escape");
+  await page.locator(DIALOG).waitFor({ state: "detached" });
   // From a menu too.
   await button(page, "Export").focus();
   await page.keyboard.press("Enter");
@@ -495,7 +513,8 @@ async function halves() {
   const page = await open("halves", { reducedMotion: "reduce" });
   await button(page, /3\s*With a deposit/).click();
   const seen = async () => {
-    await sleep(100);
+    // By the second frame the page knows its new size.
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
     await still(page);
     return page.evaluate(() => {
       const [before, card] = ["2", "3"].map((id) => { const e = document.getElementById("n:" + id), { left, right } = e.getBoundingClientRect(); return { shows: e.checkVisibility({ opacityProperty: true }), left, right }; });
@@ -802,7 +821,7 @@ async function speaking() {
   await page.waitForFunction(() => window.seen.length);
   await done();
   assert.ok(await page.evaluate(() => window.seen.every(Boolean)), "what was there before goes out");
-  assert.deepEqual(await dialog.locator(".cover .row:first-of-type > div").evaluateAll((all) => all.slice(0, 2).map((e) => [e.lang, getComputedStyle(e).direction])), [["ar", "rtl"], ["en", "ltr"]]);
+  assert.deepEqual(await dialog.locator(".paper.two .cover .row:first-of-type > div").evaluateAll((all) => all.slice(0, 2).map((e) => [e.lang, getComputedStyle(e).direction])), [["ar", "rtl"], ["en", "ltr"]]);
   const [right, left] = await dialog.locator(".cover .row > div").evaluateAll((all) => all.map((e) => e.getBoundingClientRect().left));
   assert.ok(right > left, "the languages are not beside each other");
   const both = (await shown()).words;
@@ -1078,6 +1097,68 @@ async function sharing() {
   await button(page, /Copy link$/).waitFor();
 }
 
+/** What the hand does is heard: one sound for each press, the same backwards for what closes, a note of its own for each petal and notch, and none before a hand was there or where the person wants none. */
+async function sounding() {
+  const page = await open("sounding");
+  // Each sound with the height of everything in it, in half tones from its C. What is played together was called for together.
+  await page.addInitScript(() => {
+    window.heard = [];
+    // Looking at the page from here counts as a hand for Chrome.
+    let hasBeenActive = false;
+    addEventListener("pointerdown", () => { hasBeenActive = true; }, true);
+    Object.defineProperty(navigator, "userActivation", { get: () => ({ hasBeenActive }) });
+    for (const how of ["setValueAtTime", "exponentialRampToValueAtTime"]) {
+      const does = AudioParam.prototype[how];
+      AudioParam.prototype[how] = function (value, at) {
+        if (value > 20) { const now = performance.now(); if (!(now - window.heard.at(-1)?.at < 8)) window.heard.push({ at: now, notes: [] }); window.heard.at(-1).notes.push(Math.round(12 * Math.log2(value / 523.25))); }
+        return does.call(this, value, at);
+      };
+    }
+  });
+  await page.reload();
+  await page.locator("aside").waitFor();
+  await still(page);
+  // So many have to come, however slow the computer is; then none may follow.
+  const heard = async (what, many = 0) => { await page.evaluate(() => { window.heard = []; }); await what(); await page.waitForFunction((n) => window.heard.length >= n, many).catch(() => {}); await sleep(150); return page.evaluate(() => window.heard.map((h) => h.notes)); };
+  const once = async (says, what) => { const all = await heard(what, 1); assert.equal(all.length, 1, `${says}: ${JSON.stringify(all)}`); return all[0]; };
+  const petals = page.locator(".flower[data-open] .petal.cursor-pointer"), over = async (loud) => { for (let i = 0; i < 6; i++) { const { x, y, width, height } = await petals.nth(i).boundingBox(); await page.mouse.move(x + width / 2, y + height / 2); await (loud ? page.waitForFunction((n) => window.heard.length > n, i).catch(() => {}) : sleep(40)); } await page.mouse.move(5, 895); };
+  assert.deepEqual(await heard(() => over()), [], "it sounds before anything was pressed");
+  // A card, a menu, a panel and a dialog: up, and the same way down.
+  for (const [name, opens, closes] of [
+    ["a card", () => button(page, "Change it").click(), () => page.keyboard.press("Escape")],
+    ["a menu", () => button(page, "Export").click(), () => page.keyboard.press("Escape")], ["a panel", () => button(page, "Settings").click(), () => button(page, "Settings").click()],
+    ["a dialog", () => button(page, "Guesses 1").click(), () => page.getByRole("dialog").getByRole("button", { name: "Close" }).click()],
+  ]) {
+    const up = await once(`${name} opens`, opens);
+    await sleep(200);
+    assert.deepEqual([(await once(`${name} closes`, closes)).toReversed(), up[0] < up.at(-1)], [up, true], `${name} does not close as it opens`);
+    await sleep(200);
+  }
+  await page.locator(DIALOG).waitFor({ state: "detached" });
+  const notes = (await heard(() => over(true))).map(([one]) => one);
+  assert.ok(notes.length === 6 && notes.every((n, i) => !i || n > notes[i - 1]), `the petals are not a scale: ${notes}`);
+  // The handle: a notch at a time, home again when it is let go, and all the way with a click.
+  const handle = button(page, "Go this way"), { x, y, height } = await handle.boundingBox(), from = [x + height / 2, y + height / 2];
+  const pull = await heard(async () => { await page.mouse.move(...from); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(from[0] + i * 12, from[1]); await sleep(20); } await sleep(120); });
+  assert.ok(pull.length > 3 && pull.every((one, i) => !i || one[0] > pull[i - 1][0]), `its notches do not climb: ${JSON.stringify(pull)}`);
+  await once("it goes home", () => page.mouse.up());
+  await sleep(1000);
+  const [run, goes] = await heard(() => handle.click(), 2);
+  assert.ok(run.length > 20 && goes?.length, "a click does not pull it");
+  await page.getByRole("group", { name: /^Version 5/ }).waitFor();
+  // Which sounds, and none.
+  await button(page, "Settings").click();
+  const dialog = page.getByRole("dialog"), listen = async () => { const all = []; for (const name of ["Done", "Asks you", "Error"]) all.push(await once(name, () => dialog.getByRole("button", { name }).click())); return all; };
+  await sleep(300);
+  const [off, on] = [await once("a switch goes off", () => dialog.getByRole("switch", { name: "Glass" }).click()), await once("a switch goes on", () => dialog.getByRole("switch", { name: "Glass" }).click())];
+  assert.ok(off[0] > Math.min(...off) && on[0] === Math.min(...on), "a switch sounds the same both ways");
+  const kits = new Set();
+  for (const kit of ["Classic", "Soft", "Retro", "Wood"]) { await once(kit, () => dialog.getByRole("radio", { name: kit }).click()); kits.add(JSON.stringify(await listen())); }
+  assert.equal(kits.size, 4, "two of them sound the same");
+  await once("the last one", () => dialog.getByRole("switch", { name: "Sounds" }).click());
+  assert.deepEqual(await heard(async () => { await dialog.getByRole("switch", { name: "Glass" }).click(); await page.keyboard.press("Escape"); await over(); await button(page, "Change it").click(); }), [], "it sounds where the person wants none");
+}
+
 /** The program itself: what it says in a terminal, and that its page needs the whole link once. */
 async function starting() {
   const page = await fresh("without the key");
@@ -1092,18 +1173,19 @@ async function starting() {
 }
 
 const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
+const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
-  light: () => screens("light", {}), dark: () => screens("dark", { colorScheme: "dark" }),
-  phone: () => screens("phone", small(390)), narrow: () => screens("narrow", { ...small(320), colorScheme: "dark" }),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, starting,
+  ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, sounding, starting,
 };
-const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name));
+const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {
   for (let next; (next = left.pop());) {
-    const [name, check] = next, since = Date.now();
-    try { await check(); console.log(`ok      ${name} (${((Date.now() - since) / 1000).toFixed(1)}s)`); }
-    catch (e) { failed.push(name); console.log(`FAILED  ${name}: ${e.message}`); }
+    const [name, check] = next, since = Date.now(), pages = [];
+    try { await opened.run(pages, check); console.log(`ok      ${name} (${((Date.now() - since) / 1000).toFixed(1)}s)`); }
+    catch (e) { failed.push(name); console.log(`FAILED  ${name}: ${e.stack}`); }
+    await Promise.all(pages.map((p) => p.close())); // what still moves in them would slow the next ones down
   }
 }));
 await browser.close();

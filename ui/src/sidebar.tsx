@@ -25,7 +25,7 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
     <aside ref={smooth} aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
-        <Tip label={label} keys={[MOD, "B"]} side="bottom"><Button variant="ghost" size="icon" aria-label={label} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button></Tip>
+        <Tip label={label} keys={[MOD, "B"]} side="bottom"><Button variant="ghost" size="icon" aria-label={label} aria-expanded={!min} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button></Tip>
         {/* Open, its list says which idea this is. */}
         <Button variant="ghost" disabled={!min || !idea} onClick={() => set({ tab: "idea" })} aria-label={min && idea ? `${name}, read it` : name} className="min-w-0 shrink justify-start gap-2 px-2 font-semibold disabled:cursor-default disabled:opacity-100"><Logo />{/* On a phone the card below says it. */}<bdi key={name} ref={swaps} className={cn("truncate", min && idea && "max-sm:hidden")}>{name}</bdi></Button>
       </header>

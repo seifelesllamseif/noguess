@@ -7,7 +7,7 @@ import { Kbd, KbdGroup } from "@/parts/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/parts/tabs"
 import { beside } from "@/settings"
-import { MOD, SHIFT, Tip } from "@/tip"
+import { MOD, REDO, SHIFT, Tip } from "@/tip"
 
 const TAB = "h-full bg-transparent! data-active:border-transparent! data-active:shadow-none!"
 const PANEL = "px-1 pb-1 transition-[opacity,visibility] duration-200 ease-in-out not-[[hidden]]:delay-150 [&[hidden]]:invisible [&[hidden]]:opacity-0"
@@ -24,7 +24,7 @@ const MARKS: [sign: ReactNode, name: string, means: string][] = [
 const KEYS: [string, ...string[][]][] = [
   ["Search", [MOD, "K"]],
   ["Change it", ["C"]],
-  ["Back, on again", [MOD, "Z"], [SHIFT, MOD, "Z"]],
+  ["Back, on again", [MOD, "Z"], REDO],
   ["Move the map", ["Scroll"], ["Drag"]],
   ["Zoom", [MOD, "Scroll"], ["+"], ["−"]],
   ["See everything", [SHIFT, "1"]],
@@ -59,7 +59,7 @@ export function Help() {
               </dl>
             </TabsContent>
             <TabsContent value="keys" keepMounted className={PANEL}>
-              <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 text-[13px] [&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]">
+              <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 max-sm:gap-x-2 text-[13px] [&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]">
                 {KEYS.map(([name, ...combos]) => (
                   <div key={name} className="contents">
                     <dt>{name}</dt>

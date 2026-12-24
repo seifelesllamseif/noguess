@@ -6,11 +6,12 @@ import { Ask, Body, Card, Choices, Field, Foot, ROW } from "@/ask"
 import { CircleAlert, CircleHelp, Globe, PencilLine, RefreshCw } from "@/icons"
 import { Button, buttonVariants } from "@/parts/button"
 import { current, grows, run, set, show, useKept, useNow } from "@/store"
+import { play } from "@/sound"
 import { Strip } from "@/timeline"
 import { Tip } from "@/tip"
 import { side } from "@/version"
 
-const away = () => set({ card: null })
+const away = () => { play("down"); set({ card: null }) }
 
 /** One card at a time above the toolbar: what went wrong, what is being done, then what the person is at. */
 export function Above() {

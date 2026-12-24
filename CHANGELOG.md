@@ -11,7 +11,8 @@ The first one.
 - **You see the AI at work.** What it searches for, the pages it finds and the words it writes are there as they come. Each step has a sign that does what the AI is doing, several beside each other where they go on together, then a tick and the time it took.
 - **One flower says how much is known.** Its six petals are the parts of an idea, an outline while they are guesses and full once they are known. Press one to read its lines, call a guess right or put it right where it stands.
 - **Its wires stay tidy.** Those that leave one version run through a cable tie. Drag it where it suits you, draw across any wires with Shift held to tie those too, and double-click to untie.
+- **What you do can be heard.** Each petal is a note, a handle clicks as you pull it and a cable tie zips shut. What opens goes up and closes the same way down, and each thing the AI comes to is a note higher until it is done. Play it on metal, a thumb piano, an old game or wood, or switch it off, in Settings.
 - **Share it with one link.** People sign with their own name, see the version you are at with its guesses, and say which are right and what is true instead. It waits for you to work it in, and you can put anyone out.
 - **Take it with you.** Markdown, PDF, PNG or SVG under your idea's own name, in its language, another one or two beside each other.
 - **On to nomiss and back.** Build it writes the version you are at as a nomiss map, with each guess still to confirm, and a later version goes over as tasks. A project's map can come back as an idea to think over.
-- **One small program.** 0.9 MB with its page in it and about 2 MB of memory while it runs, with nothing to install beside it.
+- **One small program.** About 1 MB with its page in it and 2 MB of memory while it runs, with nothing to install beside it.

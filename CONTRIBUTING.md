@@ -35,11 +35,13 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `ui/src/` | The page (React): `world.tsx` is the map of versions, `version.tsx` the one you are at, `cards.tsx` what stands above the toolbar, `timeline.tsx` how Claude's work shows, `details.tsx` a version in full |
 | `ui/src/share.tsx`, `door.tsx`, `guest.tsx` | The invitation you give, the one they sign, and what they see then |
 | `ui/src/build.tsx`, `export.tsx`, `words.ts` | Over to nomiss, out as a file, and what an export says around the idea in each language |
+| `ui/src/ties.ts`, `sound.ts` | The cable ties on the wires, and what is heard. nomiss has the same two files |
 | `ui/src/film/` | The logo, and [how it turns into nomiss's](docs/noguess-to-nomiss.mp4) |
 | `ui/test/`, `ui/check.mjs` | What the page works out, and the page itself in Chrome |
 | `packaging/` | What a release uses: `build.sh` for the program people download, the install script, npm and Homebrew |
 
-It is kept small: CI builds the program as a release does and fails when it passes 1 MB.
+It is kept small: CI builds the program as a release does and fails when it passes 1 MB, or 1.2 MB on
+Linux, where it carries a C library of its own.
 
 ## What stays stable
 

@@ -9,15 +9,18 @@ export interface Prefs {
   /** Bars, panels and menus let the map show through, as much as `solid` leaves. */
   glass: boolean
   solid: number
-  /** How the person hears that work is done, asks them or stopped, and in which sounds. */
+  /** What the hand does can be heard. */
+  hand: boolean
+  /** How the person hears that work is done, asks them or stopped. */
   alerts: "none" | "notification" | "sound" | "both"
+  /** What all of it is played on. */
   sounds: Sounds
   /** What the signs mean, under an exported picture. */
   legend: boolean
 }
 
 const KEY = "noguess-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, alerts: "none", sounds: "classic", legend: true }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, hand: location.pathname !== "/idea" /* a guest has no switch for it */, alerts: "none", sounds: "classic", legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } } catch { return DEFAULTS } })()
 const shape = () => {

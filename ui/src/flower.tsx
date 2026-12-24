@@ -69,7 +69,7 @@ export function Flower({ fills, open, late, working, lit = [], className, onPick
     <svg ref={svg} aria-hidden viewBox="0 0 48 48" fill="currentColor" data-open={open || undefined} data-picked={!!lit.length || undefined} style={late ? { "--wait": "0.42s" } as React.CSSProperties : undefined} className={cn("flower size-5 shrink-0 overflow-visible", className)}>
       <g transform={`translate(24 ${y})`}>
         {fills.map((fill, i) => (
-          <g key={i} transform={`rotate(${TURNS[i]}) translate(0 ${-RING[0]})`} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && (() => onPoint(i))} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
+          <g key={i} transform={`rotate(${TURNS[i]}) translate(0 ${-RING[0]})`} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
             <Leaf d={LEAF} fill={fill} />
           </g>
         ))}

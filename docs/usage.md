@@ -144,9 +144,17 @@ not change is not written again: a change gives back only the lines it touches.
 | Back a version, and on again | `⌘Z`, `⇧⌘Z` |
 | See everything, this version, 100% | `⇧1`, `⇧2`, `⇧0` |
 | Zoom | `⌘` and scroll, `+`, `-` |
+| Tie wires, untie them | `⇧` and drag, double-click |
 | Sidebar | `⌘B` |
 
-On Linux, `Ctrl` stands for `⌘`. Help, below in the sidebar, has them too.
+On Linux, `Ctrl` stands for `⌘`, and `Ctrl Y` goes on again. Help, below in the sidebar, has them too.
+
+## Sounds
+
+What you do makes a quiet sound: one for each press, and a note higher for each thing that comes after
+another, such as the petals of the flower and the steps of the AI. Settings has a switch for it, and four
+kinds to choose from. Alerts are apart from that: they tell you that something is done, asks you or failed
+while you look elsewhere, by sound, by notification or both, and are off until you want them.
 
 ## Your files
 

@@ -9,6 +9,7 @@ import { Go } from "@/go"
 import { Info, Route, Scale } from "@/icons"
 import { fades, leave, sized, still, whenSized } from "@/motion"
 import { place, type Box } from "@/place.ts"
+import { play } from "@/sound"
 import { doing, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/store"
 import { ties, type Ends } from "@/ties"
 import { Steps } from "@/timeline"
@@ -62,7 +63,7 @@ export function World({ room }: { room: Room }) {
   const { idea, job, part, card } = useNow()
   const world = useRef<HTMLDivElement>(null), wires = useRef<ReturnType<typeof ties>>(undefined)
   const [ground] = useState(() => (e: HTMLDivElement | null) => { world.current = e; return fades(e) })
-  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(".node")].map(box), kept: tied, keep: tie }); return wires.current.stop })
+  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(".node")].map(box), kept: tied, keep: tie, play }); return wires.current.stop })
   const [tall, setTall] = useState<Record<string, number>>({})
   const [pointed, setPointed] = useState<number | null>(null), [about, setAbout] = useState<number[]>([])
   const [over, setOver] = useState<string[]>([]), turned = useRef<string>(undefined)
@@ -140,7 +141,7 @@ export function World({ room }: { room: Room }) {
   // What had the focus was the small card, which is open now.
   useEffect(() => { if (document.activeElement?.matches("[data-small]") && document.activeElement.closest(`[id='n:${at}']`)) el(String(at)).focus({ preventScroll: true }) }, [at])
 
-  const pick = (p: Part) => set({ part: part === p ? null : p }), lit = part ? [KEYS.indexOf(part)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
+  const pick = (p: Part) => { play("pick", KEYS.indexOf(p)); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, lit = part ? [KEYS.indexOf(part)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
   // In the middle beside a long text: it stays where it is on the screen when the text does not.
   const spot = SPOT(room), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (
@@ -164,7 +165,7 @@ export function World({ room }: { room: Room }) {
               </button>
             ) : <Making job={mine!} size={String(id)} />}
             <div className="bloom pointer-events-none absolute top-0 left-0 origin-top-left" style={{ width: spot.size, height: spot.size, transform: open ? `translate(${spot.x}px, ${spot.y + down}px)` : `translate(12px, 10px) scale(${20 / spot.size})` }}>
-              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? setPointed : undefined} />
+              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} />
               {open && <Names v={v!} room={room} lit={lit} pointed={pointed} onPick={v!.sheet && pick} />}
             </div>
             {open && <Opened v={v!} room={room} job={mine} />}

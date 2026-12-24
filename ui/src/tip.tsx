@@ -4,6 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/parts/tooltip"
 
 export const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
 export const SHIFT = MOD === "⌘" ? "⇧" : "Shift"
+/** What takes back that something was taken back. */
+export const REDO = MOD === "⌘" ? [SHIFT, MOD, "Z"] : [MOD, "Y"]
 
 /** Something stands where the tooltips of what is in here would open. */
 export const Quiet = createContext(false)

@@ -10,6 +10,7 @@ import { Folder, Globe, ListChecks, Maximize, PencilLine, Search, UserRound } fr
 import { fades, grows, pops, sized, swaps } from "@/motion"
 import { Button } from "@/parts/button"
 import { Textarea } from "@/parts/textarea"
+import { play } from "@/sound"
 import { GUEST, answer, begin, bringIn, choose, doing, quick, run, set, show, take, takeBack, useKept, useLive, useNow, type Job } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
@@ -130,7 +131,7 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
   const failed = (e: Error) => setWhy(e.message)
   const press = () => {
     setWhy("")
-    if (!right) pops(sign.current!)
+    if (!right) { play("right"); pops(sign.current!) }
     void (GUEST ? right ? takeBack(mine!.at) : answer(point.text) : quick("confirm", { n, text: point.text, on: !right })).catch(failed)
   }
   const send = async (said: string) => {

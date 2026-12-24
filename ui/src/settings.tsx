@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { Popover, PopoverContent } from "@/parts/popover"
-import { isBlocked, play, type News } from "@/alerts"
+import { isBlocked, type News } from "@/alerts"
 import { Mark } from "@/flower"
 import { Button } from "@/parts/button"
 import { setPref, usePrefs, type Prefs } from "@/prefs"
 import { setTheme, useTheme, type Mode } from "@/theme"
 import { Pill } from "@/pill"
+import { play } from "@/sound"
 import { Tip } from "@/tip"
 import { cn } from "cn"
 
@@ -78,20 +79,21 @@ export const Fold = ({ open, children }: { open: boolean; children: React.ReactN
 )
 
 const HEARD: [News, string][] = [["done", "Done"], ["asks", "Asks you"], ["failed", "Error"]]
-/** How the page says that something is done, waits for an answer or failed, to someone who looks elsewhere. */
-function Alerts() {
-  const { alerts, sounds } = usePrefs(), [, asked] = useState(0)
+/** What can be heard here, and how the page says to someone who looks elsewhere that something is done, waits for an answer or failed. */
+function Heard() {
+  const { hand, alerts, sounds } = usePrefs(), [, asked] = useState(0), hears = (news: News) => play(news, 0, true)
   const pick = (v: Prefs["alerts"]) => {
     setPref("alerts", v)
-    if (v === "sound" || v === "both") void play("done")
+    if (v === "sound" || v === "both") hears("done")
     if ((v === "notification" || v === "both") && "Notification" in window) void Notification.requestPermission().then(() => asked((n) => n + 1))
   }
   return <>
+    <Line name="Sounds"><Switch label="Sounds" on={hand} onChange={(on) => { setPref("hand", on); play(on ? "on" : "off", 0, true) }} /></Line>
     <Line name="Alerts"><Segmented label="Alerts" value={alerts} onChange={pick} options={[["none", "None"], ["notification", "Notification"], ["sound", "Sound"], ["both", "Both"]]} /></Line>
     <Fold open={isBlocked()}><p role="alert" className="pb-2 text-sm text-warning">Blocked in your browser’s settings</p></Fold>
-    <Fold open={alerts === "sound" || alerts === "both"}>
-      <Line name="Sounds"><Segmented label="Sounds" value={sounds} onChange={(v) => { setPref("sounds", v); void play("done") }} options={[["classic", "Classic"], ["soft", "Soft"], ["retro", "Retro"], ["wood", "Wood"]]} /></Line>
-      <Line name="Listen"><span className="flex gap-1">{HEARD.map(([news, name]) => <Button key={news} variant="outline" size="sm" onClick={() => void play(news)}>{name}</Button>)}</span></Line>
+    <Fold open={hand || alerts === "sound" || alerts === "both"}>
+      <Line name="Kind"><Segmented label="Kind" value={sounds} onChange={(v) => { setPref("sounds", v); hears("done") }} options={[["classic", "Classic"], ["soft", "Soft"], ["retro", "Retro"], ["wood", "Wood"]]} /></Line>
+      <Line name="Listen"><span className="flex gap-1">{HEARD.map(([news, name]) => <Button key={news} variant="outline" size="sm" onClick={() => hears(news)}>{name}</Button>)}</span></Line>
     </Fold>
   </>
 }
@@ -102,6 +104,9 @@ export const beside = () => {
   return { side: phone ? "top" : "right", align: "end", sideOffset: 8, alignOffset: phone ? 0 : 56, anchor: () => document.querySelector(phone ? "aside footer" : "aside") ?? document.querySelector("aside") } as const
 }
 
+/** What gets the focus as the panel closes: its button, unless the person is in something else by then. */
+const back = () => { const at = document.activeElement; return !at || at === document.body || at.closest("[aria-label=Settings]") ? document.getElementById("settings") : false }
+
 /** Beside the map and not over it, so what is picked shows at once where it counts. */
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = usePrefs()
@@ -110,7 +115,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     // The button that opened it closes it by itself.
     <Popover open={open} onOpenChange={(o, { event }) => !o && !(event.target as Element | null)?.closest?.("#settings") && onClose()}>
-      <PopoverContent {...beside()} aria-label="Settings" finalFocus={() => document.getElementById("settings")} className="w-96 max-w-[calc(100vw-1.5rem)] gap-4 rounded-xl p-4">
+      <PopoverContent {...beside()} aria-label="Settings" finalFocus={back} className="w-96 max-w-[calc(100vw-1.5rem)] gap-4 rounded-xl p-4">
         <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
           ["light", "Light", <Mini key="l" />], ["dark", "Dark", <Mini key="d" dark />],
           ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
@@ -120,7 +125,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           <Line name="Background"><Segmented label="Background" value={prefs.background} onChange={pref("background")} options={[["dots", "Dots"], ["noise", "Grain"], ["none", "Plain"]]} /></Line>
           <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
           <Fold open={prefs.glass}><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></Fold>
-          <Alerts />
+          <Heard />
         </div>
       </PopoverContent>
     </Popover>

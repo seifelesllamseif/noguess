@@ -24,7 +24,7 @@ import { Sidebar } from "@/sidebar"
 import { Swap } from "@/swap"
 import { GUEST, around, back, bringIn, build, current, forth, load, run, set, setState, show, stop, useNow } from "@/store"
 import { toggleTheme, useDark } from "@/theme"
-import { MOD, Quiet, SHIFT, Tip } from "@/tip"
+import { MOD, Quiet, REDO, SHIFT, Tip } from "@/tip"
 import { World, roomFor } from "@/world"
 
 const MIN = "noguess-min"
@@ -80,7 +80,7 @@ function Page() {
       { label: "Export", icon: Download, keys: "pdf png svg save download print picture", run: () => setExporting(true) },
       { label: AS.md, icon: Copy, keys: "export text", run: () => send("md") },
       ...(before ? [{ label: `Back to ${before.id} ${before.title}`, icon: Undo2, keys: "undo", shortcut: [MOD, "Z"], run: back }] : []),
-      ...(after ? [{ label: `On to ${after.id} ${after.title}`, icon: Redo2, keys: "redo forward", shortcut: [SHIFT, MOD, "Z"], run: forth }] : []),
+      ...(after ? [{ label: `On to ${after.id} ${after.title}`, icon: Redo2, keys: "redo forward", shortcut: REDO, run: forth }] : []),
     ]),
     { label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "mode", run: toggleTheme },
     { label: "Settings", icon: Settings, keys: "preferences glass corners sounds", run: () => { setMin(false); setSettings(true) } },
@@ -158,7 +158,7 @@ function Page() {
           </span>
           <Slide on={!!(before || after)}><span className="flex items-center gap-1"><Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
             <Tip label={before ? `Back to ${before.id} ${before.title}` : "Back"} keys={[MOD, "Z"]}><Button variant="ghost" size="icon" aria-label="Back to the version before" disabled={!before} onClick={back} className="text-muted-foreground"><Undo2 /></Button></Tip>
-            <Tip label={after ? `On to ${after.id} ${after.title}` : "On"} keys={[SHIFT, MOD, "Z"]}><Button variant="ghost" size="icon" aria-label="On to the version after" disabled={!after} onClick={forth} className="text-muted-foreground"><Redo2 /></Button></Tip>
+            <Tip label={after ? `On to ${after.id} ${after.title}` : "On"} keys={REDO}><Button variant="ghost" size="icon" aria-label="On to the version after" disabled={!after} onClick={forth} className="text-muted-foreground"><Redo2 /></Button></Tip>
           </span></Slide>
         </Quiet>
       </section>

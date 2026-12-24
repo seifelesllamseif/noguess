@@ -2,6 +2,7 @@ import { useRef } from "react"
 import { ArrowRight } from "lucide-react"
 import { cn } from "cn"
 import { still } from "@/motion"
+import { play } from "@/sound"
 
 /** Where it lets go: the hand is at the end of the way by then, and the handle jumps to it. */
 const GIVES = 0.75
@@ -21,7 +22,7 @@ function spring(speed: number, stiff: number, damp: number, duration: number): K
  * not go. A click or Enter has it run by itself.
  */
 export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: { says: string; room: number; tall?: number; /** Its way, before a hand is near. */ shown?: boolean; disabled: boolean; onGo: () => Promise<boolean>; className?: string }) {
-  const ref = useRef<HTMLButtonElement>(null), hand = useRef<{ from: number; far: number; x: number; at: number; speed: number }>(undefined), pulled = useRef(false)
+  const ref = useRef<HTMLButtonElement>(null), hand = useRef<{ from: number; far: number; x: number; at: number; speed: number; notch: number }>(undefined), pulled = useRef(false)
   const on = () => ref.current!.closest<HTMLElement>(".way, .hung") ?? ref.current!
   const now = (what: string) => Number(getComputedStyle(on()).getPropertyValue(what))
   /** Both go to `to` from where they are, each in its own time, and stay there. With no time given the handle is just there, and the tag comes after. */
@@ -37,14 +38,17 @@ export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: 
   }
   const home = (speed = 0) => {
     const at = now("--pull"), fast = at > 0.02 ? Math.max(-20, Math.min(20, -speed / at)) : 0
+    if (at > 0.1) play("down")
     move(0, spring(fast, 170, 11, 950), spring(fast, 70, 3.4, 1900))
   }
   const end = () => {
     const el = ref.current!
     if (el.dataset.went) return
     el.dataset.went = "true"
+    play("run", Math.round(now("--pull") * 12))
     move(1, { duration: 150 + 330 * (1 - now("--pull")), easing: "cubic-bezier(0.45, 0, 0.2, 1)" }, undefined, () => {
       if (!el.isConnected || el.closest(".leaving")) return // its version was left meanwhile
+      play("go")
       navigator.vibrate?.(10)
       void onGo().then((went) => { if (!went && el.isConnected) { delete el.dataset.went; home() } })
     })
@@ -68,7 +72,7 @@ export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: 
         e.currentTarget.setPointerCapture(e.pointerId)
         ref.current!.dataset.held = ""
         const far = (room - tall) * (on().getBoundingClientRect().width / on().offsetWidth) // of the hand, for all of the way, as it is on the screen
-        hand.current = { from: e.clientX - Math.atanh(Math.max(0, now("--pull"))) * far, far, x: e.clientX, at: performance.now(), speed: 0 }
+        hand.current = { from: e.clientX - Math.atanh(Math.max(0, now("--pull"))) * far, far, x: e.clientX, at: performance.now(), speed: 0, notch: 0 }
       }}
       onPointerMove={(e) => {
         const h = hand.current
@@ -78,6 +82,8 @@ export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: 
         h.at = at
         pulled.current = true
         move(to)
+        const notch = Math.round(to * 12)
+        if (notch !== h.notch) play("tick", h.notch = notch)
         if (to > GIVES) { hand.current = undefined; end() }
       }}
       onPointerUp={up} onPointerCancel={up}

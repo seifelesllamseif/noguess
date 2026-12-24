@@ -58,13 +58,15 @@ const steps = (line: SVGPathElement, lead: number) => { const long = line.getTot
 const make = <K extends keyof SVGElementTagNameMap>(name: K, is: string, on: Element) => { const el = document.createElementNS("http://www.w3.org/2000/svg", name); el.setAttribute("class", is); on.append(el); return el }
 
 /** Ties the wires beside `layer`: every path there with where it is from and to. */
-export function ties(layer: SVGGElement, { ends, cards, kept, keep }: {
+export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   /** Nothing for a line that is no wire. */
   ends: (line: SVGPathElement) => Ends | undefined
   /** What a tie cannot lie under. */
   cards: () => Block[]
   kept: () => Record<string, Kept>
   keep: (tie: string, as?: Kept) => void
+  /** How it sounds: the line across so many wires, and a tie that goes on or comes off (sound.ts). */
+  play: (what: "pluck" | "tie" | "untie", n?: number) => void
 }) {
   const svg = layer.ownerSVGElement!, canvas = svg.closest("main")!, live = new Map<string, Tie>()
   /** How each wire was held a moment ago, and the shape it had when that changed: it goes on from there. */
@@ -178,9 +180,11 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep }: {
         make("path", "", line.el)
         make("text", "", line.el)
       }
+      const had = line.met.length
       line.met = line.wires.flatMap((w) => { const at = meets(w.steps, line!.from, [x, y]); return at ? [{ ...w, at }] : [] })
       light(line.met)
       const [path, text] = line.el.children, n = line.met.length
+      if (n !== had) play("pluck", n)
       path.setAttribute("d", `M${line.from}L${x},${y}`)
       text.setAttribute("transform", `translate(${x},${y}) scale(${1 / svg.getBoundingClientRect().width}) translate(14 -12)`)
       text.textContent = `${n} ${n === 1 ? "wire" : "wires"}`
@@ -201,6 +205,7 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep }: {
       light()
       if (el) el.animate({ opacity: [1, 0] }, { duration: 160, fill: "forwards" }).onfinish = () => el.remove()
       if (!met.length || e.type !== "pointerup") return
+      play("tie")
       keep(`tie ${Date.now().toString(36)}`, { ...from([Math.round(mid(0)), Math.round(mid(1))], met), on: met.sort((a, b) => a.at[1] - b.at[1]).map((w) => w.key) })
       draw()
     }
@@ -209,6 +214,7 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep }: {
     const tie = under(e)
     if (!tie) return
     e.stopPropagation()
+    play("untie")
     keep(tie.key, kept()[tie.key]?.on ? undefined : { x: 0, y: 0, off: true })
     light()
     draw()
