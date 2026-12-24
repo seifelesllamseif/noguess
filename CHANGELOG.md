@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
-## 0.1.0
+## 0.1.0 (2026-12-24)
 
 The first one.
 
