@@ -150,14 +150,15 @@ async function clean(page, screen, part) {
   }, part);
   assert.deepEqual(plain, [], screen);
   if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({ path: axe });
-  const run = (glass) => page.evaluate(async ([part, glass]) => {
+  const look = (glass) => page.evaluate(async ([part, glass]) => {
     const html = document.documentElement, had = html.hasAttribute("data-glass");
     html.toggleAttribute("data-glass", glass);
     // Through glass it cannot see what is behind the words: those are looked at without it, and on it by `readable`.
-    const found = await axe.run({ include: [part ?? "html"], exclude: ["[data-base-ui-portal]:has([data-slot=tooltip-content])"] }, glass ? { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "color-contrast": { enabled: false } } } : { runOnly: { type: "rule", values: ["color-contrast"] } });
-    html.toggleAttribute("data-glass", had);
+    const found = await axe.run({ include: [part ?? "html"], exclude: ["[data-base-ui-portal]:has([data-slot=tooltip-content])"] }, glass ? { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "color-contrast": { enabled: false } } } : { runOnly: { type: "rule", values: ["color-contrast"] } }).finally(() => html.toggleAttribute("data-glass", had));
     return found.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message ?? ""}`));
   }, [part, glass]);
+  // It breaks where something goes from the page while it is at it, as it does while an answer comes in: then it looks again.
+  const run = (glass) => look(glass).catch(() => look(glass));
   // Without the glass a panel is another colour, at once and not over a moment.
   const calm = await page.addStyleTag({ content: "* { transition: none !important }" }), wrong = [...await run(true), ...await run(false)];
   await calm.evaluate((e) => e.remove());
@@ -397,6 +398,8 @@ async function between(page, cdp, el, next) {
     return [old.length ? Math.min(...old.map(light)) : light(document.querySelector("[data-slot=tabs-content][hidden]")), light([...document.querySelectorAll(next)].find((e) => !e.closest(".leaving")))];
   }, next);
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  // They have been seen. On a slow computer one that began at the other speed may not come to its end by itself.
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.timeline !== document.timeline || a.effect.getComputedTiming().endTime === Infinity || a.finish()));
   await still(page);
   return seen;
 }
@@ -822,7 +825,7 @@ async function speaking() {
   await done();
   assert.ok(await page.evaluate(() => window.seen.every(Boolean)), "what was there before goes out");
   assert.deepEqual(await dialog.locator(".paper.two .cover .row:first-of-type > div").evaluateAll((all) => all.slice(0, 2).map((e) => [e.lang, getComputedStyle(e).direction])), [["ar", "rtl"], ["en", "ltr"]]);
-  const [right, left] = await dialog.locator(".cover .row > div").evaluateAll((all) => all.map((e) => e.getBoundingClientRect().left));
+  const [right, left] = await dialog.locator(".paper.two .cover .row > div").evaluateAll((all) => all.map((e) => e.getBoundingClientRect().left)); // the one before it is still fading out
   assert.ok(right > left, "the languages are not beside each other");
   const both = (await shown()).words;
   for (const part of ["المشكلة", "The problem", "There bread bread"]) assert.ok(both.includes(part), `not in both: ${part}`);

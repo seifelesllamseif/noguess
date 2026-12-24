@@ -167,8 +167,8 @@ addEventListener("input", (e) => {
   else if (el.type === "checkbox") play(el.checked ? "on" : "off")
 }, true)
 
-// A dialog, a panel or a menu, however it came to open or close.
-const BOX = "[role=dialog], [role=menu]", opens = (n: Node) => n instanceof Element && (n.matches(BOX) ? n : n.querySelector(BOX))?.hasAttribute("data-open")
+// A dialog, a panel, a menu or a list to choose from, however it came to open or close.
+const BOX = "[role=dialog], [role=menu], [role=presentation]:has(> [role=listbox])", opens = (n: Node) => n instanceof Element && (n.matches(BOX) ? n : n.querySelector(BOX))?.hasAttribute("data-open")
 new MutationObserver((all) => {
   for (const { type, target, addedNodes } of all)
     if (type === "childList" ? [...addedNodes].some(opens) : (target as Element).matches(BOX)) play(type === "childList" || (target as Element).hasAttribute("data-open") ? "up" : "down")
