@@ -300,10 +300,14 @@ fn a_way_in_that_ends_by_itself_is_opened_again_and_none_stays_open_without_us()
     let mut ours = open("ends");
     let id = lending(&ours);
     let link = invite(&ours, &id);
+    let sara = enter(&ours, &link, "Sara");
     let first = ways(&ours)[0].0.clone();
     std::process::Command::new("/bin/kill").arg(&first).status().unwrap();
     assert!(soon(|| around(&ours, &id)["open"] == false));
-    assert_eq!((invite(&ours, &id), ways(&ours).len(), ways(&ours)[0].1), (link, 2, ways(&ours)[1].1), "the same link, and it leads to the same place");
+    assert_eq!((invite(&ours, &id), ways(&ours).len(), ways(&ours)[0].1), (link.clone(), 2, ways(&ours)[1].1), "the same link, and it leads to the same place");
+    // A new way in has a new address, where no browser holds what it was given at the last one.
+    assert_ne!(enter(&ours, &link, "Sara"), sara, "she comes back as herself");
+    assert_eq!((code(&ours, &sara), around(&ours, &id)["people"].as_array().unwrap().len()), (403, 1));
     let last = ways(&ours)[1].0.clone();
     assert!(runs(&last));
     ours.it.kill().unwrap(); // without a word

@@ -61,7 +61,11 @@ const HEARS: Duration = Duration::from_secs(8);
 pub fn invite(id: &str, answers: bool) -> Result<String, String> {
     store::get(id)?;
     let mut way = held(&WAY);
-    if way.is_none() { *way = Some(dig(door().map_err(|e| e.to_string())?, &store::dir(), |id| drop(held(&WAY).take_if(|way| way.id == id)))?) }
+    if way.is_none() {
+        *way = Some(dig(door().map_err(|e| e.to_string())?, &store::dir(), |id| drop(held(&WAY).take_if(|way| way.id == id)))?);
+        // It has another address, and what their browsers hold belongs to the last one: they come in anew, under the name they had.
+        held(&SHOWN).iter_mut().for_each(|here| here.guests.clear());
+    }
     let url = way.as_ref().map_or("", |way| &way.url);
     let mut shown = held(&SHOWN);
     let at = shown.iter().position(|here| here.id == id).unwrap_or_else(|| {

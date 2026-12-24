@@ -151,16 +151,16 @@ async function clean(page, screen, part) {
   assert.deepEqual(plain, [], screen);
   if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({ path: axe });
   const look = (glass) => page.evaluate(async ([part, glass]) => {
-    const html = document.documentElement, had = html.hasAttribute("data-glass");
+    const html = document.documentElement, had = html.hasAttribute("data-glass"), later = window.setTimeout;
     html.toggleAttribute("data-glass", glass);
+    // Before it says what it found it lets the page go on, and breaks if something goes from it then: it says so at once.
+    window.setTimeout = (go, ms) => ms ? later(go, ms) : queueMicrotask(go);
     // Through glass it cannot see what is behind the words: those are looked at without it, and on it by `readable`.
-    const found = await axe.run({ include: [part ?? "html"], exclude: ["[data-base-ui-portal]:has([data-slot=tooltip-content])"] }, glass ? { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "color-contrast": { enabled: false } } } : { runOnly: { type: "rule", values: ["color-contrast"] } }).finally(() => html.toggleAttribute("data-glass", had));
+    const found = await axe.run({ include: [part ?? "html"], exclude: ["[data-base-ui-portal]:has([data-slot=tooltip-content])"] }, glass ? { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "color-contrast": { enabled: false } } } : { runOnly: { type: "rule", values: ["color-contrast"] } }).finally(() => { window.setTimeout = later; html.toggleAttribute("data-glass", had); });
     return found.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message ?? ""}`));
   }, [part, glass]);
-  // It breaks where something goes from the page while it is at it, as it does while an answer comes in: then it looks again.
-  const run = (glass) => look(glass).catch(() => look(glass));
   // Without the glass a panel is another colour, at once and not over a moment.
-  const calm = await page.addStyleTag({ content: "* { transition: none !important }" }), wrong = [...await run(true), ...await run(false)];
+  const calm = await page.addStyleTag({ content: "* { transition: none !important }" }), wrong = [...await look(true), ...await look(false)];
   await calm.evaluate((e) => e.remove());
   assert.deepEqual(wrong, [], screen);
 }

@@ -20,7 +20,8 @@ cat > "$HERE/told.$$"
 into=$(sed -n '1s/^INTO: //p' "$HERE/told.$$")
 if [ "$into" ]; then
   lines=$(sed -n '/^{$/,/^}$/p' "$HERE/told.$$")
-  printf '%s\n' "$(printf '%s' "$lines" | tr -d '\n')" >> "$HERE/asked"
+  # In one piece: others write there at the same time.
+  printf '%s\n' "$(printf '%s' "$lines" | tr -d '\n')" > "$HERE/asked-$$"; cat "$HERE/asked-$$" >> "$HERE/asked"
   said=$(printf '%s' "$lines" | sed -e "s/^\( \"[0-9]*\": \"\)/\1é $into: /" -e "s/\"é $into: $(cat "$HERE/loses" 2> /dev/null)\"/\"\"/" | tr -d '\n')
   printf '{"type":"result","result":"%s"}\n' "$(printf '{"lang":"%s","lines":%s}' "$(cat "$HERE/lang" 2> /dev/null)" "$said" | sed 's/[\\"]/\\&/g')"
 else
