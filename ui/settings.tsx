@@ -47,7 +47,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, c
       {options.map(([v, name, Icon, keys]) => {
         const button = (
           <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={Icon && name} onClick={() => onChange(v)}
-            className={cn("relative rounded-full text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1 max-sm:px-2.5", value === v && "text-foreground")}>
+            className={cn("relative rounded-full text-sm whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1 max-sm:px-2.5", value === v && "text-foreground")}>
             {Icon ? <Icon /> : name}
           </button>
         )
@@ -57,7 +57,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, c
   )
 }
 
-function Switch({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+export function Switch({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
       className={cn("flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50", on ? "bg-foreground" : "bg-muted-foreground/30")}>
@@ -71,7 +71,7 @@ const Line = ({ name, children }: { name: string; children: React.ReactNode }) =
 )
 
 /** Opens below the row before it, pushing the rest down, and closes the same way. */
-const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) => (
+export const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) => (
   <div inert={!open} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
     <div className="min-h-0 overflow-hidden">{children}</div>
   </div>
@@ -88,7 +88,7 @@ function Alerts() {
   }
   return <>
     <Line name="Alerts"><Segmented label="Alerts" value={alerts} onChange={pick} options={[["none", "None"], ["notification", "Notification"], ["sound", "Sound"], ["both", "Both"]]} /></Line>
-    <Fold open={isBlocked()}><p role="alert" className="pb-2 text-sm text-pretty text-warning">Your browser blocks notifications here. Allow them in its settings for this page.</p></Fold>
+    <Fold open={isBlocked()}><p role="alert" className="pb-2 text-sm text-warning">Blocked in your browser’s settings</p></Fold>
     <Fold open={alerts === "sound" || alerts === "both"}>
       <Line name="Sounds"><Segmented label="Sounds" value={sounds} onChange={(v) => { setPref("sounds", v); void play("done") }} options={[["classic", "Classic"], ["soft", "Soft"], ["retro", "Retro"], ["wood", "Wood"]]} /></Line>
       <Line name="Listen"><span className="flex gap-1">{HEARD.map(([news, name]) => <Button key={news} variant="outline" size="sm" onClick={() => void play(news)}>{name}</Button>)}</span></Line>

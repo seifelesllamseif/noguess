@@ -76,11 +76,22 @@ export const ListChecks = drawn(<><Draw d="M2.8 7 5.4 9.6 10 4.4" /><Path data-m
 export const PanelLeft = drawn(<><Path d="M13 5H3v14h18V5h-4.5" /><Solid m="left" d="M6 8h4v8H6z" /></>)
 export const Maximize = drawn(<><Path data-m="grow" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /><Dot m="grow" x={12} y={12} s={3.4} /></>)
 export const Copy = drawn(<><Path d="M6 15.5H3.5v-12h12V6" /><Path data-m="apart" d="M9 9h11.5v7.7l-3.8 3.8H9z" /></>)
+export const Download = drawn(<><g data-m="drop"><Path d="M12 2.5v3M12 7v3" /><Solid d="M6 9.5h12l-6 6z" /></g><Path d="M4 15.5v5h16v-5" /></>)
+export const FileDown = drawn(<>{PAGE}<g data-m="drop"><Path d="M12 10.5v3" /><Solid d="M8 13h8l-4 4.5z" /></g></>)
+export const ImageDown = drawn(<><Path d="M12.5 4H4v16h16v-8.5" /><Dot m="rise" x={18} y={6} s={5} /><Path d="m4.5 17.5 5-5 3.5 3.5 2.5-2.5 4 4" /></>)
+export const SlidersHorizontal = drawn(<><Path d="M2.5 7H6M15 7h6.5M2.5 17H9M18 17h3.5" /><Solid m="right" d="M7.5 4H13.5v6H7.5z" /><Path data-m="left" d="M11.5 14.5h4.5v5h-4.5z" /></>)
 export const RefreshCw = drawn(<g data-m="half"><Path d="M4 11.5V6h11M20 12.5V18H9" /><Solid d="M14.5 1.5 20 6l-5.5 4.5zM9.5 13.5 4 18l5.5 4.5z" /></g>)
 export const SunMoon = drawn(<><Path data-m="wave" d="M20 14.7A8.6 8.6 0 1 1 9.3 4a7.4 7.4 0 0 0 10.7 10.7z" /><Solid m="grow" d="m17.5 2 3 3-3 3-3-3z" /></>)
 export const Globe = drawn(<><Ring r={9} n={2} gap={1.5} at={-2.5} /><Path data-m="open" strokeLinejoin="bevel" d="M12 3 8 8v8l4 5 4-5V8z" /><Path d="M3 12h18" /></>)
 export const PencilLine = drawn(<><Path data-m="wave" d="M15.5 3.5l5 5L9 20H4v-5zM12 7l5 5" /><Draw d="M13.5 20h8" /></>)
 export const Route = drawn(<><Draw d="M10 18.5h9.5V12h-15V5.5h9" /><Dot m="grow" x={5.5} y={18.5} s={6} /><Path data-m="grow" d="M16 3h5v5h-5z" /></>)
+
+export const Folder = drawn(<><Path d="M15 7.5h6V20H3V4.5h6.5l3 3" /><Solid m="rise" d="M6.5 11.5h7v5h-7z" /></>)
+export const Link = drawn(<g transform="rotate(-45 12 12)"><Path data-m="right" d="M9.5 7.5H4.7L1.9 10.3v3.4l2.8 2.8h4.8" /><Path data-m="left" d="M14.5 7.5h4.8l2.8 2.8v3.4l-2.8 2.8h-4.8" /><Path d="M7.5 12h9" /></g>)
+export const Invite = drawn(<><Path data-m="rise" d="M5.5 3.5h4.6l2.4 2.4v5.2h-7z" /><Path d="M2.5 20.5v-3L6 14.5h6l3.5 3v3" /><Path data-m="rise" d="M19 7v7M15.5 10.5h7" /></>)
+export const UserRound = drawn(<><Path data-m="rise" d="M8 3.5h5.2L16 6.3v5.2H8z" /><Path d="M4 21v-3.2L7.5 15h9l3.5 2.8V21" /></>)
+export const Lock = drawn(<><Path data-m="rise" d="M7.5 10V6.5L10 4h4l2.5 2.5V10" /><Path d="M4.5 10.5h15v10h-15z" /><Dot x={12} y={15.5} s={2.6} /></>)
+export const Trash2 = drawn(<><Path data-m="rise" d="M3.5 6.5h17M9 3h6" /><Path d="m5.7 9.5 1 11h10.6l1-11M12 11.5v5" /></>)
 
 /** An idea that grows. */
 export const Sprout = drawn(<><Path d="M12 21.5V10.5" /><Path data-m="grow" d="M12 15H7.5L3.5 11V8H8l4 4z" /><Solid m="grow" d="M12 11h4.6L21.5 6.1V2.5H17L12 7.5z" /></>)

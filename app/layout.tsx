@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", weight: "400 700", variable: "--inter" });
+// Without the Arial it would add for the letters Inter lacks: those are the system's own, as in Arabic.
+const inter = localFont({ src: "./fonts/inter-latin-wght-normal.woff2", weight: "400 700", variable: "--inter", adjustFontFallback: false });
 
 export const metadata: Metadata = { title: "noguess" };
 

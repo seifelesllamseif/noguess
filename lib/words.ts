@@ -1,0 +1,85 @@
+// An export speaks the languages the person picks. What it says around the idea is the same for every idea, so a language
+// is asked for that once; what it says of the idea is asked for as it changes.
+import { research, roots, type Idea, type Version } from "./idea.ts";
+
+/** What stands around an idea in an export, and how Arabic says it. */
+const ARABIC = {
+  "The problem": "المشكلة",
+  "Who it is for": "لمن هي",
+  "What it is": "ما هي",
+  "What they use today": "ماذا يستخدمون اليوم",
+  "Why they would switch": "لماذا قد ينتقلون إليها",
+  "What must be true": "ما يجب أن يكون صحيحًا",
+  "Known": "معروف",
+  "A guess": "تخمين",
+  "Partly known": "معروف جزئيًا",
+  "Nothing said yet": "لم يُذكر شيء بعد",
+  "Found on the web, not checked": "من الويب، لم يُتحقق منه",
+  "New": "جديد",
+  "Gone": "أُزيل",
+  "still guesses": "ما زالت تخمينات",
+  "What is known and what is a guess": "ما هو معروف وما هو تخمين",
+  "What changed": "ما الذي تغيّر",
+  "The idea": "الفكرة",
+  "Still to find out": "ما بقي أن نعرفه",
+  "What the web says": "ما يقوله الويب",
+  "not checked": "لم يُتحقق منه",
+  "What was asked": "ما سُئل عنه",
+  "There already": "الموجود بالفعل",
+  "What nobody seems to do yet": "ما لا يبدو أن أحدًا يفعله بعد",
+  "For it": "ما يؤيدها",
+  "Against it": "ما يعارضها",
+  "Other directions": "اتجاهات أخرى",
+  "How it got here": "كيف وصلت إلى هنا",
+  "version": "النسخة",
+  "First thought": "الفكرة الأولى",
+  "From its map": "من خريطتها",
+};
+export type Label = keyof typeof ARABIC;
+export type Words = Record<string, string>;
+
+const NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+/** What a language is called, by its code; nothing where it is no code. */
+export const called = (code: string) => { try { return NAMES.of(code); } catch { return undefined; } };
+const by = new Map<string, string>();
+/** A language by whatever a person calls it, in English or in itself: fr for French and for français. The model knows the rest of them. */
+export function code(name: string) {
+  if (called(name)) return Intl.getCanonicalLocales(name)[0];
+  const az = [..."abcdefghijklmnopqrstuvwxyz"], two = az.flatMap((a) => az.map((b) => a + b));
+  // Looked for where someone wrote a name, which is seldom: it takes a moment.
+  if (!by.size) for (const c of [...two, ...two.flatMap((x) => az.map((z) => x + z))]) {
+    const name = called(c);
+    if (name) for (const n of [name, new Intl.DisplayNames([c], { type: "language" }).of(c)!]) if (!by.has(n.toLowerCase())) by.set(n.toLowerCase(), c);
+  }
+  return by.get(name.toLowerCase()) ?? name;
+}
+/** The language of someone's words, wherever they live: ar for ar-EG. */
+export function spoken(code: unknown) {
+  if (typeof code !== "string" || !called(code)) return undefined;
+  const { language, script } = new Intl.Locale(code);
+  return script ? `${language}-${script}` : language;
+}
+/** The language an idea is written in. One that was read before that was asked for shows it by its letters. */
+export const own = (idea: Idea) => idea.lang ?? (/^\P{L}*\p{Script=Arabic}/u.test(idea.versions[0].text) ? "ar" : "en");
+
+export const LABELS = Object.keys(ARABIC);
+
+const words = (idea: Idea, lang: string): Words => ({ ...(lang === "ar" && ARABIC), ...idea.told?.[lang] });
+/** How a language says the lines of an export. What was never said in it stays as it is. */
+export function into(idea: Idea, lang?: string): (line: string) => string {
+  const had = lang ? words(idea, lang) : {};
+  return (line) => (Object.hasOwn(had, line) ? had[line] : line);
+}
+
+/** What an export of a version has to say that was never said in a language: what its picture and its cover show of it, and the
+ *  rest. With `base` it only says what changed between the two. */
+export function missing(idea: Idea, lang: string, v: Version, base?: Version | null): { seen: string[]; rest: string[] } {
+  const had = words(idea, lang), web = research(idea, v), of = (x?: Version | null) => (x ? [x.text, x.title, ...(x.sheet?.points ?? []).map((p) => p.text)] : []);
+  const lack = (all: string[]) => [...new Set(all)].filter((line) => line && !Object.hasOwn(had, line));
+  const seen = lack([...(lang === "en" ? [] : LABELS), ...(lang === own(idea) ? [] : [idea.name, ...of(v), ...of(base)].filter((line) => !LABELS.includes(line)))]);
+  const rest = lang === own(idea) || base ? [] : [
+    ...roots(idea, v).map((x) => x.title), ...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q), ...(v.directions ?? []).flatMap((d) => [d.title, d.text, d.cost]),
+    ...(web ? [...web.answers.map((f) => f.q), ...[...web.answers, ...web.others, ...web.support, ...web.against].map((f) => f.text), web.gap] : []),
+  ].filter((line) => !LABELS.includes(line));
+  return { seen, rest: lack(rest).filter((line) => !seen.includes(line)) };
+}

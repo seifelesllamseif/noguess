@@ -7,8 +7,8 @@
     "dev": "next dev -H 127.0.0.1 -p 3200",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3200",
-    "test": "node --test test/*.test.ts",
-    "check": "tsc --noEmit && node --test test/*.test.ts",
+    "test": "node --test --test-force-exit test/*.test.ts",
+    "check": "tsc --noEmit && node --test --test-force-exit test/*.test.ts",
     "page": "next build && node test/page.mjs"
   },
   "dependencies": {

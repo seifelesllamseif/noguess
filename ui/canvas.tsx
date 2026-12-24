@@ -129,6 +129,15 @@ function reveal(el: Element) {
   apply(true) // the version before is no longer out of the way
 }
 
+/** The keys that move it. */
+export function mapKey({ key, code, shiftKey }: KeyboardEvent) {
+  if (shiftKey && code === "Digit1") fitAll()
+  else if (shiftKey && code === "Digit2") goHere()
+  else if (shiftKey && code === "Digit0") zoomAt(1, undefined, undefined, true)
+  else if (key === "+" || key === "=") zoomAt(viewport.z * 1.5, undefined, undefined, true)
+  else if (key === "-") zoomAt(viewport.z / 1.5, undefined, undefined, true)
+}
+
 export function Canvas({ inert, onBackground, children }: { inert: boolean; onBackground: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const { background } = usePrefs()
@@ -139,7 +148,8 @@ export function Canvas({ inert, onBackground, children }: { inert: boolean; onBa
   useEffect(() => {
     const el = ref.current!
     const wheel = (e: WheelEvent) => {
-      if (e.target instanceof Element && e.target.closest("textarea:focus")) return // a long text in it scrolls
+      const own = e.target instanceof Element ? e.target.closest("textarea:focus, .goes-on") : null
+      if (own?.matches("textarea") || own && !e.ctrlKey && !e.metaKey && own.scrollHeight > own.clientHeight) return // what is longer than its place scrolls in it
       e.preventDefault()
       const r = el.getBoundingClientRect()
       if (e.ctrlKey || e.metaKey) return zoomAt(viewport.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
@@ -152,7 +162,7 @@ export function Canvas({ inert, onBackground, children }: { inert: boolean; onBa
     // From anywhere, a card too, but not from where one writes, nor by a handle.
     const down = (e: PointerEvent) => {
       const on = e.target as Element
-      if (on.closest("textarea, .pull")) return
+      if (on.closest("textarea, .pull") || e.pointerType === "touch" && on.closest(".goes-on")) return
       drag = { x: e.clientX, y: e.clientY, vx: viewport.x, vy: viewport.y, hit: on.closest("[data-hit]") }
     }
     const move = (e: PointerEvent) => {

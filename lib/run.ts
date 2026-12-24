@@ -6,12 +6,16 @@ import { basename } from "node:path";
 export function reason(err: string, out: string, cmd: string, code: number | null): string {
   const lines = `${err}\n${out}`.split("\n").map((l) => l.trim()).filter(Boolean);
   const errors = lines.filter((l) => /^(error|fatal)\b/i.test(l));
-  const pick = errors.at(-1) ?? lines.filter((l) => !/^-+$/.test(l)).at(-1);
-  const clean = (pick ?? "").replace(/^(error|fatal):?\s*/i, "");
+  // npm says it in the middle, with the system's name for it: EACCES, ENOTFOUND.
+  const pick = errors.at(-1) ?? lines.find((l) => /^npm .+\bE[A-Z]{3,}\b\S*\s\S/.test(l)) ?? lines.filter((l) => !/^-+$/.test(l)).at(-1);
+  const clean = (pick ?? "").replace(/^(npm (error|ERR!) (network )?)?((error|fatal):?\s*)?/i, "");
   return clean ? `${cmd}: ${clean.slice(0, 220)}` : `${cmd} exited ${code}`;
 }
 
-function run(cmd: string, args: string[], input: string, timeoutMs: number, signal?: AbortSignal): Promise<string> {
+const claude = () => process.env.CLAUDE_BIN || "claude";
+
+/** What a program printed by its end. `heard` gets each line as it comes. */
+export function run(cmd: string, args: string[], input: string, timeoutMs: number, signal?: AbortSignal, heard?: (line: string) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     // Its own process group, so that stopping it takes what it started with it.
     const p = spawn(cmd, args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"], detached: true });
@@ -22,16 +26,19 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, sign
     const onAbort = () => stop("cancelled");
     const timer = setTimeout(() => stop(`${basename(cmd)} took longer than ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
     const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); };
-    let out = "", err = "";
+    let out = "", err = "", told = 0;
     // A letter can arrive in two halves: without this, both are lost.
     p.stdout.setEncoding("utf8");
     p.stderr.setEncoding("utf8");
-    p.stdout.on("data", (d) => (out += d));
+    p.stdout.on("data", (d) => {
+      out += d;
+      for (let end; heard && (end = out.indexOf("\n", told)) >= 0; told = end + 1) heard(out.slice(told, end));
+    });
     p.stderr.on("data", (d) => (err += d));
     p.stdin.on("error", () => { /* it ended before reading; its exit says why */ });
     p.on("error", (e: NodeJS.ErrnoException) => {
       done();
-      reject(e.code === "ENOENT" ? new Error(`\`${cmd}\` is not installed, or not on PATH. Set CLAUDE_BIN to where it is.`) : e);
+      reject(e.code === "ENOENT" ? new Error(`\`${cmd}\` is not installed, or not on PATH.${cmd === claude() ? " Set CLAUDE_BIN to where it is." : ""}`) : e);
     });
     p.on("close", (code) => {
       done();
@@ -44,15 +51,20 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, sign
   });
 }
 
+/** What can be seen of an answer while it is made: each search with the pages it brought back, null until then, and what is written so far. */
+export type Seen = { searched: { words: string; pages: { name: string; url: string }[] | null }[]; wrote: any };
+/** What stops it, and who is told how far it is. */
+export type On = { signal?: AbortSignal; seen?: (now: Seen) => void };
+
 /** Asks the Claude Code CLI you are logged into. It gets web search or no tools at all, and none of your own settings:
  *  what it reads on the web must not reach your files. `pages` are the links its searches really brought back. */
-export async function ask(system: string, prompt: string, signal?: AbortSignal, web = false): Promise<{ raw: any; pages: Set<string> }> {
+export async function ask(system: string, prompt: string, { signal, seen }: On = {}, web = false): Promise<{ raw: any; pages: Set<string> }> {
   const out = await run(
-    process.env.CLAUDE_BIN || "claude",
-    ["-p", "--output-format", "stream-json", "--verbose", "--model", "sonnet", "--system-prompt", system,
+    claude(),
+    ["-p", "--output-format", "stream-json", "--verbose", ...(seen ? ["--include-partial-messages"] : []), "--model", "sonnet", "--system-prompt", system,
       "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
       "--tools", web ? "WebSearch" : "", ...(web ? ["--allowed-tools", "WebSearch"] : [])],
-    prompt, web ? 420_000 : 180_000, signal,
+    prompt, web ? 420_000 : 180_000, signal, seen && watch(seen),
   );
   const events = out.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
   const end = events.find((e) => e?.type === "result");
@@ -60,6 +72,50 @@ export async function ask(system: string, prompt: string, signal?: AbortSignal, 
   // What a tool gave back comes as the user's turn; the model's own words do not count.
   const found = JSON.stringify(events.filter((e) => e?.type === "user").map((e) => e.message?.content));
   return { raw: extractJson(end.result ?? ""), pages: new Set((found.match(/https?:\/\/[^\s"\\<>]+/g) ?? []).map(bare)) };
+}
+
+/** Reads along, line by line, and says what there is to see. */
+function watch(seen: (now: Seen) => void): (line: string) => void {
+  const asked = new Map<string, Seen["searched"][number]>();
+  let wrote = "", read: any = {};
+  return (line) => {
+    let e: any;
+    try { e = JSON.parse(line); } catch { return; }
+    if (e?.type === "stream_event") {
+      if (e.event?.type === "message_start") { wrote = ""; read = {}; } // what it says between two searches is no answer yet
+      if (e.event?.delta?.type !== "text_delta") return;
+      wrote += e.event.delta.text;
+      read = sofar(wrote) ?? read;
+    } else for (const c of [e?.message?.content].flat()) {
+      if (c?.type === "tool_use" && c.input?.query) asked.set(c.id, { words: String(c.input.query), pages: null });
+      const search = c?.type === "tool_result" && asked.get(c.tool_use_id);
+      if (search) search.pages = results(JSON.stringify(c.content));
+    }
+    seen({ searched: [...asked.values()], wrote: read });
+  };
+}
+
+/** The pages a search brought back, by the site they are on: each site once. */
+function results(said: string): { name: string; url: string }[] {
+  const sites = new Map<string, string>();
+  for (const url of said.match(/https?:\/\/[^\s"\\<>]+/g) ?? []) try { const name = new URL(url).host.replace(/^www\./, ""); if (!sites.has(name)) sites.set(name, bare(url)); } catch { /* no address */ }
+  return [...sites].map(([name, url]) => ({ name, url }));
+}
+
+/** An object as far as it is written: what is cut off ends there. Null where that is in the middle of a name or a number. */
+export function sofar(text: string): any {
+  const ends: string[] = [];
+  let quoted = false, said = text.slice(Math.max(0, text.indexOf("{")));
+  for (let i = 0; i < said.length; i++) {
+    const c = said[i];
+    if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === "{") ends.unshift("}");
+    else if (c === "[") ends.unshift("]");
+    else if (c === "}" || c === "]") ends.shift();
+  }
+  if (quoted) said = said.replace(/\\(u[0-9a-f]{0,3})?$/i, "") + '"';
+  try { return JSON.parse(said.replace(/,\s*$/, "") + ends.join("")); } catch { return null; }
 }
 
 /** A link without what may trail it, so that the same page compares equal. */
@@ -73,19 +129,20 @@ export function extractJson(text: string): any {
     return JSON.parse(text.slice(start, end + 1));
   } catch {
     console.error("[extractJson] unreadable reply, its end:", text.slice(-400));
-    throw new Error("The answer came back unreadable. Nothing was changed, try again.");
+    throw new Error("The answer was not readable");
   }
 }
 
-/** Runs work whose answer takes minutes, and stops it when the page goes away. */
-export function stream(work: (signal: AbortSignal) => Promise<unknown>): Response {
+/** Runs work whose answer takes minutes, and stops it when the page goes away. What it says of itself meanwhile goes ahead, a line each time; the last line is the answer. */
+export function stream(work: (signal: AbortSignal, live: (now: unknown) => void) => Promise<unknown>): Response {
   const abort = new AbortController();
   const encode = (o: unknown) => new TextEncoder().encode(JSON.stringify(o) + "\n");
   return new Response(new ReadableStream({
     cancel() { abort.abort(); },
     async start(controller) {
       let last: unknown;
-      try { last = { data: await work(abort.signal) }; }
+      const live = (now: unknown) => { try { controller.enqueue(encode({ live: now })); } catch { /* the page is gone */ } };
+      try { last = { data: await work(abort.signal, live) }; }
       catch (e) { last = { error: e instanceof Error ? e.message : String(e) }; }
       try { controller.enqueue(encode(last)); controller.close(); } catch { /* the page is gone */ }
     },

@@ -12,10 +12,12 @@ export interface Prefs {
   /** How the person hears that work is done, asks them or stopped, and in which sounds. */
   alerts: "none" | "notification" | "sound" | "both"
   sounds: Sounds
+  /** What the signs mean, under an exported picture. */
+  legend: boolean
 }
 
 const KEY = "noguess-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, alerts: "none", sounds: "classic" }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, alerts: "none", sounds: "classic", legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } } catch { return DEFAULTS } })()
 const shape = () => {

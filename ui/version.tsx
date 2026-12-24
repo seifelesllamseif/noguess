@@ -1,15 +1,16 @@
-import { useMemo, useState } from "react"
-import { Check, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Check, LoaderCircle, X } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, confirmed, fills, research, type Part, type Piece, type Point, type Version } from "@/lib/idea.ts"
-import { Field, Seconds, Wrong } from "@/ui/ask"
+import { PARTS, compare, confirmed, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/lib/idea.ts"
+import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ui/ask"
+import { Face } from "@/ui/avatar"
 import { RING, TURNS } from "@/ui/film/flower.ts"
-import { Petal } from "@/ui/flower"
-import { Globe, ListChecks, Maximize, PencilLine, Search } from "@/ui/icons"
-import { fades, sized, swaps } from "@/ui/motion"
+import { Nomiss, Petal } from "@/ui/flower"
+import { Folder, Globe, ListChecks, Maximize, PencilLine, Search, UserRound } from "@/ui/icons"
+import { fades, grows, pops, sized, swaps } from "@/ui/motion"
 import { Button } from "@/ui/parts/button"
 import { Textarea } from "@/ui/parts/textarea"
-import { begin, doing, quick, run, set, show, useKept, useNow, type Job } from "@/ui/store"
+import { GUEST, answer, begin, bringIn, choose, doing, quick, run, set, show, take, takeBack, useKept, useLive, useNow, type Job } from "@/ui/store"
 import { Swap } from "@/ui/swap"
 import { Tip } from "@/ui/tip"
 
@@ -41,11 +42,11 @@ export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room
 }
 
 /** Not written where it is used: a `ref` that is another one each time would fade the card in again each time. */
-const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
+export const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
 
 /** The version the person is at: what is known of it, and what it says. */
 export function Opened({ v, room, job }: { v: Version; room: Room; job: Job | null }) {
-  const { idea, part, rows } = useNow(), spot = SPOT(room)
+  const { idea, part, rows, from } = useNow(), spot = SPOT(room)
   const close = part ? () => set({ part: null }) : !idea && rows?.length ? () => show(rows[0].id) : null, label = close ? "Close" : "Open"
   return (
     <div data-size={`open${v.id}`} ref={face} style={{ width: room.w }}
@@ -53,8 +54,8 @@ export function Opened({ v, room, job }: { v: Version; room: Room; job: Job | nu
       <div className="pointer-events-none! shrink-0" style={room.stacked ? { height: spot.y + spot.size + 14 } : { width: COLUMN, height: HIGH }} />
       {/* Not `relative`: what goes stays where it was on the card, while what comes finds its own middle. */}
       <div className={cn("min-w-0", room.stacked ? "px-4 pb-5" : "flex-1 self-center py-10 pe-10")}>
-        <div key={idea ? part ?? "text" : "new"} ref={swaps} dir={side(v.text)}>
-          {!idea ? <NewIdea /> : part ? <OnePart v={v} part={part} /> : <Words v={v} job={job} />}
+        <div key={idea ? part ?? "text" : from ? "from" : "new"} ref={swaps} dir={side(v.text)}>
+          {!idea ? from ? <FromNomiss /> : <NewIdea /> : part ? <OnePart v={v} part={part} /> : <Words v={v} job={job} />}
         </div>
       </div>
       {(idea || close) && (
@@ -66,8 +67,8 @@ export function Opened({ v, room, job }: { v: Version; room: Room; job: Job | nu
   )
 }
 
-/** For the `dir` of what is around a text: what belongs to Arabic or Hebrew stands on its side. */
-export const side = (text: string) => /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u.test(text) ? "rtl" : undefined
+/** For the `dir` of what is around a text: what belongs to Arabic or Hebrew stands on its side, also when it starts with a name in other letters. */
+export const side = (text: string) => { const of = (letters: RegExp) => text.match(letters)?.length ?? 0; return of(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g) * 2 > of(/\p{L}/gu) ? "rtl" : undefined }
 export const NAME = "text-[22px] leading-7 font-semibold tracking-tight text-balance wrap-anywhere"
 
 const EDGE = "-mx-px rounded-[0.2em] px-px no-underline"
@@ -81,9 +82,9 @@ function Words({ v, job }: { v: Version; job: Job | null }) {
   const { idea, fresh } = useNow(), before = fresh === v.id ? idea!.versions.find((x) => x.id === v.parent) : undefined
   const pieces = useMemo(() => before && compare(before.text, v.text).filter((p) => p.kind !== "gone"), [before?.text, v.text])
   const web = research(idea!, v), found = web ? web.others.length + web.support.length + web.against.length + web.answers.length : 0
-  const left = (v.sheet?.next.length ?? 0) + idea!.open.length, open = guesses(v)
-  const chip = (tab: "parts" | "next" | "web", icon: React.ReactNode, label: string, n: number) => n > 0 && (
-    <Button variant="outline" size="sm" data-hit onClick={() => set({ tab })}>{icon}{label}<span className="relative text-muted-foreground tabular-nums"><span key={n} ref={swaps} className="block">{n}</span></span></Button>
+  const left = (v.sheet?.next.length ?? 0) + idea!.open.length, open = guesses(v), marks = useLive().at === "next" ? "Picking what to find out next" : doing("read")
+  const chip = (tab: "parts" | "next" | "web" | "heard", icon: React.ReactNode, label: string, n: number) => n > 0 && (
+    <Button variant="outline" size="sm" data-hit onClick={() => set({ tab })}>{icon}{label}<span className="text-muted-foreground"><Rolling n={n} /></span></Button>
   )
   return <>
     <h2 key={idea!.name} ref={swaps} dir="auto" className={cn(NAME, "pe-8")}>{idea!.name}</h2>
@@ -91,9 +92,9 @@ function Words({ v, job }: { v: Version; job: Job | null }) {
     <p dir="auto" className="mt-4 text-[15px] leading-6.5 text-pretty whitespace-pre-line wrap-anywhere">{pieces ? <Marked pieces={pieces} fresh /> : v.text}</p>
     <div className="relative mt-5 min-h-7">
       <div key={job?.what === "read" ? "reading" : v.sheet ? "read" : "not"} ref={swaps} className="flex flex-wrap items-center gap-2 max-sm:gap-1 max-sm:[&_button]:px-2 max-[374px]:[&_svg]:hidden">
-        {job?.what === "read" ? <p role="status" className="flex min-h-7 items-center gap-2 text-sm"><span className="shimmer">{doing("read")}</span><Seconds since={job.since} /></p>
-          : !v.sheet ? <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("read")}><Search />Find the guesses</Button>
-          : <>{chip("parts", <Petal fill={0} className="size-3.5" />, "Guesses", open)}{chip("next", <ListChecks />, "To find out", left)}{chip("web", <Globe />, "Web", found)}</>}
+        {job?.what === "read" ? <p role="status" className="flex min-h-7 items-center gap-2 text-sm"><span key={marks} ref={swaps} className="shimmer">{marks}</span><Seconds since={job.since} /></p>
+          : !v.sheet ? !GUEST && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("read")}><Search />Find the guesses</Button>
+          : <>{chip("parts", <Petal fill={0} className="size-3.5" />, "Guesses", open)}{chip("next", <ListChecks />, "To find out", left)}{chip("web", <Globe />, "Web", found)}{chip("heard", <UserRound />, GUEST ? "Your answers" : "Answers", idea!.heard?.length ?? 0)}</>}
       </div>
     </div>
   </>
@@ -112,39 +113,101 @@ export function Points({ v, part }: { v: Version; part: Part }) {
 }
 
 const MARK = "flex min-h-7 items-center gap-1.5 text-[13px] text-muted-foreground"
-const site = (url: string) => { try { return new URL(url).host.replace(/^www\./, "") } catch { return url } }
+export const site = (url: string) => { try { return new URL(url).host.replace(/^www\./, "") } catch { return url } }
 export const Source = ({ url }: { url: string }) => (
   <a href={url} target="_blank" rel="noreferrer" data-hit className={cn(MARK, "w-fit rounded-md underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50")}><Globe className="size-3.5" />{site(url)}</a>
 )
 
+const LINE = "text-[15px] leading-6 text-pretty wrap-anywhere"
 function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
-  const { job } = useNow(), [writing, setWriting] = useState(false), [text, setText] = useState(""), [why, setWhy] = useState("")
-  const right = point.basis === "said" && confirmed(v, point), guess = point.basis === "guess"
-  const press = () => { setWhy(""); void quick("confirm", { n, text: point.text, on: !right }).catch((e: Error) => setWhy(e.message)) }
+  const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [why, setWhy] = useState(""), sign = useRef<HTMLSpanElement>(null), quite = useRef<HTMLButtonElement>(null)
+  // What was opened gives the focus back.
+  useEffect(() => { if (!writing && document.activeElement === document.body) quite.current?.focus({ preventScroll: true }) }, [writing])
+  const guess = point.basis === "guess", heard = idea!.heard?.filter((h) => h.about === point.text) ?? [], mine = GUEST ? heard[0] : undefined
+  // A guest only says that it is right: it is known once the person took that in.
+  const right = GUEST ? mine?.said === "" : point.basis === "said" && confirmed(v, point), may = GUEST ? guess && !!me?.answers : guess || right
+  const says = guess ? "A guess" : point.by ? GUEST ? "You said" : `${point.by} said` : GUEST ? "Known" : point.from ? "Its map says" : "You said"
+  const failed = (e: Error) => setWhy(e.message)
+  const press = () => {
+    setWhy("")
+    if (!right) pops(sign.current!)
+    void (GUEST ? right ? takeBack(mine!.at) : answer(point.text) : quick("confirm", { n, text: point.text, on: !right })).catch(failed)
+  }
+  const send = async (said: string) => {
+    setWhy("")
+    if (!GUEST) return run("answer", { answers: [{ q: `Is this right? ${point.text}`, said }] })
+    try { await answer(point.text, said); setWriting(false); return true } catch (e) { failed(e as Error); return false }
+  }
   return (
-    <li className="grid gap-1.5">
-      <p dir="auto" className="text-[15px] leading-6 text-pretty wrap-anywhere">{point.text}</p>
-      {writing ? <div className="-mx-1"><Field label="What is it then?" value={text} busy={!!job} onChange={setText} onSend={() => void run("answer", { answers: [{ q: `Is this right? ${point.text}`, said: text.trim() }] })} onAway={() => setWriting(false)} /></div>
-        : point.basis === "found" ? <Source url={point.url!} />
+    <li data-writing={writing || undefined} className="line grid gap-1.5">
+      <InPlace text={mine?.said || point.text} plain={point.text} on={writing} label="What is it then?" busy={!GUEST && !!job} onSend={send} onAway={() => setWriting(false)} />
+      {writing ? null : point.basis === "found" ? <Source url={point.url!} />
         : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={cn(MARK, "relative")}><Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" /><span key={guess ? "guess" : "said"} ref={swaps}>{guess ? "A guess" : "You said"}</span></span>
-            {(guess || right) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>
+            {may && (
               <span className="flex items-center gap-1.5">
-                <Button variant={right ? "default" : "outline"} size="sm" data-hit aria-pressed={right} onClick={press}><Check />That’s right</Button>
-                {guess && <Button ref={fades} variant="ghost" size="sm" data-hit onClick={() => setWriting(true)} className="text-muted-foreground"><PencilLine />Not quite</Button>}
+                <Button variant={right ? "default" : "outline"} size="sm" data-hit aria-pressed={right} onClick={press}><span ref={sign} className="grid"><Check /></span>That’s right</Button>
+                {guess && <span ref={fades} className="flex"><Button ref={quite} variant={mine?.said ? "secondary" : "ghost"} size="sm" data-hit onClick={() => setWriting(true)} className={cn(!mine?.said && "text-muted-foreground")}><PencilLine />Not quite</Button></span>}
               </span>
             )}
+            {!GUEST && <Agreed all={heard.filter((h) => !h.said)} />}
           </div>
         )}
+      {!writing && heard.filter((h) => h.said).map((h) => <Remark key={h.by + h.at} h={h} />)}
       <Wrong>{why}</Wrong>
     </li>
   )
 }
 
+/** A line, which opens where it stands to be put right, with its words in it, and folds back. After Pin UI's Edit Prompt (THIRD-PARTY.md). */
+function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: string; /** What the line says while nobody writes in it. */ plain: string; on: boolean; label: string; busy: boolean; onSend: (said: string) => Promise<boolean>; onAway: () => void }) {
+  // Kept with its line: a new version that comes meanwhile does not take the words along.
+  const [draft, keep] = useKept<string | null>("line-" + plain, null), said = draft ?? text, same = !said.trim() || said.trim() === plain, opened = useRef(false), away = () => { keep(null); onAway() }
+  if (on) opened.current = true
+  return (
+    <div ref={grows} data-hit className={cn("relative -mx-3 -my-2 overflow-clip rounded-xl border border-transparent px-3 py-2 transition-[border-color,background-color,box-shadow] duration-200", on && "border-input bg-background shadow-sm has-[:focus-visible]:border-ring dark:bg-input/30")}>
+      {on ? (
+        <form className="opens" onSubmit={(e) => { e.preventDefault(); if (!same && !busy) void onSend(said.trim()).then((went) => went && keep(null)) }}>
+          <textarea aria-label={label} autoFocus rows={1} dir="auto" value={said} maxLength={2000} onChange={(e) => keep(e.target.value)} onFocus={(e) => e.target.setSelectionRange(said.length, said.length)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
+              if (e.key === "Escape") { e.stopPropagation(); away() }
+            }} className={cn(LINE, "block w-full resize-none field-sizing-content bg-transparent outline-none max-sm:text-base max-sm:leading-6")} />
+          <div className="flex justify-end gap-1.5 pt-2"><Button variant="ghost" size="sm" onClick={away} className="text-muted-foreground">Cancel</Button><Button type="submit" size="sm" disabled={same || busy}>Send</Button></div>
+        </form>
+      ) : <p dir="auto" className={cn(LINE, opened.current && "opens")}>{plain}</p>}
+    </div>
+  )
+}
+
+/** Those who call a guess right: each face lands on it as they say so, and they are counted. After Pin UI's Chat Reactions. */
+function Agreed({ all }: { all: Heard[] }) {
+  if (!all.length) return null
+  const names = all.map((h) => h.by).join(", ")
+  return (
+    <Tip label={names} offset={6}><button ref={fades} type="button" data-hit aria-label={`${names}: that’s right`} onClick={() => set({ tab: "heard" })} className="flex h-7 items-center gap-1.5 rounded-full border bg-muted/60 ps-1 pe-2.5 text-[13px] outline-none transition-colors hover:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+      <span className="flex -space-x-1.5">{all.slice(0, 4).map((h) => <Face key={h.by} name={h.by} face={h.face} className="lands size-5 ring-2 ring-card" />)}</span><Check className="size-3.5" />{all.length > 1 && <Rolling n={all.length} />}
+    </button></Tip>
+  )
+}
+
+/** What someone else says to a line. */
+export const Remark = ({ h }: { h: Heard }) => (
+  <div ref={fades} className="flex items-start gap-2 text-[13px] leading-5"><Face name={h.by} face={h.face} className="lands size-5" /><div className="min-w-0 flex-1 text-pretty wrap-anywhere"><p className="text-muted-foreground">{GUEST ? "You said" : <bdi>{h.by}</bdi>}</p><p dir="auto">{h.said}</p></div></div>
+)
+
 function Nothing({ part }: { part: Part }) {
-  const { job } = useNow(), [text, setText] = useState("")
-  return <div className="grid gap-2"><p className="text-[15px] leading-6 text-muted-foreground"><bdi>Nothing is said about it yet.</bdi></p><div className="-mx-1"><Field label={`${PARTS[part]}, in your own words`} hint="In your own words" focus={false} value={text} busy={!!job} onChange={setText} onSend={() => void run("answer", { answers: [{ q: PARTS[part], said: text.trim() }] })} /></div></div>
+  const { job, idea, me } = useNow(), about = PARTS[part], [text, keep] = useKept("line-" + about, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === about) ?? []
+  const send = () => void (GUEST ? answer(about, text.trim()).then(() => keep(null), (e: Error) => setWhy(e.message)) : run("answer", { answers: [{ q: about, said: text.trim() }] }).then((went) => went && keep(null)))
+  return (
+    <div className="grid gap-2">
+      <p className="text-[15px] leading-6 text-muted-foreground"><bdi>Nothing about it yet</bdi></p>
+      {heard.map((h) => <Remark key={h.by + h.at} h={h} />)}
+      {(!GUEST || me?.answers) && <div className="-mx-1"><Field label={`${about}, in your own words`} hint="In your own words" focus={false} value={text} busy={!GUEST && !!job} onChange={keep} onSend={send} /></div>}
+      <Wrong>{why}</Wrong>
+    </div>
+  )
 }
 
 function NewIdea() {
@@ -160,7 +223,41 @@ function NewIdea() {
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.repeat) e.currentTarget.form!.requestSubmit() }}
         className="mt-4 max-h-80 min-h-36 resize-none overscroll-contain px-3.5 py-3 text-[15px] leading-6.5 md:text-[15px]" />
       <Wrong>{why}</Wrong>
-      <Button type="submit" size="lg" disabled={!text.trim() || busy} className="ms-auto mt-3 flex px-4">Start</Button>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <Button variant="ghost" size="lg" onClick={() => void bringIn()} className="-ms-2 px-2.5 text-muted-foreground"><Nomiss />Bring in from nomiss</Button>
+        <Button type="submit" size="lg" disabled={!text.trim() || busy} className="px-4">Start</Button>
+      </div>
+    </form>
+  )
+}
+
+/** A project that is built already, to think about again: one of those found on this computer, or another folder. */
+function FromNomiss() {
+  const all = useNow().from!, [typed, keep] = useKept("draft-from", "~/"), [types, setTypes] = useState(false), [why, setWhy] = useState(""), [busy, setBusy] = useState(""), gone = useRef(new AbortController())
+  useEffect(() => { gone.current = new AbortController(); return () => gone.current.abort() }, [])
+  const doing = async (what: string, work: () => Promise<void>) => { setBusy(what); setWhy(""); try { await work() } catch (e) { if (!gone.current.signal.aborted) { setWhy((e as Error).message); setBusy("") } } }
+  const bring = (folder: string) => doing(folder, async () => { await take(folder); keep(null) })
+  const pick = () => doing("window", async () => {
+    const got = await choose(gone.current.signal)
+    if (got?.folder) return bring(got.folder)
+    if (!got) setTypes(true)
+    setBusy("")
+  })
+  return (
+    <form data-hit onSubmit={(e) => { e.preventDefault(); if (typed.trim() && !busy) void bring(typed.trim()) }}>
+      <h2 className={NAME}>Which project is it?</h2>
+      {all.length > 0 ? <ul className="goes-on -mx-2 mt-3 grid max-h-66 touch-pan-y max-sm:max-h-[clamp(6.5rem,calc(100dvh-35rem),16.5rem)] grid-cols-1 gap-0.5 overflow-y-auto overscroll-contain">{all.map(({ folder, name }) => (
+        <li key={folder}><button type="button" disabled={!!busy} onClick={() => void bring(folder)} className={cn(ROW, "items-center py-1.5 disabled:opacity-60")}>
+          <span className="grid size-6 shrink-0 place-items-center">{busy === folder ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Nomiss />}</span><span className="grid min-w-0 flex-1"><bdi className="truncate font-medium">{name}</bdi><span className="truncate text-[13px] leading-5 text-muted-foreground">{folder}</span></span>
+        </button></li>
+      ))}</ul> : <p className="mt-3 text-[15px] leading-6 text-pretty text-muted-foreground">No nomiss map on this computer</p>}
+      {types && <div ref={fades} className="mt-3"><Typed focus value={typed} onChange={keep} /></div>}
+      <Wrong>{why}</Wrong>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <Button variant="ghost" size="lg" onClick={() => set({ from: null })} className="-ms-2 px-2.5 text-muted-foreground">Back</Button>
+        {types ? <Button type="submit" size="lg" disabled={!typed.trim() || !!busy} className="px-4"><Nomiss />Bring it in</Button>
+          : <Button variant={all.length ? "outline" : "default"} size="lg" disabled={!!busy} onClick={() => void pick()} className="px-3.5">{busy === "window" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Folder />}{all.length ? "Another folder…" : "Choose a folder…"}</Button>}
+      </div>
     </form>
   )
 }

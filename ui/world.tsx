@@ -9,10 +9,11 @@ import { Go } from "@/ui/go"
 import { Info, Route, Scale } from "@/ui/icons"
 import { fades, leave, sized, still, whenSized } from "@/ui/motion"
 import { place, type Box } from "@/ui/place.ts"
-import { doing, go, grows, set, useNow, type Job } from "@/ui/store"
-import { HIGH, KEYS, Names, Opened, SPOT, side, type Room } from "@/ui/version"
+import { doing, go, grows, run, set, useNow, type Job } from "@/ui/store"
+import { Steps } from "@/ui/timeline"
+import { HIGH, KEYS, Names, Opened, SPOT, face, side, type Room } from "@/ui/version"
 
-const SMALL = 256, BELOW = 44, GAP = 16
+const SMALL = 256, MAKING = 320, BELOW = 44, GAP = 16
 /** As long as a card takes to open: globals.css has it too. */
 const TIME = 480
 
@@ -51,10 +52,11 @@ const lineOut = (line: SVGPathElement | null) => () => {
   })
 }
 
-/** Under way: the card something will be in. */
+/** Under way: the card something will be in, with what the AI does for it. */
 const Making = ({ job, size }: { job: Job; size: string }) => (
-  <div data-size={size} ref={sized} role="status" className="flex w-64 items-start gap-2 py-2.5 ps-10 pe-3 text-sm leading-5">
-    <span className="shimmer min-w-0 flex-1 text-pretty">{doing(job.what)}</span><Seconds since={job.since} />
+  <div data-size={size} ref={face} style={{ width: MAKING }}>
+    <p className="flex items-start gap-2 py-2.5 ps-10 pe-3 text-sm leading-5"><span role="status" className="min-w-0 flex-1 text-pretty">{doing(job.what)}</span><Seconds since={job.since} /></p>
+    <Steps what={job.what} className="px-2.5 pt-0.5 pb-3" />
   </div>
 )
 
@@ -85,10 +87,10 @@ export function World({ room }: { room: Room }) {
   // Side by side they are as high as each other. One that is turned over needs the room its back does.
   const row = across === 1 ? 0 : Math.max(0, ...under.map(high)), highs = under.map((key, i) => Math.max(high(key), row, over.includes(ways[i]?.title) ? high(`back${i}`) : 0))
   const below = !under.length ? 0 : BELOW + (across === 1 ? highs.reduce((sum, h) => sum + h + GAP, -GAP) : Math.max(...highs))
-  const placed = place(cards, (id) => id === at ? { w: room.w, h: high(`open${id}`, 360), below } : { w: SMALL, h: high(String(id)) })
+  const placed = place(cards, (id) => id === at ? { w: room.w, h: high(`open${id}`, 360), below } : { w: id === making ? MAKING : SMALL, h: high(String(id)) })
   const boxes = new Map([...placed].map(([id, b]) => [String(id), b])), mid = placed.get(at)!
   under.reduce((y, key, i) => {
-    const w = looking ? SMALL : wide, h = highs[i]
+    const w = looking ? MAKING : wide, h = highs[i]
     boxes.set(key, { x: mid.x + (looking ? (mid.w - w) / 2 : across === 1 ? 0 : i * (wide + GAP)), y, w, h })
     return across === 1 ? y + h + GAP : y
   }, mid.y + mid.h + BELOW)
@@ -215,7 +217,7 @@ function Way({ way, i, width, busy, known, over, onTurn, onPoint }: { way: Direc
         {children}
       </div>
       <span aria-hidden className="absolute end-4 top-4 text-muted-foreground transition-colors group-hover/way:text-foreground [&_svg]:size-4.5">{sign}</span>
-      <Go n={i} room={width - 34} disabled={busy} className="absolute bottom-4 left-4" />
+      <Go says="Go this way" room={width - 34} disabled={busy} onGo={() => run("take", { n: i })} className="absolute bottom-4 left-4" />
     </div>
   )
   return (

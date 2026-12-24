@@ -3,7 +3,7 @@ import { Check, ChevronLeft, X } from "lucide-react"
 import { Button } from "@/ui/parts/button"
 import { Textarea } from "@/ui/parts/textarea"
 import { cn } from "cn"
-import { smooth, swaps } from "@/ui/motion"
+import { rolls, smooth, swaps } from "@/ui/motion"
 import { Swap } from "@/ui/swap"
 
 /** The one card above the toolbar: what the person wants to change, what they are asked, or what came of it. */
@@ -52,6 +52,13 @@ export function Card({ label, icon, title, at = 0, of = 1, escape, aside, onBack
     </section>
   )
 }
+
+/** Where on this computer a project is, typed: only where there is no window to choose it in. */
+export const Typed = ({ value, onChange, focus }: { value: string; onChange: (value: string) => void; focus?: boolean }) => (
+  <label className="grid gap-1.5"><span className="text-muted-foreground">Folder of the project</span>
+    <input value={value} onChange={(e) => onChange(e.target.value)} autoFocus={focus} spellCheck={false} autoCapitalize="off" autoComplete="off" className="h-10 w-full min-w-0 rounded-lg border bg-transparent px-3 text-[15px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30" />
+  </label>
+)
 
 /** The part of the card that scrolls, so that its header and its buttons stay in reach. One text takes the place of another in it, never over what is around it. */
 export const Body = ({ of, dir, children }: { of: React.Key; dir?: string; children: React.ReactNode }) => (
@@ -112,12 +119,14 @@ export function Field({ label, hint = label, action = "Send", value, focus = tru
 /** The card's last line: quiet ways out at the start, the one thing to do at the end. */
 export const Foot = ({ children }: { children: React.ReactNode }) => <div className="flex shrink-0 flex-wrap items-center gap-2 p-1">{children}</div>
 
-export const Wrong = ({ children }: { children: React.ReactNode }) => (children ? <p role="alert" className="px-2 py-1 text-destructive first-letter:uppercase">{children}</p> : null)
+export const Wrong = ({ children }: { children: React.ReactNode }) => (children ? <p role="alert" className="px-2 py-1 text-destructive wrap-anywhere first-letter:uppercase">{children}</p> : null)
+
+/** A number that counts. */
+export const Rolling = ({ n }: { n: number }) => <span className="relative flex overflow-y-clip tabular-nums"><span key={n} ref={rolls} className="block">{n}</span></span>
 
 /** How long something has been going on. */
 export function Seconds({ since }: { since: number }) {
-  const [, tick] = useState(0)
-  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [])
-  const s = Math.max(0, Math.round((Date.now() - since) / 1000))
-  return <span aria-hidden className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">{s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`}</span>
+  const read = () => Math.max(0, Math.round((Date.now() - since) / 1000)), [s, set] = useState(read)
+  useEffect(() => { const t = setInterval(() => set(read), 250); return () => clearInterval(t) }, [since])
+  return <span aria-hidden className="flex shrink-0 text-xs leading-5 text-muted-foreground">{s >= 60 && <><Rolling n={Math.floor(s / 60)} />m&nbsp;</>}<Rolling n={s % 60} />s</span>
 }

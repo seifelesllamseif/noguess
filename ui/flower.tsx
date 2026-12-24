@@ -15,6 +15,15 @@ export const Mark = () => <>
 </>
 export const Logo = ({ className }: { className?: string }) => <svg aria-hidden viewBox="0 0 48 48" fill="currentColor" className={cn("size-4.5 shrink-0", className)}><Mark /></svg>
 
+const STAR = flower(9)
+/** nomiss's own logo, which ours turns into: a project that is built with it. */
+export const Nomiss = ({ className }: { className?: string }) => (
+  <svg aria-hidden viewBox="0 0 48 48" fill="currentColor" className={cn("size-4.5 shrink-0", className)}>
+    <g transform={`translate(24 ${STAR.y})`}>{STAR.petals.map(({ turn, petal }) => <path key={turn} transform={`rotate(${turn})`} d={path(petal)} />)}</g>
+    <circle cx="24" cy={STAR.dot.y} r={STAR.dot.r} />
+  </svg>
+)
+
 /** How much of a part is known, from 0 to 1; null where nothing is said about it. */
 type Fill = number | null
 

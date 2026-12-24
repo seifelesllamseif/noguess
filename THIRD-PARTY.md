@@ -4,7 +4,10 @@ Kept in this repository, each under its own licence. The packages in `package.js
 
 - Inter, the page's typeface, in `app/fonts`: Copyright 2016 The Inter Project Authors
   (https://github.com/rsms/inter), under the [SIL Open Font License 1.1](app/fonts/Inter-OFL.txt)
-- shadcn/ui, the components in `ui/parts`: Copyright (c) 2023 shadcn, under the MIT licence:
+- shadcn/ui, the components in `ui/parts`: Copyright (c) 2023 shadcn, under the MIT licence below
+- Pin UI (https://www.pinui.xyz), by Rachit Thakur, under the MIT licence below. Written again for this
+  page after its components: Thinking Timeline and Code Stream in `ui/timeline.tsx`, Edit Prompt in
+  `ui/version.tsx`, Chat Reactions in `ui/version.tsx` and `ui/motion.ts`, the cord of its Lamp Switch in `ui/door.tsx`
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

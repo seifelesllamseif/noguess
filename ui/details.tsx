@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, fills, research, type Idea, type Version } from "@/lib/idea.ts"
-import { Field } from "@/ui/ask"
+import { PARTS, compare, fills, research, type Heard, type Idea, type Version } from "@/lib/idea.ts"
+import { Field, Wrong } from "@/ui/ask"
+import { Face } from "@/ui/avatar"
 import { Flower, Logo, Petal } from "@/ui/flower"
 import { Go } from "@/ui/go"
-import { Copy, FileText, Globe, History, ListChecks, PencilLine, Route, Scale, Speech, type Icon } from "@/ui/icons"
-import { grows, swaps } from "@/ui/motion"
+import { Copy, FileText, Globe, History, ListChecks, PencilLine, Route, Scale, Speech, UserRound, type Icon } from "@/ui/icons"
+import { fades, grows, swaps } from "@/ui/motion"
 import { Button } from "@/ui/parts/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/ui/parts/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/parts/dropdown-menu"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/ui/parts/tabs"
 import { Segmented } from "@/ui/settings"
-import { current, go, quick, run, set, useNow, type Tab } from "@/ui/store"
+import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useKept, useNow, type Tab } from "@/ui/store"
 import { Swap } from "@/ui/swap"
 import { Tip } from "@/ui/tip"
-import { KEYS, Marked, Points, Source, guesses, side } from "@/ui/version"
+import { KEYS, Marked, Points, Remark, Source, guesses, side } from "@/ui/version"
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (at: string) => { const d = new Date(at); return `${String(d.getFullYear()).slice(2)} ${MONTH[d.getMonth()]} ${d.getDate()}` }
@@ -29,31 +30,32 @@ const Row = ({ title, children }: { title: ReactNode; children: ReactNode }) => 
 /** What the dialog shows of a version, tab by tab: what it holds, how much that is, and what can be done with all of it. A tab with nothing in it is not there. */
 function useTabs(idea: Idea, v: Version) {
   const { job } = useNow(), web = research(idea, v), found = web ? web.others.length + web.support.length + web.against.length + web.answers.length : 0
-  const next = v.sheet?.next ?? []
+  const next = v.sheet?.next ?? [], heard = idea.heard ?? []
   const tabs: { tab: Tab; label: string; icon: Icon; n?: number; there: boolean; body: () => ReactNode; action?: ReactNode }[] = [
     { tab: "idea", label: "Idea", icon: FileText, there: true, body: () => <p dir="auto" className={TEXT}>{v.text}</p>, action: <CopyIt text={`${idea.name}\n\n${v.text}`} /> },
     { tab: "compare", label: "Compare", icon: History, there: idea.versions.length > 1, body: () => <Compare key={v.id} idea={idea} v={v} /> },
     { tab: "parts", label: "Guesses", icon: ({ className }) => <Petal fill={0} className={className} />, n: guesses(v), there: !!v.sheet, body: () => KEYS.map((part, i) => <Row key={part} title={<><Petal i={i} fill={fills(v.sheet)[i]} />{PARTS[part]}</>}><div className="ps-7.5"><Points v={v} part={part} /></div></Row>) },
     { tab: "next", label: "To find out", icon: ListChecks, n: next.length + idea.open.length, there: next.length + idea.open.length > 0, body: () => <>
-      {next.map((q) => <Ask key={q} q={q} label="What did you find?" />)}
-      {idea.open.map(({ q, how }) => <Ask key={q} q={q} label="Your answer" note={how === "look up" ? <><Globe />Goes along with the next web search</> : undefined} drop />)}
+      {next.map((q) => <Ask key={q} q={q} label={GUEST ? "Your answer" : "What did you find?"} />)}
+      {idea.open.map(({ q, how }) => <Ask key={q} q={q} label="Your answer" note={how === "look up" ? <><Globe />For the next web search</> : undefined} drop />)}
     </> },
     { tab: "ways", label: "Directions", icon: Route, n: v.directions?.length, there: !!v.directions?.length, body: () => v.directions!.map((way, i) => (
       <Row key={way.title} title={way.title}>
         <p dir="auto" className={cn(READ, "max-w-[42rem]")}>{way.text}</p>
         <p className="flex max-w-[42rem] items-start gap-2.5 leading-6 text-muted-foreground"><Scale className="mt-1 size-4 shrink-0" /><span className="sr-only">What it costs: </span><span dir="auto" className="text-pretty">{way.cost}</span></p>
-        <Go n={i} room={256} disabled={!!job} className="mt-1 w-fit" />
+        <Go says="Go this way" onGo={() => run("take", { n: i })} room={256} disabled={!!job} className="mt-1 w-fit" />
       </Row>
     )) },
-    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="text-muted-foreground tabular-nums">{web && day(web.at)}, not checked</span><Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button></>, body: () => web && <>
+    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && day(web.at)}, not checked</span>{!GUEST && <Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button>}</>, body: () => web && <>
       {web.answers.length > 0 && <Row title="What you asked"><Finds list={web.answers.map((f) => ({ ...f, name: f.q }))} /></Row>}
       {web.others.length > 0 && <Row title="What there is already"><Finds list={web.others} /></Row>}
       {web.gap && <Row title="What nobody seems to do yet"><p dir="auto" className={cn(READ, "max-w-[42rem]")}>{web.gap}</p></Row>}
       {web.support.length > 0 && <Row title="Speaks for it"><Finds list={web.support} /></Row>}
       {web.against.length > 0 && <Row title="Speaks against it"><Finds list={web.against} /></Row>}
     </> },
-    { tab: "words", label: "Your words", icon: Speech, there: true, body: () => v.words.map((w, i) => (
-      <div key={i} className="grid gap-1 py-5">{w.asked && <p dir="auto" className="leading-6 text-pretty text-muted-foreground">{w.asked}</p>}<p dir="auto" className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{w.said}</p></div>
+    { tab: "heard", label: GUEST ? "Your answers" : "Answers", icon: UserRound, n: heard.length, there: heard.length > 0, action: !GUEST && <Button disabled={!!job} onClick={() => void hear()}>Work them in</Button>, body: () => heard.map((h) => <Told key={h.by + h.at} h={h} />) },
+    { tab: "words", label: v.words.some((w) => w.by) ? "What was said" : "Your words", icon: Speech, there: !GUEST, body: () => v.words.map((w, i) => (
+      <div key={i} className="grid gap-1 py-5">{w.by && <p className="flex items-center gap-2 leading-6 font-medium"><Face name={w.by} className="size-5" /><bdi>{w.by}</bdi></p>}{w.asked && <p dir="auto" className="leading-6 text-pretty text-muted-foreground">{w.asked}</p>}<p dir="auto" className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{w.said}</p></div>
     )) },
   ]
   return tabs.filter((t) => t.there)
@@ -86,15 +88,36 @@ function Compare({ idea, v }: { idea: Idea; v: Version }) {
   )
 }
 
-/** Something nobody knows yet: what the person says to it goes into the idea. */
+/** Something nobody knows yet: what the person says to it goes into the idea, and what a guest says waits for them. */
 function Ask({ q, label, note, drop }: { q: string; label: string; note?: ReactNode; drop?: boolean }) {
-  const { job } = useNow(), [writing, setWriting] = useState(false), [text, setText] = useState("")
+  const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [text, keep] = useKept("line-" + q, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === q) ?? []
+  const send = () => void (GUEST ? answer(q, text.trim()).then(() => { keep(null); setWriting(false) }, (e: Error) => setWhy(e.message)) : run("answer", { answers: [{ q, said: text.trim() }] }).then((went) => went && keep(null)))
   return (
     <section className="grid gap-2 py-5">
       <p dir="auto" className="max-w-[42rem] text-[15px] leading-6 font-medium text-pretty wrap-anywhere">{q}</p>
       {note && <p className="flex items-center gap-1.5 text-[13px] leading-5 text-muted-foreground [&_svg]:size-3.5">{note}</p>}
-      {writing ? <div className="-mx-1 max-w-[42rem]"><Field label={label} value={text} busy={!!job} onChange={setText} onSend={() => void run("answer", { answers: [{ q, said: text.trim() }] })} onAway={() => setWriting(false)} /></div>
-        : <div className="flex gap-1.5"><Button variant="outline" size="sm" onClick={() => setWriting(true)}><PencilLine /><bdi>{label}</bdi></Button>{drop && <Button variant="ghost" size="sm" onClick={() => void quick("close", { q }).catch((e: Error) => set({ tab: null, wrong: { why: e.message } }))} className="text-muted-foreground">Let it go</Button>}</div>}
+      {heard.map((h) => <Remark key={h.by + h.at} h={h} />)}
+      {writing ? <div className="-mx-1 max-w-[42rem]"><Field label={label} value={text} busy={!GUEST && !!job} onChange={keep} onSend={send} onAway={() => setWriting(false)} /></div>
+        : (!GUEST || me?.answers) && <div className="flex gap-1.5"><Button variant="outline" size="sm" onClick={() => { if (!text && heard[0] && GUEST) keep(heard[0].said); setWriting(true) }}><PencilLine /><bdi>{label}</bdi></Button>{drop && !GUEST && <Button variant="ghost" size="sm" onClick={() => void quick("close", { q }).catch((e: Error) => set({ tab: null, wrong: { why: e.message } }))} className="text-muted-foreground">Let it go</Button>}</div>}
+      <Wrong>{why}</Wrong>
+    </section>
+  )
+}
+
+/** What someone who was shown the idea said: it waits here until the person works it in, or lets it go. */
+function Told({ h }: { h: Heard }) {
+  const [why, setWhy] = useState("")
+  const away = () => void (GUEST ? takeBack(h.at) : quick("unhear", { by: h.by, at: h.at })).catch((e: Error) => setWhy(e.message))
+  return (
+    <section ref={fades} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-5">
+      <Face name={h.by} face={h.face} className="size-7" />
+      {!GUEST && <p className="pt-0.5 leading-6 font-medium"><bdi>{h.by}</bdi></p>}
+      <div className={cn("col-start-2 grid gap-1", GUEST ? "pt-0.5 max-sm:col-span-2" : "col-span-2")}>
+        {h.about && <p dir="auto" className="max-w-[42rem] leading-6 text-pretty wrap-anywhere text-muted-foreground">{h.about}</p>}
+        <p dir={h.said ? "auto" : undefined} className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{h.said || <span className="flex items-center gap-1.5"><Check className="size-4" />That’s right</span>}</p>
+        <Wrong>{why}</Wrong>
+      </div>
+      <Button variant="ghost" size="sm" onClick={away} className={cn("col-start-3 row-start-1 text-muted-foreground", GUEST && "max-sm:col-start-2 max-sm:row-start-2 max-sm:-ms-2.5 max-sm:w-fit")}>{GUEST ? "Take it back" : "Let it go"}</Button>
     </section>
   )
 }
@@ -117,7 +140,7 @@ function Frame({ idea, v, asked }: { idea: Idea; v: Version; asked: Tab }) {
             <DialogDescription className="ps-7.5 leading-6 tabular-nums">{day(v.at)}</DialogDescription>
           </DialogHeader>
         </div>
-        <TabsList className="relative isolate h-auto w-full flex-[1_0_auto] flex-col items-stretch gap-1 bg-transparent p-0 max-sm:flex-none max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto">
+        <TabsList className="relative isolate h-auto w-full flex-[1_0_auto] flex-col items-stretch justify-start gap-1 bg-transparent p-0 max-sm:flex-none max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto">
           {tabs.map(({ tab, label, icon: Sign, n }) => <TabsTrigger key={tab} value={tab} className={cn(NAV, tab === "words" && "sm:mt-auto")}><Sign />{label}{!!n && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{n}</span>}</TabsTrigger>)}
           <TabsIndicator />
         </TabsList>
@@ -138,6 +161,7 @@ const CRUMB = "relative flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 te
 /** In the same place on every tab: which version this is, and the way to any other. */
 function Path({ idea, v }: { idea: Idea; v: Version }) {
   const i = idea.versions.indexOf(v)
+  if (GUEST) return <p className="flex h-11 shrink-0 items-center gap-1.5 border-b bg-popover ps-4 pe-11 text-muted-foreground"><Logo className="size-4" /><bdi className="truncate">{idea.name}</bdi></p>
   return (
     <nav aria-label="Versions" className="flex h-11 shrink-0 items-center gap-0.5 border-b bg-popover ps-4 pe-11 max-sm:ps-3">
       <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground max-sm:hidden"><Logo className="size-4" /><bdi className="truncate">{idea.name}</bdi></span>

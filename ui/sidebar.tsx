@@ -58,7 +58,9 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
 /** Every idea there is, and the way to a new one. */
 function Ideas({ then, onSearch }: { then: (go: () => void) => () => void; onSearch: () => void }) {
   const { rows, idea } = useNow(), [had] = useState(() => new Set(rows?.map((r) => r.id))), list = useRef<HTMLDivElement>(null)
-  useEffect(() => { list.current!.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }) }, [idea?.id])
+  // One that was just started comes into the list after it opened.
+  const listed = rows?.some((r) => r.id === idea?.id)
+  useEffect(() => { list.current!.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }) }, [idea?.id, listed])
   return (
     // Without an idea it takes the room of the versions, once they have gone.
     <nav aria-label="Ideas" className={cn(LIST, "transition-[max-height] duration-300 ease-spring motion-reduce:transition-none", idea ? "max-h-[45%] shrink-0" : "max-h-full delay-100")}>

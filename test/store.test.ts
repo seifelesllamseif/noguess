@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { all, change, create, get } from "../lib/store.ts";
 import { hand } from "../lib/handover.ts";
 import { isOwnPage } from "../lib/own.ts";
-import { ask, extractJson, reason } from "../lib/run.ts";
+import { ask, extractJson, reason, sofar } from "../lib/run.ts";
 
 process.env.IDEAS_DIR = await mkdtemp(join(tmpdir(), "ideas-"));
 
@@ -64,13 +64,32 @@ test("only this app's own page may call it", () => {
 test("a failed agent says why, and can be stopped", async () => {
   assert.equal(reason("", "banner\n-----\nERROR: out of credits", "claude", 1), "claude: out of credits");
   assert.equal(reason("", "", "claude", 127), "claude exited 127");
+  const npm = (...lines: string[]) => reason([...lines, "A complete log of this run can be found in: /tmp/x.log"].map((l) => `npm error ${l}`).join("\n"), "", "npm", 1);
+  assert.equal(npm("code EACCES", "syscall mkdir", "errno -13", "Error: EACCES: permission denied, mkdir '/usr/lib/node_modules/nomiss'"), "npm: EACCES: permission denied, mkdir '/usr/lib/node_modules/nomiss'");
+  assert.equal(npm("code ENOTFOUND", "errno ENOTFOUND", "network request to https://registry.npmjs.org/nomiss failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org"), "npm: request to https://registry.npmjs.org/nomiss failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org");
   assert.deepEqual(extractJson('Here:\n```json\n{"a":1}\n```'), { a: 1 });
-  assert.throws(() => extractJson('{"a":'), /Nothing was changed/);
+  assert.throws(() => extractJson('{"a":'), /not readable/);
   process.env.CLAUDE_BIN = "/nowhere/claude";
   await assert.rejects(ask("s", "p"), /not installed/);
   const slow = join(process.env.IDEAS_DIR!, "slow.sh");
   await writeFile(slow, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
   process.env.CLAUDE_BIN = slow;
   const stop = new AbortController(); setTimeout(() => stop.abort(), 100);
-  await assert.rejects(ask("s", "p", stop.signal), /cancelled/);
+  await assert.rejects(ask("s", "p", { signal: stop.signal }), /cancelled/);
+});
+
+test("an answer can be read while it is written, and never says what it does not", () => {
+  const whole = { title: "Only \"tools\"", lang: "ar", text: "A list, with {a brace},\na line, \\ and é 🔧 الأدوات.", points: [{ part: "what", replaces: null, basis: "guess" }, { n: 12, on: true }], next: ["Ask, twice."] };
+  for (const json of [JSON.stringify(whole), JSON.stringify(whole, null, 2), "Here it is:\n```json\n" + JSON.stringify(whole).replace(/[^ -~]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"))]) {
+    let seen = 0;
+    for (let i = 0; i <= json.length; i++) {
+      const now = sofar(json.slice(0, i));
+      if (!now) continue;
+      const text: string = now.text ?? "";
+      assert.ok(whole.text.startsWith(text) && text.length >= seen, `${JSON.stringify(text)} at ${i}`);
+      seen = text.length;
+      for (const p of now.points ?? []) if (p.basis) assert.ok("guess".startsWith(p.basis));
+    }
+    assert.deepEqual(sofar(json.replace(/`+$/, "")), whole);
+  }
 });

@@ -2,9 +2,7 @@ import { useRef } from "react"
 import { ArrowRight } from "lucide-react"
 import { cn } from "cn"
 import { still } from "@/ui/motion"
-import { run } from "@/ui/store"
 
-const SAYS = "Go this way"
 /** Where it lets go: the hand is at the end of the way by then, and the handle jumps to it. */
 const GIVES = 0.75
 /** A spring's way home, from the speed it was let go with. */
@@ -18,12 +16,13 @@ function spring(speed: number, stiff: number, damp: number, duration: number): K
 }
 
 /**
- * Takes a direction: a handle to pull along its way. The further, the harder it pulls back, and a tag leans on its string
- * (`--pull` and `--lean` in globals.css, from 0 to 1). Let go too early, it is home again. A click or Enter has it run by itself.
+ * Goes somewhere: a handle to pull along its way. The further, the harder it pulls back, and a tag leans on its string
+ * (`--pull` and `--lean` in globals.css, from 0 to 1). Let go too early, it is home again, and so it is when `onGo` says that it did
+ * not go. A click or Enter has it run by itself.
  */
-export function Go({ n, room, disabled, className }: { n: number; room: number; disabled: boolean; className?: string }) {
+export function Go({ says, room, tall = 28, shown, disabled, onGo, className }: { says: string; room: number; tall?: number; /** Its way, before a hand is near. */ shown?: boolean; disabled: boolean; onGo: () => Promise<boolean>; className?: string }) {
   const ref = useRef<HTMLButtonElement>(null), hand = useRef<{ from: number; far: number; x: number; at: number; speed: number }>(undefined), pulled = useRef(false)
-  const on = () => ref.current!.closest<HTMLElement>(".way") ?? ref.current!
+  const on = () => ref.current!.closest<HTMLElement>(".way, .hung") ?? ref.current!
   const now = (what: string) => Number(getComputedStyle(on()).getPropertyValue(what))
   /** Both go to `to` from where they are, each in its own time, and stay there. With no time given the handle is just there, and the tag comes after. */
   const move = (to: number, pull?: KeyframeAnimationOptions, lean = pull ?? { duration: 120, easing: "ease-out" }, then?: () => void) => {
@@ -47,7 +46,7 @@ export function Go({ n, room, disabled, className }: { n: number; room: number; 
     move(1, { duration: 150 + 330 * (1 - now("--pull")), easing: "cubic-bezier(0.45, 0, 0.2, 1)" }, undefined, () => {
       if (!el.isConnected || el.closest(".leaving")) return // its version was left meanwhile
       navigator.vibrate?.(10)
-      void run("take", { n }).then((went) => { if (!went && el.isConnected) { delete el.dataset.went; home() } })
+      void onGo().then((went) => { if (!went && el.isConnected) { delete el.dataset.went; home() } })
     })
   }
   const up = (e: React.PointerEvent) => {
@@ -62,13 +61,13 @@ export function Go({ n, room, disabled, className }: { n: number; room: number; 
     setTimeout(() => { pulled.current = false }) // by then the click that comes with it has passed
   }
   return (
-    <button ref={ref} type="button" disabled={disabled} dir="ltr" style={{ "--room": room + "px" } as React.CSSProperties}
+    <button ref={ref} type="button" disabled={disabled} dir="ltr" data-shown={shown || undefined} style={{ "--room": room + "px", "--tall": tall + "px" } as React.CSSProperties}
       onClick={() => { if (!pulled.current) end() }}
       onPointerDown={(e) => {
         if (e.button || ref.current!.dataset.went) return
         e.currentTarget.setPointerCapture(e.pointerId)
         ref.current!.dataset.held = ""
-        const far = (room - 28) * (on().getBoundingClientRect().width / on().offsetWidth) // of the hand, for all of the way, as it is on the screen
+        const far = (room - tall) * (on().getBoundingClientRect().width / on().offsetWidth) // of the hand, for all of the way, as it is on the screen
         hand.current = { from: e.clientX - Math.atanh(Math.max(0, now("--pull"))) * far, far, x: e.clientX, at: performance.now(), speed: 0 }
       }}
       onPointerMove={(e) => {
@@ -82,10 +81,10 @@ export function Go({ n, room, disabled, className }: { n: number; room: number; 
         if (to > GIVES) { hand.current = undefined; end() }
       }}
       onPointerUp={up} onPointerCancel={up}
-      className={cn("pull pointer-events-auto relative h-7 touch-pan-y rounded-md ps-9 pe-1.5 text-[13px] font-medium whitespace-nowrap outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50", className)}>
-      {SAYS}
+      className={cn("pull pointer-events-auto relative h-(--tall) touch-pan-y rounded-md ps-[calc(var(--tall)+0.5rem)] pe-1.5 text-[13px] font-medium whitespace-nowrap outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50", className)}>
+      {says}
       <span aria-hidden className="road" />
-      <span aria-hidden data-says={SAYS} className="ink bg-primary ps-9 text-start leading-7 text-primary-foreground before:content-[attr(data-says)]"><ArrowRight /></span>
+      <span aria-hidden data-says={says} className="ink bg-primary ps-[calc(var(--tall)+0.5rem)] text-start leading-(--tall) text-primary-foreground before:content-[attr(data-says)]"><ArrowRight /></span>
     </button>
   )
 }

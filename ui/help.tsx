@@ -11,14 +11,14 @@ import { MOD, SHIFT, Tip } from "@/ui/tip"
 
 const TAB = "h-full bg-transparent! data-active:border-transparent! data-active:shadow-none!"
 const PANEL = "px-1 pb-1 transition-[opacity,visibility] duration-200 ease-in-out not-[[hidden]]:delay-150 [&[hidden]]:invisible [&[hidden]]:opacity-0"
-const STANDS: Record<State, string> = { shaping: "You are still thinking it through.", parked: "It waits for another time.", dropped: "You let it go. It is still here.", building: "It is being built." }
+const STANDS: Record<State, string> = { shaping: "Not settled yet", parked: "For another time", dropped: "Let go, but kept", building: "Being built" }
 const DASHED = <svg viewBox="0 0 20 14" className="h-3.5 w-5 fill-none stroke-current"><rect x="0.7" y="0.7" width="18.6" height="12.6" rx="3" strokeDasharray="3 2.4" strokeWidth="1.3" /></svg>
 
 const MARKS: [sign: ReactNode, name: string, means: string][] = [
-  [<Petal key="1" fill={1} />, "Known", "You said it, or a page on the web does."],
-  [<Petal key="2" fill={0} />, "A guess", "Nobody has said so yet."],
-  [<Petal key="3" fill={null} />, "Not said", "Nothing is said about it yet."],
-  [DASHED, "A direction", "Where the idea could go. It is no version yet."],
+  [<Petal key="1" fill={1} />, "Known", "Somebody said so"],
+  [<Petal key="2" fill={0} />, "A guess", "Nobody said so yet"],
+  [<Petal key="3" fill={null} />, "Not said", "Nothing about it yet"],
+  [DASHED, "A direction", "A way it could go"],
   ...(Object.keys(STATES) as State[]).map((s): [ReactNode, string, string] => { const Sign = OF_STATE[s]; return [<Sign key={s} />, STATES[s], STANDS[s]] }),
 ]
 const KEYS: [string, ...string[][]][] = [
@@ -28,7 +28,7 @@ const KEYS: [string, ...string[][]][] = [
   ["Move the map", ["Scroll"], ["Drag"]],
   ["Zoom", [MOD, "Scroll"], ["+"], ["−"]],
   ["See everything", [SHIFT, "1"]],
-  ["Go to this version", [SHIFT, "2"]],
+  ["This version", [SHIFT, "2"]],
   ["Zoom to 100%", [SHIFT, "0"]],
   ["Close", ["Esc"]],
   ["Sidebar", [MOD, "B"]],
@@ -50,7 +50,7 @@ export function Help() {
           {/* Both in one place, so the panel is as high for the one as for the other. */}
           <div className="stacked grid *:col-start-1 *:row-start-1">
             <TabsContent value="marks" keepMounted className={PANEL}>
-              <dl className="grid grid-cols-[auto_auto_1fr] items-start gap-x-3 gap-y-2.5 text-[13px] leading-5">
+              <dl className="grid grid-cols-[auto_auto_1fr] items-start gap-x-3 gap-y-4 text-[13px] leading-5">
                 {MARKS.map(([sign, name, means]) => (
                   <div key={name} className="contents"><span aria-hidden className="grid h-5 w-5 place-items-center">{sign}</span><dt className="font-medium whitespace-nowrap">{name}</dt><dd className="text-pretty text-muted-foreground">{means}</dd></div>
                 ))}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lanes, compare, confirm, confirmed, fills, grow, research, settle, type Idea, type Research, type Version } from "../lib/idea.ts";
+import { MAPPED, lanes, compare, confirm, confirmed, fills, grow, research, rework, settle, type Idea, type Point, type Research, type Version } from "../lib/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -25,6 +25,23 @@ test("a point is found only when the research has its link", () => {
 test("what is not a point is left out", () => {
   assert.deepEqual(settle({ points: [null, { part: "score", text: "9/10" }, { part: "who", text: " " }], next: "x" }, []), { points: [], next: [] });
   assert.deepEqual(settle(null, []), { points: [], next: [] });
+});
+
+test("what only the map said is not the person's own words", () => {
+  const words = [{ asked: MAPPED, said: "Socks vanish\nPets wear them" }, { said: "cats wear them" }], from = (quote: string) => settle({ points: [{ part: "who", text: "x", basis: "said", quote }] }, words).points[0].from;
+  assert.equal(from("Socks vanish"), "map");
+  assert.equal(from("wear them"), undefined, "said by both is said by the person");
+});
+
+test("news changes only the points it is about", () => {
+  const before: Point[] = [{ part: "who", text: "Students", basis: "said" }, { part: "why", text: "It is near", basis: "found", url: "https://a.example/" }, { part: "risk", text: "They come back", basis: "guess" }, { part: "what", text: "An app", basis: "guess" }];
+  const words = [{ said: "for nurses, not students" }], now = (raw: object) => rework(before, raw, words, found).points;
+  assert.deepEqual(now({ points: [] }), before);
+  assert.deepEqual(now({ points: [{ replaces: 1, part: "who", text: "Nurses", basis: "said", quote: "for nurses" }, { replaces: null, part: "why", text: "It is cheap", basis: "said" }], gone: [3, 99, "x"] }),
+    [{ part: "who", text: "Nurses", basis: "said" }, before[1], before[3], { part: "why", text: "It is cheap", basis: "guess" }]);
+  assert.deepEqual(now({ points: [{ part: "who", text: "students.", basis: "guess" }, { part: "risk", text: "They come back", basis: "found", url: "https://a.example/" }, { replaces: 4, part: "nothing", text: "x" }] }),
+    [before[0], before[1], { ...before[2], basis: "found", url: "https://a.example/" }, before[3]], "said again it is no less known, and what is no point takes nobody's place");
+  assert.deepEqual(rework([], { points: [{ part: "who", text: "Nurses", basis: "guess" }] }, []).points.length, 1);
 });
 
 test("a version grows out of any earlier one, and both stay", () => {

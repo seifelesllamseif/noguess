@@ -1,13 +1,12 @@
 import { useRef, useState } from "react"
 import { Check, ChevronRight } from "lucide-react"
 import { cn } from "cn"
-import { fills, research, type Idea, type Version } from "@/lib/idea.ts"
-import { Ask, Body, Card, Choices, Field, Foot, ROW, Seconds } from "@/ui/ask"
-import { Flower } from "@/ui/flower"
+import { research, type Idea, type Version } from "@/lib/idea.ts"
+import { Ask, Body, Card, Choices, Field, Foot, ROW } from "@/ui/ask"
 import { CircleAlert, CircleHelp, Globe, PencilLine, RefreshCw } from "@/ui/icons"
-import { smooth } from "@/ui/motion"
 import { Button } from "@/ui/parts/button"
-import { current, doing, grows, run, set, show, useKept, useNow, type Job } from "@/ui/store"
+import { current, grows, run, set, show, useKept, useNow } from "@/ui/store"
+import { Strip } from "@/ui/timeline"
 import { Tip } from "@/ui/tip"
 import { side } from "@/ui/version"
 
@@ -24,16 +23,6 @@ export function Above() {
   if (card === "change") return <Change key={idea.id} idea={idea} v={v} />
   if (card === "questions" && v.questions?.length) return <Questions key={idea.id + v.id + v.questions[0].q} idea={idea} v={v} questions={v.questions} />
   return card === "found" ? <Found idea={idea} v={v} /> : null
-}
-
-/** On the toolbar while something is looked for whose place is not on the map, or out of view there. */
-function Strip({ job, elsewhere }: { job: Job; elsewhere: boolean }) {
-  return (
-    <div ref={smooth} role="status" className="card-in mb-2 flex min-h-9 w-max max-w-(--room) items-center gap-2.5 self-center overflow-clip rounded-xl border bg-popover px-3 py-1.5 text-sm shadow-md">
-      <Flower fills={fills()} working />
-      <span className="shimmer min-w-0 truncate">{doing(job.what)}{elsewhere && `, for ${job.idea.name}`}</span><Seconds since={job.since} />
-    </div>
-  )
 }
 
 /** The person says what they would change. What they wrote stays until it is worked in. */
