@@ -29,7 +29,7 @@ const raw = into ? { lang: into, lines: Object.fromEntries(Object.entries(lines)
   : shape.includes('"title"') ? { title: "Only tools", change: "It starts with tools only.", name, text: "Neighbours in one building lend each other tools, and nothing else.", ...sheet } : { name, ...sheet };
 const slowly = said.includes("SLOWLY"), text = JSON.stringify(raw), out = (...all) => console.log(all.map((e) => JSON.stringify(e)).join("\\n")), event = (event) => ({ type: "stream_event", event });
 const search = (id, query) => ({ type: "assistant", message: { content: [{ type: "tool_use", id, input: { query } }] } }), found = (tool_use_id, all) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id, content: all.map((n) => "https://" + n + ".example/a").join(" ") }] } });
-if (raw.others) out(search("a", "tools lent between neighbours"), found("a", ["one", "two", "three", "four", "five"]), search("b", "why lending apps failed"), ...(slowly ? [] : [found("b", ["one"])]));
+if (raw.others) out(search("a", "tools lent between neighbours"), search("b", "why lending apps failed"), search("c", "what a shared shed costs"), found("a", ["one", "two", "three", "four", "five"]), ...(slowly ? [] : [found("b", ["one"]), found("c", ["one"])]));
 const words = text.match(/\\S+\\s*/g), much = !slowly ? words.length : raw.others ? 0 : words.length / 2;
 if (process.argv.includes("--include-partial-messages")) out(event({ type: "message_start" }), ...words.slice(0, much).map((text) => event({ type: "content_block_delta", delta: { type: "text_delta", text } })));
 setTimeout(() => out({ type: "result", result: text }), slowly ? 60000 : 300);
@@ -158,7 +158,10 @@ async function clean(page, screen, part) {
     html.toggleAttribute("data-glass", had);
     return found.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message ?? ""}`));
   }, [part, glass]);
-  assert.deepEqual([...await run(true), ...await run(false)], [], screen);
+  // Without the glass a panel is another colour, at once and not over a moment.
+  const calm = await page.addStyleTag({ content: "* { transition: none !important }" }), wrong = [...await run(true), ...await run(false)];
+  await calm.evaluate((e) => e.remove());
+  assert.deepEqual(wrong, [], screen);
 }
 
 /** Axe cannot see what is behind the words on glass, so that is measured: each word against the lightest and the darkest of what a picture without the words shows there. */
@@ -920,7 +923,16 @@ async function watching() {
   await above.getByText("tools lent between neighbours").waitFor();
   assert.deepEqual(await chips.allInnerTexts(), ["one.example", "two.example", "three.example", "2 more"]);
   assert.ok(await above.locator(".bone").count(), "a search that is still on has no room for its pages");
-  assert.equal(await above.getByRole("status").innerText(), "Searching the web: why lending apps failed");
+  assert.equal(await above.getByRole("status").innerText(), "Searching the web: what a shared shed costs");
+  // Searches go on beside each other: what is answered has its tick, whichever it is, and the time it took stands still.
+  const signs = () => above.locator(".step").evaluateAll((all) => all.map((e) => [e.querySelector("[dir]").innerText, "on" in e.dataset, [...e.querySelectorAll(".signs > *")].findIndex((s) => "seen" in s.dataset)]));
+  assert.deepEqual(await signs(), [["Thinking of what to look for", false, 1], ["tools lent between neighbours", false, 2], ["why lending apps failed", true, 0], ["what a shared shed costs", true, 0]]);
+  const times = above.locator(".step .tabular-nums"), [took, ...since] = await times.allInnerTexts();
+  await page.waitForFunction((since) => [...document.querySelectorAll("#above .step[data-on] .tabular-nums")].every((e, i) => e.innerText !== since[i]), since).catch(() => assert.fail("the time of a search that is still on stands still"));
+  assert.equal((await times.allInnerTexts())[0], took, "the time of a search that is done goes on");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  assert.deepEqual(await page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === "running" && a.effect.target.closest(".signs")).map((a) => "seen" in a.effect.target.closest(".signs > *").dataset))]), [true], "a sign that is not seen moves, or none does");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await button(page, "2 more").click();
   assert.equal(await chips.count(), 5);
   // Folded away it stays that way, for the next one too.
@@ -939,6 +951,11 @@ async function watching() {
   assert.doesNotMatch(await card.innerText(), /known|a guess/i, "it says what is known before it is looked at");
   await button(page, "Stop").click();
   await card.waitFor({ state: "detached" });
+  // While the guesses are found, the flower shows which part it is at.
+  await rewrite(page, "watching", (v) => { delete v.sheet; });
+  await button(page, "Find the guesses").click();
+  await page.locator(".node .flower [data-lit]").waitFor();
+  assert.equal(await page.locator(".node .flower [data-lit]").count(), 1);
 }
 
 /** A guess is put right where it stands: its words stay in their place, there is something to send once they are other words, and they are there again after a new page. */

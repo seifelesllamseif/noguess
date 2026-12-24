@@ -229,15 +229,53 @@
 .leaving, .leaving * { animation: none !important; }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step .rail svg, .chip, .word, .bone::after, .lands, .opens, .opens > * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect { transition: none !important; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
+@media (prefers-reduced-motion: reduce) { .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
 
 /* What the AI does, step by step on one rail (ui/timeline.tsx), and a line that is edited where it stands (ui/version.tsx). After Pin UI (THIRD-PARTY.md). */
 .step { position: relative; animation: rises 0.24s var(--ease-soft) both; }
 @keyframes rises { from { opacity: 0; transform: translateY(4px); } }
-.step:not(:last-child)::before { content: ""; position: absolute; top: 1.5rem; bottom: 0.25rem; inset-inline-start: calc(0.75rem - 0.5px); width: 1px; background: var(--border); }
-.step[data-on] .rail .leaf { animation: breathe 1.7s ease-in-out infinite; }
-.step[data-on] .rail .drawn { animation: looks 1.3s ease-in-out infinite; }
-@keyframes looks { 33% { rotate: -14deg; scale: 1.04; } 66% { rotate: 10deg; scale: 1.04; } }
+/* The rail comes down to the next one. What hangs on it has a branch: light runs down it while that goes on, then it stays in the colour of its tick. */
+.step:not(:last-child)::before { content: ""; position: absolute; top: 1.3125rem; bottom: 0.125rem; inset-inline-start: calc(0.75rem - 0.5px); width: 1px; background: var(--border); animation: string 0.3s var(--ease-soft); }
+.step.hangs:not(:last-child)::before { top: 0; }
+.step:has(+ .hangs)::before { bottom: 0; }
+.branch { position: absolute; top: 0; inset-inline-start: 0; width: 1.5rem; height: 1.25rem; overflow: visible; fill: none; stroke: color-mix(in oklab, var(--muted-foreground) 55%, transparent); stroke-width: 1.25; transition: stroke 0.4s ease-out; }
+.branch > :first-child { stroke-dasharray: 1; animation: draws 0.4s var(--ease-soft) both; }
+.branch > :last-child { stroke: var(--foreground); stroke-dasharray: 0.4 1.6; opacity: 0; transition: opacity 0.2s; animation: runs-down 1.2s linear infinite; }
+@keyframes runs-down { from { stroke-dashoffset: 0.4; } to { stroke-dashoffset: -1; } }
+.step[data-on] > .branch > :last-child { opacity: 1; }
+.step:not([data-on]) > .branch { stroke: var(--success); }
+.step[data-none] > .branch { stroke: var(--warning); }
+/* The signs of a step. The next one comes out of the middle of the last, which stops where it is. */
+.signs > * { --plays: paused; position: relative; grid-area: 1 / 1; opacity: 0; scale: 0.3; filter: blur(3px); transition: opacity 0.2s ease-out, filter 0.2s ease-out, scale 0.5s var(--ease-swing); }
+.signs > [data-seen] { --plays: running; opacity: 1; scale: 1; filter: none; }
+/* A tick lands first and is drawn then, and a ring goes out from it. */
+.signs [data-m="tick"] { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.28s var(--ease-soft) 0.16s; }
+.signs > [data-seen] [data-m="tick"] { stroke-dashoffset: 0; }
+.signs > :last-child::after { content: ""; position: absolute; inset: 2px; border: 1.5px solid currentColor; border-radius: 50%; opacity: 0.7; }
+.signs > [data-seen]:last-child::after { opacity: 0; scale: 2; transition: opacity 0.5s ease-out 0.06s, scale 0.5s var(--ease-soft) 0.06s; }
+/* Thinking is wound up like a clock, looking goes round, and lines are read, written and ticked off, again and again. */
+.signs [data-m="ratchet"] { animation: ratchet 0.9s var(--ease-swing) infinite var(--plays); }
+@keyframes ratchet { to { rotate: 120deg; } }
+.signs [data-m="beat"] { animation: beats 0.9s ease-out infinite var(--plays); }
+@keyframes beats { 14% { scale: 1.4; } 60% { scale: 1; } }
+.signs .looks { animation: orbit 1.5s linear infinite var(--plays); }
+@keyframes orbit { from { transform: rotate(0) translate(1.75px) rotate(0); } to { transform: rotate(1turn) translate(1.75px) rotate(-1turn); } }
+.signs [data-m="line"] { stroke-dasharray: 1; animation: reads 1.9s ease-in-out infinite var(--plays); }
+.signs [data-m="line"] + [data-m="line"] { animation-delay: 0.17s; }
+.signs [data-m="line"] + [data-m="line"] + [data-m="line"] { animation-delay: 0.34s; }
+@keyframes reads { 0% { stroke-dashoffset: 1; } 30%, 62% { stroke-dashoffset: 0; } 92%, 100% { stroke-dashoffset: -1; } }
+.signs [data-m="pen"] { animation: pen 1.6s ease-in-out infinite var(--plays); }
+@keyframes pen { 72% { translate: 7.6px 0; } 86% { translate: 3.4px -2.4px; } }
+.signs [data-m="scribble"] { animation: scribbles 0.16s ease-in-out infinite alternate var(--plays); }
+@keyframes scribbles { to { translate: 0 -1.1px; rotate: -4deg; } }
+.signs [data-m="ink"] { stroke-dasharray: 1; animation: ink 1.6s ease-in-out infinite var(--plays); }
+@keyframes ink { 0% { stroke-dashoffset: 1; opacity: 1; } 72% { stroke-dashoffset: 0; opacity: 1; } 95%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.signs [data-m="draw"] { stroke-dasharray: 1; animation: again 1.7s ease-in-out infinite var(--plays); }
+@keyframes again { 0% { stroke-dashoffset: 1; } 45%, 82% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.signs [data-m="grow"] { animation: swells 1.7s ease-in-out infinite var(--plays); }
+@keyframes swells { 45% { scale: 0.72; } 62% { scale: 1.12; } }
+.signs [data-m="wave"] { animation: wags 1.4s ease-in-out infinite var(--plays); }
+@keyframes wags { 25% { rotate: -14deg; } 60% { rotate: 11deg; } }
 .bone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right in oklab, transparent, color-mix(in oklab, var(--foreground) 9%, transparent), transparent); translate: -100% 0; animation: sweep 1.3s linear calc(var(--i) * 70ms) infinite; }
 @keyframes sweep { to { translate: 100% 0; } }
 /* One after the other, ever sooner. */

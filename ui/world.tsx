@@ -9,7 +9,7 @@ import { Go } from "@/ui/go"
 import { Info, Route, Scale } from "@/ui/icons"
 import { fades, leave, sized, still, whenSized } from "@/ui/motion"
 import { place, type Box } from "@/ui/place.ts"
-import { doing, go, grows, run, set, tie, tied, useNow, type Job } from "@/ui/store"
+import { doing, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/ui/store"
 import { ties, type Ends } from "@/ui/ties"
 import { Steps } from "@/ui/timeline"
 import { HIGH, KEYS, Names, Opened, SPOT, face, side, type Room } from "@/ui/version"
@@ -71,6 +71,8 @@ export function World({ room }: { room: Room }) {
   const mine = job && job.idea.id === idea?.id ? job : null
   const making = mine && grows(mine.what) ? Math.max(...versions.map((v) => v.id)) + 1 : 0
   const cards: { id: number; parent: number | null }[] = making ? [...versions, { id: making, parent: mine!.v }] : versions
+  /** The part whose guesses it finds just now. */
+  const reading = usePart(mine?.what === "read" && mine.v === at)
   // On a phone the toolbar says what is looked for, and a card does not need the room of what hangs under it.
   const phone = innerWidth < 640, turning = mine?.what === "turn" && mine.v === at, looking = turning && !phone
   const ways = turning || mine?.what === "take" || card === "questions" && !phone ? [] : here.directions ?? []
@@ -138,7 +140,7 @@ export function World({ room }: { room: Room }) {
   // What had the focus was the small card, which is open now.
   useEffect(() => { if (document.activeElement?.matches("[data-small]") && document.activeElement.closest(`[id='n:${at}']`)) el(String(at)).focus({ preventScroll: true }) }, [at])
 
-  const pick = (p: Part) => set({ part: part === p ? null : p }), lit = part ? [KEYS.indexOf(part)] : about
+  const pick = (p: Part) => set({ part: part === p ? null : p }), lit = part ? [KEYS.indexOf(part)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
   // In the middle beside a long text: it stays where it is on the screen when the text does not.
   const spot = SPOT(room), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (

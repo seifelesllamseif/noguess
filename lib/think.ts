@@ -83,9 +83,10 @@ At most five in each list.`, `${data(v)}\n\nLOOK UP too:\n<data>\n${asked.map((q
 }
 
 /** How far an answer is, for the page: only what is shown again when it is there, never which guess is said to be known. */
-export type Live = { searched: Seen["searched"]; /** What is being written. */ at: string; text: string; /** What is asked, or which ways there are. */ names: string[] };
+export type Live = { searched: Seen["searched"]; /** What is being written. */ at: string; text: string; /** What is asked, or which ways there are. */ names: string[]; /** The part it is at. */ part?: Part };
 export const live = ({ searched, wrote }: Seen): Live => ({ searched, at: Object.keys(wrote ?? {}).at(-1) ?? "", text: text(wrote?.text),
-  names: [...list(wrote?.questions).map((q) => text(q?.q)), ...list(wrote?.directions).map((d) => text(d?.title))].filter(Boolean) });
+  names: [...list(wrote?.questions).map((q) => text(q?.q)), ...list(wrote?.directions).map((d) => text(d?.title))].filter(Boolean),
+  part: list(wrote?.points).map((p) => p?.part).findLast((p) => Object.hasOwn(PARTS, p)) });
 
 const PART = 2000;
 /** The next of what an export has to say in a language: what one sees of it first, then the rest, in parts at the same time.

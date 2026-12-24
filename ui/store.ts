@@ -73,12 +73,21 @@ export const tied = (): Record<string, Kept> => JSON.parse(localStorage.getItem(
 export const tie = (key: string, as?: Kept) => localStorage.setItem(`noguess-ties-${now.idea?.id}`, JSON.stringify({ ...tied(), [key]: as }))
 
 // Apart from all else: it changes many times a second, and only what shows it is drawn again.
-const NONE: Live = { searched: [], at: "", text: "", names: [] }
+/** One search, and how long it took. */
+export type Search = Live["searched"][number] & { since: number; took?: number }
+const NONE = { searched: [] as Search[], at: "", text: "", names: [] as string[], part: undefined as Part | undefined }
 let live = NONE
 const seeing = new Set<() => void>()
-const see = (now: Live) => { live = now; seeing.forEach((l) => l()) }
+const see = ({ searched, ...now }: Live) => {
+  const at = performance.now()
+  live = { ...NONE, ...now, searched: searched.map((s, i) => { const { since = at, took } = live.searched[i] ?? {}; return { ...s, since, took: took ?? (s.pages ? at - since : undefined) } }) }
+  seeing.forEach((l) => l())
+}
+const follow = (l: () => void) => { seeing.add(l); return () => { seeing.delete(l) } }
 /** What the AI is doing right now: what it searched for, and what it wrote so far. */
-export const useLive = () => useSyncExternalStore((l) => (seeing.add(l), () => { seeing.delete(l) }), () => live)
+export const useLive = () => useSyncExternalStore(follow, () => live)
+/** The part of the idea it is at. */
+export const usePart = (on = true) => useSyncExternalStore(follow, () => on ? live.part : undefined)
 
 const KEY = "noguess-key", key = /^#k=([0-9a-f]{32})$/.exec(location.hash)?.[1]
 // The link noguess prints ends in it. The browser keeps it, so from then on the address alone is enough.

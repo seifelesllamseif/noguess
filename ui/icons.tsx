@@ -43,7 +43,7 @@ function soft(path: string, r: number) {
   }).join("")
 }
 const cache = new Map<string, string>()
-function Path({ d, r = 2.4, ...props }: { d: string; r?: number; "data-m"?: string; pathLength?: string; fill?: string; stroke?: string; strokeWidth?: string; strokeLinejoin?: "bevel" }) {
+export function Path({ d, r = 2.4, ...props }: { d: string; r?: number; "data-m"?: string; className?: string; pathLength?: string; fill?: string; stroke?: string; strokeWidth?: string; strokeLinejoin?: "bevel" }) {
   const round = usePrefs().corners === "round", key = r + d
   if (round && !cache.has(key)) cache.set(key, soft(d, r))
   return <path {...props} d={round ? cache.get(key) : d} />
@@ -92,6 +92,13 @@ export const Invite = drawn(<><Path data-m="rise" d="M5.5 3.5h4.6l2.4 2.4v5.2h-7
 export const UserRound = drawn(<><Path data-m="rise" d="M8 3.5h5.2L16 6.3v5.2H8z" /><Path d="M4 21v-3.2L7.5 15h9l3.5 2.8V21" /></>)
 export const Lock = drawn(<><Path data-m="rise" d="M7.5 10V6.5L10 4h4l2.5 2.5V10" /><Path d="M4.5 10.5h15v10h-15z" /><Dot x={12} y={15.5} s={2.6} /></>)
 export const Trash2 = drawn(<><Path data-m="rise" d="M3.5 6.5h17M9 3h6" /><Path d="m5.7 9.5 1 11h10.6l1-11M12 11.5v5" /></>)
+
+/** What a step of the AI's work is (ui/timeline.tsx). Each moves the way what it stands for does, for as long as that goes on (page.css). */
+export const Thinking = drawn(<><Ring m="ratchet" r={8.5} n={3} gap={3.2} /><Dot m="beat" x={12} y={12} s={4.8} /></>)
+export const Reading = drawn(<>{PAGE}<Path data-m="line" pathLength="1" d="M8.5 9.5h3" /><Path data-m="line" pathLength="1" d="M8.5 13.2h7" /><Path data-m="line" pathLength="1" d="M8.5 16.9h7" /></>)
+export const Writing = drawn(<><g data-m="pen"><Path data-m="scribble" d="M2.5 18.5v-3.4l8-8 3.4 3.4-8 8z" /></g><Path data-m="ink" pathLength="1" d="M2.5 21.8h12" /></>)
+/** That is done. */
+export const Done = drawn(<><Path r={3.9} d="M8 2.5h8L21.5 8v8L16 21.5H8L2.5 16V8z" fill="currentColor" stroke="none" /><Path data-m="tick" pathLength="1" stroke="var(--background)" strokeWidth="2.4" d="m7.4 12.4 3.2 3.2 6-6.6" /></>)
 
 /** An idea that grows. */
 export const Sprout = drawn(<><Path d="M12 21.5V10.5" /><Path data-m="grow" d="M12 15H7.5L3.5 11V8H8l4 4z" /><Solid m="grow" d="M12 11h4.6L21.5 6.1V2.5H17L12 7.5z" /></>)

@@ -8,6 +8,7 @@ The first one.
 
 - **An idea grows in versions.** Write it as roughly as you have it, in any language. Change it, answer questions, look at other directions and see what the web says; each change is a version that grows out of the one before, and you can go back to any of them and turn another way.
 - **A guess never passes for a fact.** Each line says where it comes from: your own words, a link a search brought back, or nobody yet. The first two are checked in code, and what does not pass is a guess until you settle it. There is no score and no verdict.
+- **You see the AI at work.** What it searches for, the pages it finds and the words it writes are there as they come. Each step has a sign that does what the AI is doing, several beside each other where they go on together, then a tick and the time it took.
 - **One flower says how much is known.** Its six petals are the parts of an idea, an outline while they are guesses and full once they are known. Press one to read its lines, call a guess right or put it right where it stands.
 - **Its wires stay tidy.** Those that leave one version run through a cable tie. Drag it where it suits you, draw across any wires with Shift held to tie those too, and double-click to untie.
 - **Share it with one link.** People sign with their own name, see the version you are at with its guesses, and say which are right and what is true instead. It waits for you to work it in, and you can put anyone out.

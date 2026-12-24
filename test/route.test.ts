@@ -156,12 +156,13 @@ test("what is searched for and written shows while it is made, and no guess show
   assert.deepEqual(ahead.map((l) => l.searched.map((s: any) => `${s.words}: ${s.pages?.map((p: any) => p.name) ?? "?"}`)).filter((l, i, all) => `${l}` !== `${all[i - 1]}`), [[], ["lending tools: ?"], ["lending tools: one.example,two.example"], ["lending tools: one.example,two.example", "é drill: ?"]]);
   assert.deepEqual([...new Set(ahead.map((l) => l.at))], ["text", "", "others"]);
   assert.equal(ahead.at(-1).text, "", "what it says before a search passes for the answer");
-  const raw = { title: "Only tools", text: "Tools, and é.", points: [{ part: "what", text: "Tools.", basis: "said", quote: "made up" }], next: ["Ask"] }, json = JSON.stringify(raw);
+  const raw = { title: "Only tools", text: "Tools, and é.", points: [{ part: "what", text: "Tools.", basis: "said", quote: "made up" }, { part: "constructor", text: "t", basis: "said" }], next: ["Ask"] }, json = JSON.stringify(raw);
   await act(id, { do: "say", v: 1, said: "tools" }, raw, "", says(...json.match(/.{1,7}/g)!));
   const texts = ahead.map((l) => l.text).filter((t, i, all) => t !== all[i - 1]);
   assert.ok(texts.length > 3 && texts.every((t, i) => raw.text.startsWith(t) && (!i || t.length > texts[i - 1].length)) && texts.at(-1) === raw.text, `${texts}`);
   assert.deepEqual([...new Set(ahead.map((l) => l.at))].filter(Boolean), ["title", "text", "points", "next"]);
-  assert.ok(ahead.every((l) => Object.keys(l).join() === "searched,at,text,names" && !JSON.stringify(l).includes("basis")), "what it says of a guess goes out before it is checked");
+  assert.ok(ahead.every((l) => /^searched,at,text,names(,part)?$/.test(Object.keys(l).join()) && !JSON.stringify(l).includes("basis")), "what it says of a guess goes out before it is checked");
+  assert.deepEqual([...new Set(ahead.map((l) => l.part))], [undefined, "what"], "it is at a part there is not");
   await act(id, { do: "turn", v: 1 }, {}, "", says('{"directions": [{"title": "Only lad', 'ders", "change": "c"}, {"tit', 'le": "Free'));
   assert.deepEqual(ahead.map((l) => l.names).at(-1), ["Only ladders", "Free"]);
 });
