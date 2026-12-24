@@ -900,7 +900,7 @@ async function speaking() {
 
 /** A new idea begins in one slim bar: the other ways to begin stand behind it, and duck into it as one writes. */
 async function beginning() {
-  const page = await open("beginning", { viewport: { width: 1280, height: 760 } }), field = page.getByLabel("Your idea");
+  const page = await open("beginning", { viewport: { width: 1280, height: 760 } }), field = page.getByRole("textbox", { name: "Your idea" }); // not the one that fades out with the idea before
   await button(page, "New idea").click();
   await still(page);
   /** Which of its cards one can see and press. */
@@ -979,7 +979,8 @@ async function living() {
   const page = await open("living"), dot = page.locator(".dot[data-mood]"), is = async (mood, on = page) => { await on.locator(`.dot[data-mood=${mood}]`).waitFor(); await sleep(400); assert.doesNotMatch(await on.locator(".dot[data-mood]").innerHTML(), /NaN|undefined/, mood); };
   const box = (part = "[data-body]") => dot.locator(part).boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
   /** How far to the right its eyes are, and how far down. */
-  const looks = async (x, y) => { await hand(x, y); await sleep(600); return dot.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2)); };
+  const eyes = () => dot.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2));
+  const looks = async (x, y) => { await hand(x, y); let at, was; do { was = at; await sleep(400); at = await eyes(); } while (String(at) !== String(was)); return at; };
   await is("rest");
   const [left, right, up, down] = [await looks(-300, 0), await looks(300, 0), await looks(0, -200), await looks(0, 200)];
   assert.ok(left[0] < -0.2 && right[0] > 0.2 && up[1] < down[1] - 0.2, `it does not look where the hand is: ${JSON.stringify([left, right, up, down])}`);
