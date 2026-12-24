@@ -36,7 +36,7 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `ui/src/share.tsx`, `door.tsx`, `guest.tsx` | The invitation you give, the one they sign, and what they see then |
 | `ui/src/build.tsx`, `export.tsx`, `words.ts` | Over to nomiss, out as a file, and what an export says around the idea in each language |
 | `ui/src/ties.ts`, `sound.ts` | The cable ties on the wires, and what is heard. nomiss has the same two files |
-| `ui/src/film/` | The logo, and [how it turns into nomiss's](docs/noguess-to-nomiss.mp4) |
+| `ui/src/film/` | The logo, and [how it turns into nomiss's](README.md#when-it-is-time-to-build) |
 | `ui/test/`, `ui/check.mjs` | What the page works out, and the page itself in Chrome |
 | `packaging/` | What a release uses: `build.sh` for the program people download, the install script, npm and Homebrew |
 

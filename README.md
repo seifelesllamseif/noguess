@@ -31,7 +31,7 @@ It gives you a link to open in your browser, and needs [Claude Code](https://cla
 logged in.
 
 <p align="center">
-  <img src="docs/assets/demo.webp" alt="DEMO" width="100%">
+  <img src="docs/assets/demo.webp" alt="An idea is typed in, and a flower of six petals shows what is known of it and what is only a guess. One guess is called right and its petal fills. Of three directions one is pulled into place, and the idea grows through five versions. Lena opens the link on a phone, signs and answers the last guess, and the answer lands on the page. The flower is full, and folds into the star of nomiss" width="100%">
 </p>
 
 ## Think it through, for as long as it takes
@@ -105,6 +105,13 @@ with its guesses, and say which are right and what is true instead. What they sa
 you work it in. [How it works](docs/usage.md#sharing-it).
 
 ## When it is time to build
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/to-nomiss-dark.webp">
+    <img src="docs/assets/to-nomiss-light.webp" alt="The flower of noguess folds in and opens as the star of nomiss" width="480">
+  </picture>
+</p>
 
 **Build it** hands the version you are at to [nomiss](https://github.com/seifelesllamseif/nomiss),
 which keeps what a project has decided from idea to retirement: each guess goes over as

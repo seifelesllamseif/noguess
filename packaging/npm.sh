@@ -44,10 +44,10 @@ mkdir "$work/noguess"
 cp packaging/noguess.js LICENSE "$work/noguess"
 # npmjs.com cannot resolve the README's relative paths: point images and links at this release on GitHub.
 RAW="https://raw.githubusercontent.com/$repo/v$version" BLOB="https://github.com/$repo/blob/v$version" perl -pe '
-  s{(!\[[^\]]*\]\(|src=")(?!https?:|#)(?:\./)?}{$1$ENV{RAW}/}g;
+  s{(!\[[^\]]*\]\(|src(?:set)?=")(?!https?:|#)(?:\./)?}{$1$ENV{RAW}/}g;
   s{(\]\(|href=")(?!https?:|#|mailto:)(?:\./)?}{$1$ENV{BLOB}/}g;
 ' README.md > "$work/noguess/README.md"
-if grep -nE '(src|href)="[^h#]|\]\([^h#]' "$work/noguess/README.md"; then
+if grep -nE '(src|srcset|href)="[^h#]|\]\([^h#]' "$work/noguess/README.md"; then
   echo "relative paths left in the npm README" >&2
   exit 1
 fi
