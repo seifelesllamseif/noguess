@@ -211,7 +211,7 @@ export async function translate(v: number, out: string[], compared?: number, sig
   took(idea)
   return idea
 }
-function failed(e: Error) { set({ wrong: { why: e.message } }) }
+export function failed(e: Error) { set({ wrong: { why: e.message } }) }
 
 /** Hands the version the person is at over to nomiss: where to is known before it is asked. */
 export const build = () => { const on = now.idea; if (on) call<Spot>("/api/projects?id=" + on.id).then((building) => { if (now.idea?.id === on.id) set({ building }) }, failed) }

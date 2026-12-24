@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react"
-import { Check, ChevronLeft, X } from "lucide-react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ArrowUp, Check, ChevronLeft, X } from "lucide-react"
 import { Button } from "@/parts/button"
-import { Textarea } from "@/parts/textarea"
 import { cn } from "cn"
-import { rolls, smooth, swaps } from "@/motion"
+import { EASE, rolls, smooth, still, swaps } from "@/motion"
 import { play } from "@/sound"
 import { Swap } from "@/swap"
+import { Tip } from "@/tip"
 
 /** The one card above the toolbar: what the person wants to change, what they are asked, or what came of it. */
 export function Card({ label, icon, title, at = 0, of = 1, escape, aside, onBack, onClose, children }: {
@@ -101,18 +101,31 @@ export function Choices({ list, picked, focus, onPick }: { list: string[]; picke
   )
 }
 
-/** The person's own words: Enter sends them, Escape puts the field away. */
-export function Field({ label, hint = label, action = "Send", value, focus = true, busy, onChange, onSend, onAway }: {
-  label: string; /** What it says while it is empty, where its name is above it already. */ hint?: string; action?: string; value: string; focus?: boolean; /** Something is under way: what is written waits. */ busy?: boolean; onChange: (text: string) => void; onSend: () => void; onAway?: () => void
+/** The person's own words, in a bar that grows with them. Its arrow fills once there is something to send: Enter sends it, Shift and Enter begin a new line, Escape puts the field away. After Pin UI's Prompt Composer (THIRD-PARTY.md). */
+export function Field({ label, hint = label, action = "Send", value, most = 4000, focus = true, busy, onChange, onSend, onAway }: {
+  label: string; /** What it says while it is empty, where its name is above it already. */ hint?: string; action?: string; value: string; /** How many letters fit. */ most?: number; focus?: boolean; /** Something is under way: what is written waits. */ busy?: boolean; onChange: (text: string) => void; onSend: () => void; onAway?: () => void
 }) {
+  const field = useRef<HTMLTextAreaElement>(null), tall = useRef(0)
+  // Another line comes in from below, and its lower edge stays where it is.
+  useLayoutEffect(() => {
+    const el = field.current!, was = tall.current
+    if (!CSS.supports("field-sizing", "content")) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px" }
+    tall.current = el.closest("label")!.offsetHeight
+    if (was && was !== tall.current && !still()) el.closest(".bar")!.animate({ height: [was + "px", tall.current + "px"] }, { duration: 180, easing: EASE })
+  }, [value])
   return (
-    <form data-hit className="flex items-end gap-2 p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend() }}>
-      <Textarea aria-label={label} placeholder={hint} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={4000} dir="auto" className="max-h-40 min-h-9 min-w-0 resize-none overscroll-contain"
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
-          if (e.key === "Escape" && onAway) { e.stopPropagation(); onAway() }
-        }} />
-      <Button type="submit" size="lg" disabled={!value.trim() || busy} className="px-3.5">{action}</Button>
+    <form data-hit className="relative p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend() }}>
+      <div className="bar">
+        <label className="relative min-w-0 flex-1 cursor-text py-3 ps-4 text-base leading-6 sm:text-[15px]">
+          <textarea ref={field} aria-label={label} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={most} dir="auto" enterKeyHint="send" className="block field-sizing-content max-h-45 w-full resize-none overscroll-contain bg-transparent outline-none"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) e.currentTarget.form!.requestSubmit() }
+              if (e.key === "Escape" && onAway) { e.stopPropagation(); onAway() }
+            }} />
+          <span key={hint} ref={swaps} aria-hidden className={cn("pointer-events-none absolute inset-x-0 bottom-3 truncate ps-4 text-muted-foreground", value && "opacity-0")}>{hint}</span>
+        </label>
+        <Tip label={action} keys={["↵"]} offset={6}><Button type="submit" size="icon" aria-label={action} disabled={!value.trim() || busy} className="m-2 rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"><ArrowUp className="transition-[translate] duration-500 ease-swing group-enabled/button:-translate-y-px" /></Button></Tip>
+      </div>
     </form>
   )
 }

@@ -25,8 +25,11 @@ One noguess runs for one folder of ideas. Start a second, and it says where the 
 
 ## Thinking an idea through
 
-Write the idea as roughly as you have it, in any language, and press **Start**. noguess
-sorts what you said from what is still a guess and shows it as a flower. Each of its six
+Write the idea as roughly as you have it, in any language, and press Enter. Shift and Enter
+begin a new line. Or take one of the cards behind the bar: **Your notes** reads a text file,
+**From nomiss** begins with a project you have, and **An example** shows how rough it may be.
+
+noguess sorts what you said from what is still a guess and shows it as a flower. Each of its six
 petals is a part of the idea: the problem, who it is for, what it is, what they use today,
 why they would switch and what must be true. A petal is an outline while its part is a
 guess, and full once it is known. Press one to read its lines, each with where it comes
@@ -118,8 +121,8 @@ becomes a task to confirm it: no step counts as decided. **Open in nomiss** runs
 computer, one press installs it from npm first.
 
 Hand a later version over and the map is not written again: each step it changes gets a task
-that says what the idea says now. **Bring in from nomiss** goes the other way and makes an
-idea of a project's map, to think it over. So does `noguess .` in the project's folder. Bring
+that says what the idea says now. A new idea **From nomiss** goes the other way and
+makes one of a project's map, to think it over. So does `noguess .` in the project's folder. Bring
 the same project in again and you get the same idea, with a new version if its map says
 something new.
 

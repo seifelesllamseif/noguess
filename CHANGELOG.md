@@ -6,7 +6,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 
 The first one.
 
-- **An idea grows in versions.** Write it as roughly as you have it, in any language. Change it, answer questions, look at other directions and see what the web says; each change is a version that grows out of the one before, and you can go back to any of them and turn another way.
+- **An idea grows in versions.** Write it as roughly as you have it, in any language, or begin with your notes. Change it, answer questions, look at other directions and see what the web says; each change is a version that grows out of the one before, and you can go back to any of them and turn another way.
 - **A guess never passes for a fact.** Each line says where it comes from: your own words, a link a search brought back, or nobody yet. The first two are checked in code, and what does not pass is a guess until you settle it. There is no score and no verdict.
 - **You see the AI at work.** What it searches for, the pages it finds and the words it writes are there as they come. Each step has a sign that does what the AI is doing, several beside each other where they go on together, then a tick and the time it took.
 - **One flower says how much is known.** Its six petals are the parts of an idea, an outline while they are guesses and full once they are known. Press one to read its lines, call a guess right or put it right where it stands.

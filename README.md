@@ -81,7 +81,7 @@ are guesses, full once they are known.
    noguess
    ```
 
-3. **Write your idea** and press Start. It sorts what you said from what is still a guess.
+3. **Write your idea** and press Enter. It sorts what you said from what is still a guess.
    Then go on from the bar below the idea: **Change it**, **Ask me**, **Directions** or **Web**.
 
 <details>
@@ -115,7 +115,7 @@ you work it in. [How it works](docs/usage.md#sharing-it).
 
 **Build it** hands the version you are at to [nomiss](https://github.com/seifelesllamseif/nomiss),
 which keeps what a project has decided from idea to retirement: each guess goes over as
-something to confirm. **Bring in from nomiss** goes the other way and makes an idea of a
+something to confirm. A new idea **From nomiss** goes the other way and makes one of a
 project's map. You need neither: an idea also goes out as Markdown, PDF, PNG or SVG, with
 nothing of noguess in it.
 

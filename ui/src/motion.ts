@@ -1,4 +1,5 @@
-const EASE = "cubic-bezier(0.2, 0.1, 0.3, 1)", SOFT = "cubic-bezier(0.23, 1, 0.32, 1)"
+export const EASE = "cubic-bezier(0.2, 0.1, 0.3, 1)"
+const SOFT = "cubic-bezier(0.23, 1, 0.32, 1)"
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** React has taken `el` out of `parent`: puts it back where it was, out of reach, while it fades. */

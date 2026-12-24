@@ -5,13 +5,12 @@ import { PARTS, compare, confirmed, fills, research, type Heard, type Part, type
 import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { RING, TURNS } from "@/film/flower.ts"
-import { Nomiss, Petal } from "@/flower"
+import { Flower, Nomiss, Petal } from "@/flower"
 import { Folder, Globe, ListChecks, Maximize, PencilLine, Search, UserRound } from "@/icons"
-import { fades, grows, pops, sized, swaps } from "@/motion"
+import { fades, grows, pops, sized, still, swaps } from "@/motion"
 import { Button } from "@/parts/button"
-import { Textarea } from "@/parts/textarea"
 import { play } from "@/sound"
-import { GUEST, answer, begin, bringIn, choose, doing, quick, run, set, show, take, takeBack, useKept, useLive, useNow, type Job } from "@/store"
+import { GUEST, answer, begin, bringIn, choose, doing, failed, quick, run, set, show, take, takeBack, useKept, useLive, useNow, type Job } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 
@@ -211,24 +210,49 @@ function Nothing({ part }: { part: Part }) {
   )
 }
 
+const EXAMPLE = "Everyone in my building owns a drill and uses it once a year. Maybe we could lend each other things?", MOST = 8000
+/** Other ways to begin than to write, and what the bar says while one is pointed at. */
+const BEGINNINGS = [["From nomiss", "Something you have built already"], ["Your notes", "A text file with what you have"], ["An example", "This is how rough it may be"]]
+
+/** The bar for the first words, and behind it, for as long as it is empty, the other ways to begin. After Pin UI's Prompt Composer. */
 function NewIdea() {
-  const [text, keep] = useKept("draft-new", ""), [why, setWhy] = useState(""), [busy, setBusy] = useState(false)
-  const start = async () => {
-    setBusy(true)
-    try { await begin(text.trim()); keep(null) } catch (e) { setWhy((e as Error).message); setBusy(false) }
+  const [text, keep] = useKept("draft-new", ""), [busy, setBusy] = useState(false), [at, setAt] = useState<number | null>(null)
+  const here = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), typing = useRef(0)
+  const write = (words: string) => { clearInterval(typing.current); typing.current = 0; keep(words) }
+  useEffect(() => () => clearInterval(typing.current), [])
+  const start = () => { const words = typing.current ? EXAMPLE : text.trim(); write(words); setBusy(true); void begin(words).then(() => keep(null), (e: Error) => { failed(e); setBusy(false) }) }
+  const focus = () => here.current!.querySelector("textarea")!.focus()
+  const example = () => {
+    let n = 0
+    focus()
+    if (still()) return write(EXAMPLE)
+    typing.current = window.setInterval(() => { if (++n < EXAMPLE.length) keep(EXAMPLE.slice(0, n)); else write(EXAMPLE) }, 14)
   }
+  const read = async (notes?: File) => {
+    if (!notes) return
+    // Four bytes are the most that one letter has.
+    const words = notes.size > MOST * 4 ? null : (await notes.text()).trim()
+    if (words === null || words.length > MOST) return failed(Error(`${notes.name} is longer than the ${MOST.toLocaleString("en")} letters that fit here`))
+    if (!words || /[\0\ufffd]/.test(words)) return failed(Error(words ? `${notes.name} is not a text file` : `There is nothing in ${notes.name}`))
+    set({ wrong: null })
+    write(words)
+    focus()
+  }
+  const does = [() => void bringIn(), () => file.current!.click(), example], art = [<Nomiss />, [0, 1, 2, 3].map((n) => <i key={n} style={{ "--n": n } as React.CSSProperties} />), <Flower fills={[1, 1, 1, 1, 1, 1]} open />]
   return (
-    <form data-hit onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) void start() }}>
-      <h2 className={NAME}>What is the idea?</h2>
-      <Textarea aria-label="Your idea" placeholder="I keep thinking about…" autoFocus dir="auto" value={text} maxLength={8000} onChange={(e) => keep(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.repeat) e.currentTarget.form!.requestSubmit() }}
-        className="mt-4 max-h-80 min-h-36 resize-none overscroll-contain px-3.5 py-3 text-[15px] leading-6.5 md:text-[15px]" />
-      <Wrong>{why}</Wrong>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <Button variant="ghost" size="lg" onClick={() => void bringIn()} className="-ms-2 px-2.5 text-muted-foreground"><Nomiss />Bring in from nomiss</Button>
-        <Button type="submit" size="lg" disabled={!text.trim() || busy} className="px-4">Start</Button>
+    <div ref={here} className="composer">
+      <h2 className="sr-only">What is the idea?</h2>
+      <div inert={!!text} className="fan">
+        {BEGINNINGS.map(([name], i) => (
+          <button key={name} type="button" data-hit data-at={at === i || undefined} style={{ "--i": i } as React.CSSProperties} onClick={() => { play("pick", i + 1); setAt(null); does[i]() }}
+            onPointerEnter={(e) => { if (e.pointerType !== "touch") { play("pluck", i); setAt(i) } }} onPointerLeave={() => setAt(null)} onFocus={(e) => { if (e.target.matches(":focus-visible")) setAt(i) }} onBlur={() => setAt(null)}>
+            <span className="sheet"><span className="block text-[13px] leading-4 font-medium text-muted-foreground">{name}</span><span aria-hidden className="art">{art[i]}</span></span>
+          </button>
+        ))}
+        <input ref={file} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = "" }} />
       </div>
-    </form>
+      <Field label="Your idea" hint={at === null ? "What is the idea?" : BEGINNINGS[at][1]} action="Start" value={text} most={MOST} busy={busy} onChange={write} onSend={start} />
+    </div>
   )
 }
 

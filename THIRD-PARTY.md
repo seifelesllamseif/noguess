@@ -25,8 +25,9 @@ In the page:
 - tw-animate-css: Copyright (c) 2025 Wombosvideo
 - shadcn/ui, the components in `ui/src/parts`: Copyright (c) 2023 shadcn
 - Pin UI (https://www.pinui.xyz): by Rachit Thakur. Written again for this page after its components:
-  Thinking Timeline and Code Stream in `ui/src/timeline.tsx`, Edit Prompt in `ui/src/version.tsx`, Chat
-  Reactions in `ui/src/version.tsx` and `ui/src/motion.ts`, the cord of its Lamp Switch in `ui/src/door.tsx`
+  Thinking Timeline and Code Stream in `ui/src/timeline.tsx`, Prompt Composer in `ui/src/ask.tsx` and
+  `ui/src/version.tsx`, Edit Prompt in `ui/src/version.tsx`, Chat Reactions in `ui/src/version.tsx` and
+  `ui/src/motion.ts`, the cord of its Lamp Switch in `ui/src/door.tsx`
 - procedural-sounds (https://github.com/m1ckc3s/procedural-sounds): Copyright (c) 2026 Mick Cesanek. The
   instruments and figures in `ui/src/sound.ts` are made after its own
 

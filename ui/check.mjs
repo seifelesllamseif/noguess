@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -144,7 +144,7 @@ async function clean(page, screen, part) {
   // Whatever can be pressed says so under the pointer, and no words are joined by a dot or a dash.
   const plain = await page.evaluate((part) => {
     const at = part ? document.querySelector(part) : document.body, seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-    const press = "button:enabled, a[href], summary, label:has(:enabled), [role=menuitem], [role=menuitemradio], [role=option], [role=tab], [role=switch], [role=radio], [onclick]";
+    const press = "button:enabled, a[href], summary, label:has(:enabled):not(:has(textarea)), [role=menuitem], [role=menuitemradio], [role=option], [role=tab], [role=switch], [role=radio], [onclick]";
     return [...at.querySelectorAll(press)].filter((e) => seen(e) && !e.closest("[inert]") && !e.matches("[aria-disabled=true], [data-disabled]") && getComputedStyle(e).cursor !== "pointer").map((e) => `no pointer: ${e.outerHTML.slice(0, 160)}`)
       .concat(at.innerText.split("\n").filter((line) => /·|\s[-–—]\s/.test(line)));
   }, part);
@@ -260,7 +260,7 @@ async function screens(name, options, which) {
     await press("Build it"); await look("build it", DIALOG); await press(/Choose…$/); await page.getByText("picked-").waitFor(); await look("in another folder", DIALOG);
     await press("Hand over"); await page.getByText("Its map is in").waitFor(); await look("handed over", DIALOG);
     await without(page, "open"); await press("Open in nomiss"); await page.getByText("nomiss is not on this computer yet").waitFor(); await look("no nomiss yet", DIALOG); await away();
-    await side(); await press("New idea"); await look("a new idea");
+    await side(); await press("New idea"); await look("a new idea"); await page.getByLabel("Your idea").fill(said.repeat(3)); await look("a new idea in words"); await page.getByLabel("Your idea").fill("");
   };
   const watch = async ({ id, page, look, press }) => {
     await slowly(page, id);
@@ -316,7 +316,7 @@ async function screens(name, options, which) {
   };
   const moves = async ({ page, look, press, away, side }) => {
     project(join(home, `bread-${name}`));
-    await side(); await press("New idea"); await press("Bring in from nomiss"); await look("which project");
+    await side(); await press("New idea"); await press("From nomiss"); await look("which project");
     await without(page, "choose"); await press("Another folder…"); await page.getByLabel("Folder of the project").fill("~/nowhere"); await press("Bring it in"); await page.getByText("No nomiss map in").waitFor(); await look("no map there");
     await press(new RegExp(`/bread-${name}$`)); await page.getByRole("group", { name: "Version 1, From its map" }).waitFor(); await look("from its map");
     await press("The problem"); await look("its map says"); await away();
@@ -852,6 +852,63 @@ async function speaking() {
   assert.deepEqual(JSON.parse(readFileSync(join(temp, "speaking.json"), "utf8")).out, []);
 }
 
+/** A new idea begins in one slim bar: the other ways to begin stand behind it, and duck into it as one writes. */
+async function beginning() {
+  const page = await open("beginning", { viewport: { width: 1280, height: 760 } }), field = page.getByLabel("Your idea"), ideas = () => readdirSync(temp).filter((f) => f.endsWith(".json")).length;
+  await button(page, "New idea").click();
+  await still(page);
+  /** Which of its cards one can see and press. */
+  const cards = () => page.evaluate(() => [...document.querySelectorAll(".fan > button")].filter((b) => { const { x, y, width, height } = b.querySelector(".sheet > span").getBoundingClientRect(); return b.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }).map((b) => b.innerText));
+  const bar = () => page.locator(".bar").evaluate((e) => { const { bottom, height } = e.getBoundingClientRect(); return { bottom: Math.round(bottom), height }; }), all = ["From nomiss", "Your notes", "An example"];
+  const empty = await bar();
+  assert.ok(empty.height < 56, `the bar is ${empty.height} high with nothing in it`);
+  assert.deepEqual(await cards(), all);
+  assert.ok(await field.evaluate((e) => e === document.activeElement), "one cannot begin to write at once");
+  await page.keyboard.type("Neighbours lend");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("each other things.");
+  await still(page);
+  assert.deepEqual(await cards(), [], "they stand in the way of what one writes");
+  assert.equal(await field.inputValue(), "Neighbours lend\neach other things.");
+  const long = await bar();
+  assert.ok(long.height > empty.height + 20 && long.bottom === empty.bottom, `it does not grow upwards: ${JSON.stringify([empty, long])}`);
+  await page.reload();
+  await still(page);
+  await button(page, "New idea").click();
+  assert.match(await field.inputValue(), /^Neighbours/, "what one began to write is gone");
+  await field.fill("");
+  await still(page);
+  assert.deepEqual(await cards(), all, "they do not come back");
+  // From the keyboard too, and the bar says what each one is.
+  await page.keyboard.press("Shift+Tab");
+  await page.getByText("This is how rough it may be").waitFor();
+  const notes = async (name, text) => { const picks = page.waitForEvent("filechooser"); await button(page, "Your notes").click(); await (await picks).setFiles({ name, mimeType: "text/plain", buffer: Buffer.from(text) }); };
+  for (const [name, text, why] of [["holiday.txt", Buffer.from([0xff, 0xd8, 0xff, 0]), "holiday.txt is not a text file"], ["all.md", "x".repeat(8001), "all.md is longer than the 8,000 letters that fit here"], ["none.md", " \n", "There is nothing in none.md"]]) {
+    await notes(name, text);
+    await page.getByText(why).waitFor();
+    assert.equal(await field.inputValue(), "");
+  }
+  await notes("notes.md", "\ufeffOne shelf for the whole building.\n");
+  await page.waitForFunction(() => document.querySelector(".bar textarea").value);
+  assert.equal(await field.inputValue(), "One shelf for the whole building.");
+  assert.ok(await field.evaluate((e) => e === document.activeElement));
+  assert.equal(await page.locator(WRONG).count(), 0, "it still says that it did not work");
+  await field.fill("");
+  await still(page);
+  // The example writes itself. Sent before its end, all of it is sent, once.
+  const had = ideas();
+  await button(page, "An example").click();
+  await page.waitForFunction(() => document.querySelector(".bar textarea").value.length > 5);
+  await page.keyboard.press("Enter");
+  await page.getByRole("group", { name: /^Version 1/ }).waitFor();
+  await button(page, "Change it").waitFor();
+  assert.equal(ideas(), had + 1);
+  const made = readdirSync(temp).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(temp, f), "utf8"))).find((i) => /^Everyone in my building/.test(i.versions[0].text));
+  assert.match(made.versions[0].words[0].said, /^Everyone in my building .* each other things\?$/);
+  await button(page, "New idea").click();
+  assert.equal(await field.inputValue(), "", "what was used is gone");
+}
+
 /** A project comes in from its nomiss map, and goes back into it: no AI is asked, a guess stays one, and nothing there is written over. */
 async function moving() {
   for (let i = 0; i < 20; i++) idea(`moving-${i}`);
@@ -861,7 +918,7 @@ async function moving() {
   await button(page, "New idea").click();
   await still(page);
   await page.locator("aside nav[aria-label=Ideas] .goes-on").evaluate((e) => { e.scrollTop = 1e6; });
-  await button(page, "Bring in from nomiss").click();
+  await button(page, "From nomiss").click();
   await button(page, /^(Another|Choose a) folder…$/).click(); // and closed without one: nothing came of it
   await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => /folder…$/.test(b.innerText) && !b.disabled));
   assert.deepEqual([await page.locator(WRONG).count(), await page.getByLabel("Folder of the project").count()], [0, 0]);
@@ -1237,7 +1294,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, filling, placed, mirrored, exporting, speaking, beginning, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.
