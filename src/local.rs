@@ -1,6 +1,6 @@
 //! What this computer has: its folders, its own window to choose one, and nomiss.
-use crate::helpers::secret;
-use crate::run::{NEVER, find, run, says};
+use crate::helpers::{held, secret};
+use crate::run::{NEVER, STARTS, find, run, says};
 use std::env::{home_dir, temp_dir};
 use std::fs::{self, DirBuilder, File};
 use std::io;
@@ -74,6 +74,7 @@ pub fn nomiss(project: &Path, fresh: bool) -> Result<Option<String>, String> {
     let begin = || -> io::Result<_> {
         DirBuilder::new().mode(0o700).create(&dir)?;
         let out = File::options().write(true).create_new(true).mode(0o600).open(dir.join("said"))?;
+        let _one = held(&STARTS);
         Command::new(program).arg("serve").current_dir(project).process_group(0).stdin(Stdio::null()).stdout(out.try_clone()?).stderr(out).spawn()
     };
     let opened = begin().map_err(|e| format!("nomiss: {e}")).and_then(|mut it| {

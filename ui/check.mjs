@@ -1091,6 +1091,15 @@ async function sharing() {
   await sara.reload();
   await sara.getByText("This link is over").waitFor();
   assert.equal(await omar.getByRole("group", { name: "Version 5, Only tools" }).count(), 1);
+  // All they said goes at once, by a second press.
+  for (const thought of ["One.", "Two."]) { await button(lena, "Say what you think").click(); await says(lena, thought); await button(lena, "Sent").waitFor(); await button(lena, "Say what you think").waitFor(); }
+  await button(page, "Answers 2").click();
+  await button(page, "Let them go").click();
+  await button(page, "Let all 2 go?").click();
+  await page.getByRole("tab", { name: /^Answers/ }).waitFor({ state: "detached" });
+  assert.deepEqual(saved("sharing").heard, []);
+  await page.keyboard.press("Escape");
+  await button(page, "Share").click();
   await button(page, "Anyone with the link: Can answer").click();
   await button(page, "Remove").click();
   for (const one of [omar, lena]) await one.getByText("This link is over").waitFor();
@@ -1167,9 +1176,13 @@ async function starting() {
   await page.goto(given);
   await page.locator("aside").waitFor();
   assert.ok(!page.url().includes(key), "the key stays in the address, where it is seen and copied");
-  await page.goto("about:blank");
-  await page.goto(address);
-  await page.locator("aside").waitFor();
+  // From then on the address alone is enough, and a link with another key, which anyone can make, takes nothing from it.
+  for (const link of [address, `${address}#k=${"0".repeat(32)}`]) {
+    await page.goto("about:blank");
+    await page.goto(link);
+    await page.locator("aside").waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("noguess-key")), key);
+  }
 }
 
 const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });

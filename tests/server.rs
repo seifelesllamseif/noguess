@@ -1,9 +1,9 @@
 //! What answers this computer's own browser, and the command that starts it.
 mod common;
-use common::{Ours, ask, folder, noguess, runs, soon};
+use common::{Ours, ask, folder, noguess, put, runs, soon};
 use serde_json::{Value, json};
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -37,8 +37,10 @@ fn a_folder_of_ideas_has_one_noguess_and_one_link() {
     // One that was cut off is not taken for one that runs, and a page that was left open goes on.
     ours.it.kill().unwrap();
     ours.it.wait().unwrap();
+    let left = ["0a1b2c3d.json.00112233445566778899aabbccddeeff.half", "mine.half"].map(|name| ours.at.join("ideas").join(name));
+    for file in &left { put(file, "{") }
     let again = Ours::on(ours.at.clone());
-    assert_eq!(again.key, ours.key);
+    assert_eq!((again.key.as_str(), left.map(|file| file.exists())), (ours.key.as_str(), [false, true]), "it clears away what it left halfway, and nothing else");
     // Where the port is taken, the next one is tried.
     let (taken, other) = (TcpListener::bind(("127.0.0.1", 0)).unwrap(), folder("another"));
     let port = taken.local_addr().unwrap().port();
@@ -48,6 +50,39 @@ fn a_folder_of_ideas_has_one_noguess_and_one_link() {
     it.kill().unwrap();
     it.wait().unwrap();
     assert!(said.starts_with(&format!("port {port} is in use, trying the next one\n")) && !said.contains(&ours.key), "{said}");
+}
+
+#[test]
+fn started_many_times_at_once_there_is_one_and_every_link_opens_it() {
+    let at = folder("once");
+    let mut all: Vec<_> = (0..8).map(|_| noguess(&at, &["--port", "0"]).stdout(Stdio::piped()).spawn().unwrap()).collect();
+    let links: Vec<String> = all.iter_mut().map(|it| { let mut line = String::new(); BufReader::new(it.stdout.take().unwrap()).read_line(&mut line).unwrap(); line.split_once("http").map_or(line.clone(), |(_, link)| link.into()) }).collect();
+    for it in &mut all { it.kill().unwrap(); it.wait().unwrap(); }
+    assert!(links[0].contains("/#k=") && links.iter().all(|link| *link == links[0]), "{links:?}");
+}
+
+#[test]
+fn it_goes_on_when_nobody_reads_along_any_more() {
+    let at = folder("alone");
+    put(&at.join("ideas/half.json"), "{");
+    let mut it = noguess(&at, &["--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(it.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    drop(it.stderr.take());
+    let (port, key) = line.trim().rsplit_once(':').and_then(|(_, rest)| rest.split_once("/#k=")).unwrap();
+    let got = ["GET /api/ideas"; 2].map(|what| ask(port.parse().unwrap(), what, &[("Authorization", &format!("Bearer {key}"))], None).text());
+    it.kill().unwrap();
+    it.wait().unwrap();
+    assert_eq!(got, [r#"{"data":[]}"#; 2]);
+}
+
+#[test]
+fn whoever_only_holds_the_door_does_not_keep_the_page_from_it() {
+    let ours = Ours::new("silent");
+    let mut held: Vec<_> = (0..100).map(|_| TcpStream::connect(("127.0.0.1", ours.port)).unwrap()).collect();
+    assert_eq!(ours.ask("GET /api/ideas", None).unwrap(), json!([]));
+    held[0].set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+    assert_eq!(held[0].read(&mut [0]).unwrap(), 0, "the one who has held it longest gives way: all a program may have open would be theirs");
 }
 
 #[test]
@@ -106,9 +141,9 @@ fn an_id_leads_nowhere_else_and_a_broken_file_hides_no_other() {
     fs::write(ours.at.join("secret.json"), r#"{"id":"secret","versions":[{}]}"#).unwrap();
     for id in ["..%2fsecret", "../secret", "%2e%2e/secret", ""] { assert!(ask(ours.port, &format!("GET /api/ideas/{id}"), &[("Authorization", &format!("Bearer {}", ours.key))], None).code == 404, "{id}") }
     assert_eq!(ours.ask("POST /api/share", Some(json!({ "do": "invite", "id": "../secret" }))).unwrap_err(), "No such idea");
-    for (name, says) in [("half", "{"), ("none", r#"{"id":"none"}"#), ("list", "[]"), ("odd", r#"{"id":"odd","versions":[7,{"id":1,"sheet":{"points":[3,{"part":"who"}]}}],"open":"x"}"#)] { fs::write(ours.at.join(format!("ideas/{name}.json")), says).unwrap() }
+    for (name, says) in [("half", "{"), ("none", r#"{"id":"none"}"#), ("list", "[]"), ("odd", r#"{"id":"odd","versions":[7,{"id":1,"sheet":{"points":[3,{"part":"who"}]}}],"open":"x"}"#), ("cut", r#"{"id":"cut","name":"Socks \ud83d","versions":[{"id":1}]}"#)] { fs::write(ours.at.join(format!("ideas/{name}.json")), says).unwrap() }
     let rows = ours.ask("GET /api/ideas", None).unwrap();
-    assert!(common::all(&rows, "name").contains(&"One"), "{rows}");
+    assert!(["One", "Socks \u{fffd}"].iter().all(|name| common::all(&rows, "name").contains(name)), "{rows}");
     assert!(ours.ask("GET /api/ideas/half", None).unwrap_err().contains("cannot be read"));
 }
 
@@ -130,6 +165,7 @@ fn what_claude_cannot_do_says_why() {
     assert_eq!(says("exit 0"), "claude ended without an answer");
     assert_eq!(says(r#"echo '{"type":"result","result":"{\"text\":"}'"#), "The answer was not readable");
     fs::remove_file(ours.at.join("bin/claude")).unwrap();
+    fs::write(ours.at.join("bin/claude"), "one that cannot be run").unwrap();
     assert_eq!(ours.act(&id, json!({ "do": "read", "v": 1 })).unwrap_err(), "Get Claude Code first");
     assert_eq!(ours.get(&id)["versions"].as_array().unwrap().len(), 1);
 }

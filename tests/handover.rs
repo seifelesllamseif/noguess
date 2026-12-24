@@ -4,7 +4,7 @@ use common::{Ours, all, put};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
 const PROBLEM: &str = "01-idea/problem.md";
@@ -52,6 +52,19 @@ fn files(at: &Path) -> BTreeMap<String, String> {
 }
 fn step(status: &str, body: &str) -> String {
     format!("---\nstatus: {status}   # so far\nby: claude\n---\n\n{body}")
+}
+
+#[test]
+fn a_map_whose_idea_cannot_be_saved_does_not_stand_in_the_way() {
+    let ours = Ours::new("unsaved");
+    let (id, at, ideas) = (lending(&ours), ours.at.join("project"), ours.at.join("ideas"));
+    let may = |mode| fs::set_permissions(&ideas, fs::Permissions::from_mode(mode)).unwrap();
+    may(0o500);
+    if fs::write(ideas.join("x"), "").is_ok() { return } // nothing is closed to root
+    let failed = hand(&ours, &id, 1, &at).unwrap_err();
+    may(0o700);
+    assert!(failed.contains("cannot be saved") && !at.join("map").exists(), "{failed}");
+    hand(&ours, &id, 1, &at).unwrap();
 }
 
 #[test]

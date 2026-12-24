@@ -2,7 +2,8 @@
 mod common;
 use common::{Got, Ours, all, runs, send, soon};
 use serde_json::{Value, json};
-use std::io::Write;
+use std::fs;
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::thread::{self, sleep};
 use std::time::Duration;
@@ -111,6 +112,10 @@ fn a_guest_gets_the_idea_as_it_is_now_and_nothing_else_there_is() {
     let clear = |host: &str| { let got = common::ask(ways(&ours)[0].1, "GET /idea?x", &[("X-Forwarded-Proto", "http"), ("Host", host)], None); (got.code, got.header("Location").to_string()) };
     assert_eq!(clear("made-up.free.pinggy.net"), (301, "https://made-up.free.pinggy.net/idea".into()), "the key after the # goes along by itself");
     assert_eq!(clear("evil.example/@x"), (404, String::new()));
+
+    fs::write(ours.at.join(format!("ideas/{id}.json")), "{").unwrap();
+    let broken = door(&ours, "GET /data", &sara, Value::Null);
+    assert!(broken.code == 400 && !broken.text().contains(ours.at.to_str().unwrap()), "where the ideas are is not theirs to know: {}", broken.text());
 }
 
 #[test]
@@ -204,6 +209,22 @@ fn what_a_guest_says_waits_and_changes_nothing() {
 }
 
 #[test]
+fn what_waits_in_an_idea_has_an_end_and_goes_at_once() {
+    let ours = open("fills");
+    let id = lending(&ours);
+    let link = invite(&ours, &id);
+    let said = json!({ "about": "", "said": "😀".repeat(2000) });
+    let all: Vec<Value> = ["One", "Two"].iter().flat_map(|name| { let who = enter(&ours, &link, name); (0..20).map(|_| door(&ours, "POST /answer", &who, said.clone()).json()["error"].take()).collect::<Vec<_>>() }).collect();
+    assert!(all[..20].iter().all(Value::is_null) && all[39] == "There is no more room here", "one person can say all they may");
+    let size = fs::metadata(ours.at.join(format!("ideas/{id}.json"))).unwrap().len();
+    assert!(size < 300_000, "{size}");
+    let sara = enter(&ours, &link, "Sara");
+    let heard = ours.get(&id)["heard"].take();
+    assert_eq!(ours.act(&id, json!({ "do": "unhear", "v": 1, "heard": heard })).unwrap()["heard"], json!([]));
+    assert_eq!(door(&ours, "POST /answer", &sara, json!({ "about": "", "said": "Me" })).code, 200);
+}
+
+#[test]
 fn whoever_is_put_out_while_they_are_still_writing_is_not_heard_and_does_not_come_in() {
     let ours = open("writing");
     let id = lending(&ours);
@@ -227,9 +248,19 @@ fn whoever_only_holds_the_door_keeps_nobody_out() {
     let id = lending(&ours);
     let sara = enter(&ours, &invite(&ours, &id), "Sara");
     let port = ways(&ours)[0].1;
-    let held: Vec<_> = (0..200).map(|n| { let mut one = TcpStream::connect(("127.0.0.1", port)).unwrap(); if n % 2 > 0 { one.write_all(b"GET /data HTTP/1.1\r\nAuthorization: Bearer 0").unwrap() } one }).collect();
+    let come = || TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let held: Vec<_> = (0..200).map(|n| { let mut one = come(); if n % 2 > 0 { one.write_all(b"GET /data HTTP/1.1\r\nAuthorization: Bearer 0").unwrap() } one }).collect();
     assert_eq!((code(&ours, &sara), ours.get(&id)["name"].as_str()), (200, Some("Lend tools")));
     drop(held);
+    // Nor does someone who was let in, or who only has the link, with much that never ends.
+    let (link, omar) = { let link = invite(&ours, &id); let omar = enter(&ours, &link, "Omar"); (link, omar) };
+    let _held: Vec<_> = (0..200).map(|n| { let mut one = come(); let (what, key) = if n % 2 > 0 { ("answer", &omar) } else { ("join", &link) }; write!(one, "POST /{what} HTTP/1.1\r\nAuthorization: Bearer {key}\r\nContent-Length: 9\r\n\r\n").unwrap(); one }).collect();
+    sleep(Duration::from_millis(200));
+    let (mut hers, _next) = (come(), [come(), come(), come()]);
+    sleep(Duration::from_millis(200));
+    let mut said = String::new();
+    write!(hers, "GET /data HTTP/1.1\r\nAuthorization: Bearer {sara}\r\n\r\n").and_then(|()| hers.read_to_string(&mut said)).unwrap();
+    assert!(said.starts_with("HTTP/1.1 200"), "{said}");
 }
 
 #[test]

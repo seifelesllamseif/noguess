@@ -4,6 +4,7 @@ import { Button } from "@/parts/button"
 import { Textarea } from "@/parts/textarea"
 import { cn } from "cn"
 import { rolls, smooth, swaps } from "@/motion"
+import { play } from "@/sound"
 import { Swap } from "@/swap"
 
 /** The one card above the toolbar: what the person wants to change, what they are asked, or what came of it. */
@@ -77,7 +78,7 @@ export function Choices({ list, picked, focus, onPick }: { list: string[]; picke
   // One tap can start work: the second click of a double one, however slow (its `detail` is 2), or a key held down,
   // is no answer to what has just come up.
   const [since] = useState(() => performance.now())
-  const pick = (answer: string) => { if (performance.now() - since > 300) onPick(answer) }
+  const pick = (answer: string) => { if (performance.now() - since < 300) return; play("pick", list.indexOf(answer)); onPick(answer) }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const choice = /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat ? list[Number(e.key) - 1] : undefined

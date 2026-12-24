@@ -53,21 +53,22 @@ fn begin() -> Result<(), String> {
     }
     let first: u16 = port.parse().map_err(|_| format!("{port} is no port"))?;
     let failed = |e: io::Error| format!("{}: {e}", store::dir().display());
-    let key = store::open().map_err(failed)?;
+    store::make().map_err(failed)?;
 
     // One for one folder of ideas: two would write over each other. The lock goes with whoever holds it, however they end.
     let mut running = File::options().read(true).write(true).create(true).truncate(false).open(store::dir().join(".running")).map_err(failed)?;
     if let Err(TryLockError::WouldBlock) = running.try_lock() {
-        // It writes its port there once it has one.
+        // It writes its port there once it has one, and its key before that.
         for _ in 0..20 {
             let mut at = String::new();
             running.rewind().and_then(|()| running.read_to_string(&mut at)).map_err(failed)?;
-            if let Ok(at) = at.parse() { return say(&format!("noguess is open already: {}", server::link(at, &key))) }
+            if let (Ok(at), Some(key)) = (at.parse(), store::key()) { return say(&format!("noguess is open already: {}", server::link(at, &key))) }
             sleep(Duration::from_millis(100));
         }
         return Err("it is open already".into());
     }
     running.set_len(0).map_err(failed)?;
+    let key = store::open().map_err(failed)?;
     for port in first..=first.saturating_add(20) {
         match TcpListener::bind(("127.0.0.1", port)) {
             Ok(listener) => {
@@ -91,6 +92,6 @@ fn main() -> ExitCode {
     }
     match begin() {
         Ok(()) => ExitCode::SUCCESS,
-        Err(why) => { eprintln!("noguess: {why}"); ExitCode::FAILURE }
+        Err(why) => { helpers::tell(&format!("noguess: {why}")); ExitCode::FAILURE }
     }
 }

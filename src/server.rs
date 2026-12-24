@@ -2,7 +2,7 @@
 //! that was opened by the link noguess gave: the key at its end is in a file nobody else here can read.
 use crate::act::{act, project};
 use crate::helpers::{held, text};
-use crate::http::{Answer, Request, head};
+use crate::http::{Answer, Door, Request, head};
 use crate::{handover, page, share, store};
 use serde_json::{Value, json};
 use std::io::{self, ErrorKind, Write};
@@ -18,6 +18,8 @@ const OURS: &str = "Server: noguess\r\n";
 const MOST: usize = 1 << 20;
 /// How often it is asked whether the page is still there.
 const TICK: Duration = Duration::from_millis(200);
+/// macOS lets a program hold 256 things open, the guests' door among them.
+static DOOR: Door = Door::new(64, 32);
 
 pub fn link(port: u16, key: &str) -> String {
     format!("http://127.0.0.1:{port}/#k={key}")
@@ -25,12 +27,7 @@ pub fn link(port: u16, key: &str) -> String {
 
 pub fn serve(listener: TcpListener, key: String) -> ! {
     let key: &'static str = key.leak();
-    loop {
-        match listener.accept() {
-            Ok((stream, _)) => drop(thread::Builder::new().spawn(move || handle(&stream, key))),
-            Err(_) => thread::sleep(TICK), // this computer has no more to give for now
-        }
-    }
+    DOOR.open(&listener, move |stream, known| handle(stream, key, known))
 }
 
 /// Another site open in the browser can reach a local port too: its host or its origin gives it away.
@@ -38,7 +35,7 @@ fn is_own_page(host: &str, origin: &str) -> bool {
     re!(r"^(localhost|127\.0\.0\.1)(:\d+)?$").is_match(host) && (origin.is_empty() || origin.strip_prefix("http://") == Some(host))
 }
 
-fn handle(stream: &TcpStream, key: &str) -> io::Result<()> {
+fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()> {
     let Some(request) = Request::read(stream)? else { return Ok(()) };
     let path: Vec<&str> = request.path.split('/').skip(1).collect();
     if path[..].first() != Some(&"api") {
@@ -48,6 +45,7 @@ fn handle(stream: &TcpStream, key: &str) -> io::Result<()> {
     if !is_own_page(request.header("host"), request.header("origin")) || request.header("authorization") != format!("Bearer {key}") {
         return Answer::said(Err("Open the link that noguess printed".into()), 401).send(stream, OURS);
     }
+    known(key);
     let body = if request.method == "POST" { request.json(stream, MOST) } else { Ok(Value::Null) };
     let body = match body { Ok(body) => body, Err(why) => return Answer::said(Err(why), 400).send(stream, OURS) };
     let (id, word) = (request.asks("id"), |key: &str| text(&body[key]));

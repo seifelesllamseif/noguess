@@ -161,7 +161,11 @@ addEventListener("click", (e) => {
   else if (open) play(open === "true" ? "down" : "up")
   else play("tap")
 }, true)
-addEventListener("input", (e) => { const el = e.target as HTMLInputElement; if (el.type === "range") play("tick", Math.round((12 * (+el.value - +el.min)) / (+el.max - +el.min))) }, true)
+addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement
+  if (el.type === "range") play("tick", Math.round((12 * (+el.value - +el.min)) / (+el.max - +el.min)))
+  else if (el.type === "checkbox") play(el.checked ? "on" : "off")
+}, true)
 
 // A dialog, a panel or a menu, however it came to open or close.
 const BOX = "[role=dialog], [role=menu]", opens = (n: Node) => n instanceof Element && (n.matches(BOX) ? n : n.querySelector(BOX))?.hasAttribute("data-open")

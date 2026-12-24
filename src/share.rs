@@ -1,17 +1,17 @@
 //! Other people at one idea over the internet, let in by the person whose it is: to look, or to say what they know of its guesses. They come
 //! in by a door of their own, a second listener that only a tunnel leads to, so nothing a guest sends can pass for the person at this
 //! computer. One link shows one idea, to whoever has it, and they say themselves who they are. Links end with noguess.
-use crate::helpers::{cut, flat, held, list, now, plain, secret, text};
-use crate::http::{Answer, Request};
+use crate::helpers::{cut, flat, held, list, now, secret, text, words};
+use crate::http::{Answer, Door, Request};
 use crate::idea::{PARTS, points, research, version};
 use crate::tunnel::{Way, dig};
 use crate::{page, store};
 use serde_json::{Value, json};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
-use std::net::{Shutdown, TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -40,15 +40,15 @@ struct Shown {
 /// Held for as long as one is being opened. Whoever takes both takes this one first.
 static WAY: Mutex<Option<Way>> = Mutex::new(None);
 static SHOWN: Mutex<Vec<Shown>> = Mutex::new(vec![]);
-static DOOR: OnceLock<u16> = OnceLock::new();
-/// Who is at the door: the how-manieth they are, their connection, and whether they showed a key that works.
-static INSIDE: Mutex<Vec<(usize, Arc<TcpStream>, bool)>> = Mutex::new(vec![]);
+/// A page asks every few seconds, for one thing at a time: MOST of them leave room for whoever comes next.
+static DOOR: Door = Door::new(128, 2);
+static PORT: OnceLock<u16> = OnceLock::new();
 
-/// A page asks every few seconds: with this many at once someone is only holding the door.
-const AT_ONCE: usize = 128;
 /// More than this are not asked what they think, they are a crowd.
 const MOST: usize = 50;
 const THOUGHTS: usize = 20;
+/// So many bytes wait in one idea, whoever said them: it is read and written whole each time.
+const WAITS: usize = 256 << 10;
 /// The longest thing a guest can say, and send.
 const LONG: usize = 2000;
 const LONGEST: usize = 16_000;
@@ -121,29 +121,11 @@ fn me(guest: &Guest) -> Value {
 
 /// Our side of the way in, opened once: whoever calls this holds WAY.
 fn door() -> io::Result<u16> {
-    if let Some(port) = DOOR.get() { return Ok(*port) }
+    if let Some(port) = PORT.get() { return Ok(*port) }
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
-    thread::spawn(move || {
-        let mut from = 0;
-        loop {
-            from += 1;
-            let Ok((stream, _)) = listener.accept() else { thread::sleep(Duration::from_millis(200)); continue };
-            let stream = Arc::new(stream);
-            let mut inside = held(&INSIDE);
-            if inside.len() >= AT_ONCE {
-                // A page sends its request at once, with its key. Whoever showed none yet only holds the door: the one who has done so longest
-                // gives way.
-                let at = inside.iter().position(|(.., known)| !known).unwrap_or(0);
-                let _ = inside.remove(at).1.shutdown(Shutdown::Both);
-            }
-            inside.push((from, stream.clone(), false));
-            drop(inside);
-            let left = move || held(&INSIDE).retain(|(other, ..)| *other != from);
-            if thread::Builder::new().spawn(move || { let _ = std::panic::catch_unwind(|| handle(&stream, from)); left() }).is_err() { left() }
-        }
-    });
-    Ok(*DOOR.get_or_init(|| port))
+    thread::spawn(move || DOOR.open(&listener, handle));
+    Ok(*PORT.get_or_init(|| port))
 }
 
 /// With each answer. A browser that was here once comes by https only: said at this door alone, since on localhost it would hold for every
@@ -158,7 +140,7 @@ fn over() -> Answer {
 }
 
 /// Everything a guest can ask for. What is not here does not exist for them: no other idea, no agent, no file.
-fn handle(stream: &TcpStream, from: usize) -> io::Result<()> {
+fn handle(stream: &TcpStream, known: &dyn Fn(&str)) -> io::Result<()> {
     let Some(request) = Request::read(stream)? else { return Ok(()) };
     let host = request.header("host");
     // The tunnel says how a request came to it. One in the clear is sent to the safe address, and nothing of it is read.
@@ -168,7 +150,7 @@ fn handle(stream: &TcpStream, from: usize) -> io::Result<()> {
         match (request.method.as_str(), request.path.as_str()) {
             ("GET", "/") => Answer::bare(302).with("Location", "/idea"),
             ("GET", "/idea") => page::html("An idea"),
-            ("GET", "/data") | ("POST", "/join" | "/answer") => given(&request, stream, from).unwrap_or_else(|why| no(400, &why)),
+            ("GET", "/data") | ("POST", "/join" | "/answer") => given(&request, stream, known).unwrap_or_else(|why| no(400, &why)),
             ("GET", path) => page::file(path).unwrap_or(Answer::bare(404)),
             _ => Answer::bare(404),
         }
@@ -184,13 +166,13 @@ fn who(token: &str) -> Option<(String, Option<Guest>)> {
     })
 }
 
-fn given(request: &Request, stream: &TcpStream, from: usize) -> Result<Answer, String> {
+fn given(request: &Request, stream: &TcpStream, known: &dyn Fn(&str)) -> Result<Answer, String> {
     // Who sends it comes first: nobody waits for what a stranger has to say, but for the word of a link.
     let token = request.header("authorization").strip_prefix("Bearer ").filter(|token| token.len() == 32).unwrap_or("");
     let Some((id, guest)) = who(token) else { return Ok(over()) };
-    held(&INSIDE).iter_mut().filter(|(other, ..)| *other == from).for_each(|place| place.2 = true);
     if guest.is_none() && request.path == "/join" { return join(&request.json(stream, LONGEST)?, token) }
     let Some(guest) = guest else { return Ok(Answer::json(401, &json!({ "error": "What is your name?", "name": store::get(&id)?["name"] }))) };
+    known(token);
     if request.path == "/answer" {
         let body = request.json(stream, LONGEST)?;
         store::change(&id, |idea| {
@@ -216,7 +198,7 @@ fn join(body: &Value, link: &str) -> Result<Answer, String> {
     let mut shown = held(&SHOWN);
     let Some(here) = shown.iter_mut().find(|here| here.link == link) else { return Ok(over()) }; // it ended meanwhile
     // Two of one name would be one person to whoever reads what they say.
-    if here.guests.iter().any(|guest| plain(&guest.name) == plain(&name)) { return Err("Someone here has that name".into()) }
+    if here.guests.iter().any(|guest| words(&guest.name) == words(&name)) { return Err("Someone here has that name".into()) }
     if here.guests.len() >= MOST { return Err("There is no more room here".into()) }
     // A picture is GitHub's or Gravatar's: every page of the idea loads it.
     let face = Some(text(&body["face"])).filter(|at| re!(r"^https://(avatars\.githubusercontent\.com/[A-Za-z0-9-]{1,39}\?s=64|gravatar\.com/avatar/[0-9a-f]{64}\?s=64&d=404)$").is_match(at)).map(String::from);
@@ -230,10 +212,11 @@ fn named(name: &str) -> Option<String> {
     let name = flat(name);
     let fine = |c: char| match c {
         '\0'..='\x7f' => c.is_ascii_alphanumeric() || " '._-".contains(c),
-        '’' | '·' => true,
+        '’' | '·' | 'ª' | 'º' => true,
         // Signs, blanks, and what shows nothing or turns the words around it.
         '\u{80}'..='\u{bf}' | '×' | '÷' | '\u{2000}'..='\u{2bff}' | '\u{3000}'..='\u{3004}' | '\u{3008}'..='\u{3020}' | '\u{fe00}'..='\u{fe6f}' | '\u{e000}'..='\u{f8ff}' => false,
-        '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180e}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{ffff}' | '\u{1f000}'..='\u{1faff}' | '\u{e0000}'.. => false,
+        '\u{34f}' | '\u{600}'..='\u{605}' | '\u{70f}' | '\u{890}' | '\u{891}' | '\u{8e2}' | '\u{17b4}' | '\u{17b5}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}' | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' => false,
+        '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180b}'..='\u{180f}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{ffff}' | '\u{1f000}'..='\u{1faff}' | '\u{e0000}'.. => false,
         _ => !c.is_whitespace() && !c.is_control(),
     };
     (name.chars().count() <= 40 && name.chars().all(fine) && name.chars().any(char::is_alphanumeric)).then_some(name)
@@ -283,6 +266,7 @@ fn hear(idea: &mut Value, guest: &Guest, body: &Value) -> Result<(), String> {
         if let Some(face) = &guest.face { word["face"] = face.as_str().into() }
         (word["about"], word["said"], word["at"]) = (about.into(), said.into(), now().into());
         all.push(word);
+        if all.iter().map(|h| h.to_string().len()).sum::<usize>() > WAITS { return Err("There is no more room here".into()) }
     }
     idea["heard"] = all.into();
     Ok(())
@@ -294,7 +278,7 @@ mod tests {
 
     #[test]
     fn a_name_is_as_people_have_them() {
-        for name in ["Lena", " Lena  H ", "O’Brien-Smith Jr.", "محمد أحمد", "प्रिया", "สมศักดิ์", "Adébáyọ̀", "李雷", "Zoë_2"] { assert_eq!(named(name), Some(flat(name)), "{name}") }
-        for name in ["", " ", "<b>", "a\u{200d}b", "\u{202e}anel", " . ", "\u{3164}", "👍 yes", "a\u{fe0f}", "a\nb,c", &"x".repeat(41)] { assert_eq!(named(name), None, "{name:?}") }
+        for name in ["Lena", " Lena  H ", "O’Brien-Smith Jr.", "محمد أحمد", "प्रिया", "สมศักดิ์", "Adébáyọ̀", "李雷", "Zoë_2", "Mª Carmen", "José Mª"] { assert_eq!(named(name), Some(flat(name)), "{name}") }
+        for name in ["", " ", "<b>", "a\u{200d}b", "\u{202e}anel", " . ", "\u{3164}", "👍 yes", "a\u{fe0f}", "a\nb,c", "Sara\u{34f}", "Sara\u{180b}", "Sara\u{1d173}", &"x".repeat(41)] { assert_eq!(named(name), None, "{name:?}") }
     }
 }

@@ -1,5 +1,5 @@
 //! The way in from the internet, as nomiss opens it: a program that carries what comes to its address to a port here.
-use crate::helpers::cut;
+use crate::helpers::{cut, tell};
 use crate::run::{find, start};
 use std::io::{self, BufRead, BufReader};
 use std::net::UdpSocket;
@@ -34,7 +34,7 @@ pub fn dig(port: u16, ours: &Path, gone: fn(u32)) -> Result<Way, String> {
         let Some(file) = find(program) else { continue };
         match open(Command::new(file).args(args), gone) {
             Ok(way) => return Ok(way),
-            Err(why) => eprintln!("no link: {program} said {why}"), // for the terminal: the page says what to do about it
+            Err(why) => tell(&format!("no link: {program} said {why}")), // for the terminal: the page says what to do about it
         }
     }
     Err("Check your connection, or install cloudflared".into())

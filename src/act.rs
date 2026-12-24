@@ -8,6 +8,7 @@ use crate::think::{self, Made};
 use crate::{store, store::change};
 use serde_json::{Value, json};
 use std::cell::RefCell;
+use std::fs;
 use std::sync::atomic::AtomicBool;
 use std::thread;
 
@@ -87,7 +88,8 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             })
         }
         "unhear" => change(id, |idea| {
-            if let Some(heard) = idea["heard"].as_array_mut() { heard.retain(|h| h["by"] != body["by"] || h["at"] != body["at"]) }
+            let gone = list(&body["heard"]);
+            if let Some(heard) = idea["heard"].as_array_mut() { heard.retain(|h| !gone.iter().any(|gone| gone["by"] == h["by"] && gone["at"] == h["at"])) }
             Ok(())
         }),
         "turn" => {
@@ -142,12 +144,15 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         "hand" => {
             let at = place(words("folder"))?;
             let (had, folder) = (at.join("map").exists(), hand(&idea, v, &at)?);
-            change(id, |idea| {
+            let kept = change(id, |idea| {
                 let mut map = json!({ "folder": folder, "v": n });
                 if !had || idea["map"]["fresh"] == true { map["fresh"] = true.into() }
                 (idea["state"], idea["current"], idea["map"]) = ("building".into(), n.into(), map);
                 Ok(())
-            })
+            });
+            // The idea does not know of the map it just made: the next try would take that for somebody else's.
+            if kept.is_err() && !had { let _ = fs::remove_dir_all(at.join("map")); }
+            kept
         }
         _ => Err("Nothing here does that".into()),
     }

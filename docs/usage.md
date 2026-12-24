@@ -81,7 +81,7 @@ They do not see what you wrote word for word, the other versions, your other ide
 somebody else said.
 
 What they say waits under your idea, with their name on it, until you press **Work them
-in**.
+in** or **Let them go**.
 
 Under the link is who has access. Press what someone can do to have them only look, or to
 remove them. That ends the link too, so that they cannot come back by it: the others stay,

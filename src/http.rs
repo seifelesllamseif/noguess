@@ -1,9 +1,13 @@
-//! As much of the web's language as the page needs: one request to a connection, and its answer.
+//! As much of the web's language as the page needs: a door with so many places, one request to a connection, and its answer.
+use crate::helpers::{held, parse};
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
-use std::net::{Shutdown, TcpStream};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
 const LONGEST_HEAD: usize = 64 << 10;
@@ -11,6 +15,44 @@ const LONGEST_HEAD: usize = 64 << 10;
 /// nothing.
 const PATIENCE: Duration = Duration::from_secs(10);
 const GOODBYE: Duration = Duration::from_secs(1);
+
+/// Where others come in. A page sends what it asks for at once, with its key: whoever showed none only holds a place.
+pub struct Door {
+    most: usize,
+    own: usize,
+    /// The how-manieth each of them is, their connection, and the key they showed.
+    inside: Mutex<Vec<(usize, Arc<TcpStream>, String)>>,
+}
+
+impl Door {
+    /// With room for `most` at once. So many places of `own` are a key's: what it takes beyond them is held like a stranger's.
+    pub const fn new(most: usize, own: usize) -> Door {
+        Door { most, own, inside: Mutex::new(vec![]) }
+    }
+
+    /// Lets in whoever comes. Where there is no room, the one who has held a place longest gives way. `answer` says whose key it was shown.
+    pub fn open(&'static self, listener: &TcpListener, answer: impl Fn(&TcpStream, &dyn Fn(&str)) -> io::Result<()> + Copy + Send + 'static) -> ! {
+        let mut from = 0;
+        loop {
+            from += 1;
+            let Ok((stream, _)) = listener.accept() else { thread::sleep(Duration::from_millis(200)); continue }; // this computer has no more to give for now
+            let stream = Arc::new(stream);
+            let mut inside = held(&self.inside);
+            if inside.len() >= self.most {
+                let at = inside.iter().position(|(.., key)| key.is_empty()).unwrap_or(0);
+                let _ = inside.remove(at).1.shutdown(Shutdown::Both);
+            }
+            inside.push((from, stream.clone(), String::new()));
+            drop(inside);
+            let left = move || held(&self.inside).retain(|(other, ..)| *other != from);
+            let known = move |key: &str| {
+                let mut inside = held(&self.inside);
+                if inside.iter().filter(|(.., of)| of == key).count() < self.own { inside.iter_mut().filter(|(other, ..)| *other == from).for_each(|place| place.2 = key.into()) }
+            };
+            if thread::Builder::new().spawn(move || { let _ = catch_unwind(AssertUnwindSafe(|| answer(&stream, &known))); left() }).is_err() { left() }
+        }
+    }
+}
 
 pub struct Request {
     pub method: String,
@@ -65,7 +107,7 @@ impl Request {
         while body.len() < long {
             match some(stream, self.until, &mut chunk) { Ok(n @ 1..) => body.extend_from_slice(&chunk[..n]), _ => break }
         }
-        Ok(serde_json::from_slice(&body).unwrap_or_default())
+        Ok(parse(&String::from_utf8_lossy(&body)).unwrap_or_default())
     }
 }
 

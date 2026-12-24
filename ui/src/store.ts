@@ -90,17 +90,20 @@ export const useLive = () => useSyncExternalStore(follow, () => live)
 /** The part of the idea it is at. */
 export const usePart = (on = true) => useSyncExternalStore(follow, () => on ? live.part : undefined)
 
-const KEY = "noguess-key", key = /^#k=([0-9a-f]{32})$/.exec(location.hash)?.[1]
+const KEY = "noguess-key"
 // The link noguess prints ends in it. The browser keeps it, so from then on the address alone is enough.
-if (key) { localStorage.setItem(KEY, key); history.replaceState(null, "", location.pathname) }
+let key = /^#k=([0-9a-f]{32})$/.exec(location.hash)?.[1] ?? null
+if (key) history.replaceState(null, "", location.pathname)
 
 const GONE = "noguess is not running"
 /** The last line of an answer is what came of it. Those ahead of that say how far it is. */
 async function call<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
-  let said: { data: T; error?: string } | undefined, rest = ""
+  let said: { data: T; error?: string } | undefined, rest = "", refused = false
+  const had = localStorage.getItem(KEY)
+  key ??= had
   try {
-    const { body: answer, status } = await fetch(path, { headers: { Authorization: `Bearer ${localStorage.getItem(KEY)}` }, ...(body && { method: "POST", body: JSON.stringify(body), signal }) })
-    if (status === 401) set({ door: "key" })
+    const { body: answer, status } = await fetch(path, { headers: { Authorization: `Bearer ${key}` }, ...(body && { method: "POST", body: JSON.stringify(body), signal }) })
+    refused = status === 401
     const lines = answer!.pipeThrough(new TextDecoderStream()).getReader()
     for (let over = false; !over;) {
       const { done, value } = await lines.read()
@@ -110,6 +113,10 @@ async function call<T>(path: string, body?: object, signal?: AbortSignal): Promi
       for (const line of all) if (line) { const next = JSON.parse(line); if (next.live) see(next.live); else said = next }
     }
   } catch (e) { throw signal?.aborted ? e : new Error(GONE) }
+  // Anyone can make a link with a key in it: only one that opens something takes the place of the one that is kept.
+  if (!refused) localStorage.setItem(KEY, key!)
+  else if (had && had !== key) { key = had; return call(path, body, signal) }
+  else set({ door: "key" })
   if (!said) throw new Error(GONE)
   if (said.error) throw new Error(said.error)
   return said.data

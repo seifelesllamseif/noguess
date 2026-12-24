@@ -1,13 +1,13 @@
 //! The ideas: a file each, in a folder of the person's own, changed one at a time.
 use crate::handover::{Brought, bare};
-use crate::helpers::{flat, held, list, now, push, secret, text};
+use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
 use crate::idea::{MAPPED, fills, grow, points, version};
 use serde_json::{Map, Value, json};
 use std::cmp::Reverse;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub fn dir() -> PathBuf {
@@ -16,14 +16,24 @@ pub fn dir() -> PathBuf {
     std::path::absolute(&dir).unwrap_or(dir)
 }
 
-/// Makes ready to keep ideas. Gives the key to them: the same one for as long as they are there, so that a page left open goes on.
+/// The folder of the ideas, which nobody else on this computer can read.
+pub fn make() -> io::Result<()> {
+    fs::DirBuilder::new().recursive(true).mode(0o700).create(dir())
+}
+
+/// The key to the ideas: the same one for as long as they are there, so that a page left open goes on.
+pub fn key() -> Option<String> {
+    fs::read_to_string(dir().join(".key")).ok().filter(|key| re!(r"^[0-9a-f]{32}$").is_match(key))
+}
+
+/// Makes ready to keep ideas, for the one noguess that does: clears away what an end halfway left, and gives the key, or a new one.
 pub fn open() -> io::Result<String> {
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(dir())?;
-    let at = dir().join(".key");
-    let had = fs::read_to_string(&at).unwrap_or_default();
-    if re!(r"^[0-9a-f]{32}$").is_match(&had) { return Ok(had) }
+    for file in fs::read_dir(dir())?.flatten() {
+        if re!(r"\.json\.[0-9a-f]{32}\.half$").is_match(&file.file_name().to_string_lossy()) { let _ = fs::remove_file(file.path()); }
+    }
+    if let Some(key) = key() { return Ok(key) }
     let key = secret();
-    File::options().write(true).create(true).truncate(true).mode(0o600).open(at)?.write_all(key.as_bytes())?;
+    File::options().write(true).create(true).truncate(true).mode(0o600).open(dir().join(".key"))?.write_all(key.as_bytes())?;
     Ok(key)
 }
 
@@ -31,27 +41,33 @@ fn file(id: &str) -> Result<PathBuf, String> {
     if re!(r"^[A-Za-z0-9_-]+$").is_match(id) { Ok(dir().join(format!("{id}.json"))) } else { Err("No such idea".into()) }
 }
 
+/// What went wrong with a file, by its name: guests are told too, and where the folder is would be more than they may know.
+fn wrong(file: &Path, what: &str) -> String {
+    format!("{} cannot be {what}", file.file_name().unwrap_or_default().display())
+}
+
 fn write(idea: Value) -> Result<Value, String> {
     let file = file(text(&idea["id"]))?;
-    // Beside it first: a crash halfway, or a full disk, leaves the old file whole.
+    // Beside it first, and down to the disk: a crash halfway, a full disk or no more power leaves the old file whole.
     let half = file.with_extension(format!("json.{}.half", secret()));
-    let done = fs::write(&half, format!("{idea:#}")).and_then(|()| fs::rename(&half, &file));
+    let whole = File::create(&half).and_then(|mut to| { to.write_all(format!("{idea:#}").as_bytes())?; to.sync_all() });
+    let done = whole.and_then(|()| fs::rename(&half, &file));
     if done.is_err() { let _ = fs::remove_file(half); }
-    done.map(|()| idea).map_err(|e| format!("{} cannot be saved: {e}", file.display()))
+    done.map(|()| idea).map_err(|e| wrong(&file, &format!("saved: {e}")))
 }
 
 pub fn get(id: &str) -> Result<Value, String> {
     let file = file(id)?;
-    let broken = |why: &str| format!("{} cannot be read: {why}", file.display());
+    let broken = |why: &str| wrong(&file, &format!("read: {why}"));
     let said = fs::read_to_string(&file).map_err(|e| if e.kind() == ErrorKind::NotFound { "No such idea".into() } else { broken(&e.to_string()) })?;
-    let idea: Value = serde_json::from_str(&said).map_err(|e| broken(&e.to_string()))?;
+    let idea = parse(&said).map_err(|e| broken(&e.to_string()))?;
     if list(&idea["versions"]).iter().any(Value::is_object) { Ok(idea) } else { Err(broken("there is no idea in it")) }
 }
 
 /// One that is broken hides no other.
 fn ideas() -> Vec<Value> {
     let names = fs::read_dir(dir()).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
-    names.filter_map(|name| get(name.strip_suffix(".json")?).inspect_err(|e| eprintln!("{e}")).ok()).collect()
+    names.filter_map(|name| get(name.strip_suffix(".json")?).inspect_err(|e| tell(e)).ok()).collect()
 }
 
 /// A row for each, the one that changed last first.

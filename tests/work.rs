@@ -133,7 +133,7 @@ fn what_others_said_of_an_idea_is_known_from_them_once_the_person_takes_it_in() 
         idea["versions"][0]["sheet"] = json!({ "next": [], "points": [{ "part": "who", "text": "Neighbours", "basis": "guess" }, { "part": "why", "text": "It is free", "basis": "guess" }] });
         idea["heard"] = json!([heard("Sara", "Neighbours", "", "1"), heard("Omar", "Neighbours", "", "2"), heard("Omar", "no such line", "", "3"), heard("Sara", "Who pays?", "The landlord does", "4"), heard("Lena", "", "I would use it", "5")]);
     });
-    let left = ours.act(&id, json!({ "do": "unhear", "v": 1, "by": "Lena", "at": "4" })).unwrap();
+    let left = ours.act(&id, json!({ "do": "unhear", "v": 1, "heard": [{ "by": "Lena", "at": "4" }] })).unwrap();
     assert_eq!(left["heard"].as_array().unwrap().len(), 5, "each only by who said it");
     // Claude takes its time, and someone says something meanwhile.
     ours.claude(&[], &json!({ "text": "é", "points": [{ "part": "who", "text": "Neighbours", "basis": "guess" }, { "part": "what", "text": "The landlord pays", "basis": "said", "quote": "the landlord does" }] }).to_string());

@@ -1,6 +1,7 @@
 //! Small things that are done all over: with texts, with what is read out of JSON, and with the time.
 use serde_json::Value;
 use std::hash::{BuildHasher, RandomState};
+use std::io::{Write, stderr};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -10,6 +11,20 @@ macro_rules! re {
         static REGEX: std::sync::LazyLock<::regex::Regex> = std::sync::LazyLock::new(|| ::regex::Regex::new($pattern).unwrap());
         &*REGEX
     }};
+}
+
+/// What a text in JSON holds. Whoever counts letters as JavaScript does can cut an emoji in two: a half of one is no letter, but all around it
+/// still counts.
+pub fn parse(said: &str) -> serde_json::Result<Value> {
+    serde_json::from_str(said).or_else(|_| {
+        let half = re!(r"(\\\\|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2})|\\u[dD][89a-fA-F][0-9a-fA-F]{2}");
+        serde_json::from_str(&half.replace_all(said, |at: &regex::Captures| at.get(1).map_or("\u{fffd}", |whole| whole.as_str()).to_string()))
+    })
+}
+
+/// Says it in the terminal, where someone may read along, or nobody any more. Nothing in it can move what stands there.
+pub fn tell(line: &str) {
+    let _ = writeln!(stderr(), "{}", line.replace(char::is_control, " "));
 }
 
 /// Nothing where it is no text.
@@ -57,6 +72,7 @@ pub fn plain(s: &str) -> String {
     for c in s.to_lowercase().chars() {
         match c {
             '\0'..='\x7f' => out.push(c),
+            '\u{ff01}'..='\u{ff5e}' => out.push((c as u32 - 0xfee0) as u8 as char), // as wide as a Chinese sign
             '\u{300}'..='\u{36f}' | '\u{591}'..='\u{5bd}' | '\u{610}'..='\u{61a}' | '\u{640}' | '\u{64b}'..='\u{65f}' | '\u{670}' | '\u{6d6}'..='\u{6ed}' => {}
             _ => match PLAIN.iter().find(|(with, _)| with.contains(c)) { Some((_, without)) => out.push_str(without), None => out.push(c) },
         }
@@ -106,6 +122,7 @@ mod tests {
         assert_eq!(words("أُحِبُّ القَهْوة"), words("احب القهوه"));
         assert_eq!(words("Đặng Thị Mỹ"), "dang thi my");
         assert_eq!(words("и\u{306}од"), words("йод"));
+        assert_eq!(words("ＡＰＰ１２"), "app12");
         for (with, _) in PLAIN { for c in with.chars() { assert_eq!(c.to_lowercase().to_string(), c.to_string(), "{c} is never met: all is small by then") } }
     }
 
@@ -114,6 +131,12 @@ mod tests {
         for (ms, is) in [(0, "1970-01-01T00:00:00.000Z"), (951_827_696_789, "2000-02-29T12:34:56.789Z"), (1_735_689_599_999, "2024-12-31T23:59:59.999Z"), (1_772_323_200_000, "2026-03-01T00:00:00.000Z"), (4_107_542_400_000, "2100-03-01T00:00:00.000Z")] {
             assert_eq!(written(ms), is);
         }
+    }
+
+    #[test]
+    fn half_an_emoji_takes_nothing_else_with_it() {
+        assert_eq!(parse(r#"["a\ud83d", "\uDE00b", "\ud83d\ude00", "\\ud83d"]"#).unwrap(), serde_json::json!(["a\u{fffd}", "\u{fffd}b", "😀", "\\ud83d"]));
+        assert!(parse(r#"["\ud83d"#).is_err());
     }
 
     #[test]

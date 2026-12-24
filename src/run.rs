@@ -1,10 +1,11 @@
 //! Runs other programs: Claude Code, with web search or with no tools at all, and what else this computer has. None goes on once nobody
 //! waits for it, also when noguess itself ends.
-use crate::helpers::{cut, held, list, text};
+use crate::helpers::{cut, held, list, parse, tell, text};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::env;
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -26,18 +27,20 @@ const LAST_WORDS: Duration = Duration::from_secs(2);
 /// A longer line comes in pieces: no event is this long, and memory has an end.
 const LONGEST_LINE: u64 = 8 << 20;
 
-/// Where a program is.
+/// Where a program is. A file of its name that cannot be run is not it.
 pub fn find(program: &str) -> Option<PathBuf> {
-    if program.contains('/') { return Some(program.into()).filter(|file: &PathBuf| file.is_file()) }
-    env::split_paths(&env::var_os("PATH")?).map(|dir| dir.join(program)).find(|file| file.is_file())
+    let runs = |file: &PathBuf| file.metadata().is_ok_and(|is| is.is_file() && is.permissions().mode() & 0o111 > 0);
+    if program.contains('/') { return Some(program.into()).filter(runs) }
+    env::split_paths(&env::var_os("PATH")?).map(|dir| dir.join(program)).find(runs)
 }
+
+/// Held while a program starts, one at a time: a pipe that is just being made for one would be left open in the other.
+pub static STARTS: Mutex<()> = Mutex::new(());
 
 /// Starts a program with a group of its own, so that what it starts itself ends with it, and a helper that ends them all once the pipe to it
 /// closes: when it is stopped, and when noguess ends in any way.
 pub fn start(program: &mut Command) -> io::Result<(Child, Child)> {
-    // One at a time: a pipe that is just being made for one would be left open in the other.
-    static ONE: Mutex<()> = Mutex::new(());
-    let _one = held(&ONE);
+    let _one = held(&STARTS);
     let mut it = program.process_group(0).spawn()?;
     let leash = Command::new("/bin/sh").process_group(0).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
         .args(["-c", r#"read _; kill -TERM "-$0" || exit; for i in 1 2 3; do sleep 1; kill -0 "-$0" || exit; done; kill -9 "-$0""#, &it.id().to_string()]).spawn();
@@ -112,7 +115,7 @@ pub fn says(program: &str, args: &[&str], at: Option<&Path>, gone: &AtomicBool) 
 
 /// What Claude Code says, one event to a line.
 fn events(out: &str) -> impl Iterator<Item = Value> {
-    out.lines().filter_map(|line| serde_json::from_str(line).ok())
+    out.lines().filter_map(|line| parse(line).ok())
 }
 
 /// The line of a failed program's output that says what went wrong, not its banner.
@@ -169,7 +172,7 @@ pub fn ask(system: &str, prompt: &str, on: &On, web: bool) -> Result<(Value, Has
 fn watch<'a>(seen: Option<&'a dyn Fn(&Seen)>) -> impl FnMut(&str) + 'a {
     let (mut asked, mut wrote, mut now) = (vec![], String::new(), Seen::default());
     move |line| {
-        let (Some(seen), Ok(e)) = (seen, serde_json::from_str::<Value>(line)) else { return };
+        let (Some(seen), Ok(e)) = (seen, parse(line)) else { return };
         if e["type"] == "stream_event" {
             let e = &e["event"];
             if e["type"] == "message_start" { (wrote, now.wrote) = (String::new(), Value::Null) } // what it says between two searches is no answer yet
@@ -238,8 +241,8 @@ fn sofar(said: &str) -> Option<Value> {
 /// The object in an answer, with or without a fence or a sentence around it.
 fn object(said: &str) -> Result<Value, String> {
     let whole = said.find('{').and_then(|from| said.get(from..=said.rfind('}')?));
-    whole.and_then(|whole| serde_json::from_str(whole).ok()).ok_or_else(|| {
-        eprintln!("an answer that cannot be read, its end: {}", &said[said.char_indices().nth_back(399).map_or(0, |(at, _)| at)..]);
+    whole.and_then(|whole| parse(whole).ok()).ok_or_else(|| {
+        tell(&format!("an answer that cannot be read, its end: {}", &said[said.char_indices().nth_back(399).map_or(0, |(at, _)| at)..]));
         "The answer was not readable".into()
     })
 }

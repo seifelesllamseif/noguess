@@ -53,7 +53,7 @@ function useTabs(idea: Idea, v: Version) {
       {web.support.length > 0 && <Row title="Speaks for it"><Finds list={web.support} /></Row>}
       {web.against.length > 0 && <Row title="Speaks against it"><Finds list={web.against} /></Row>}
     </> },
-    { tab: "heard", label: GUEST ? "Your answers" : "Answers", icon: UserRound, n: heard.length, there: heard.length > 0, action: !GUEST && <Button disabled={!!job} onClick={() => void hear()}>Work them in</Button>, body: () => heard.map((h) => <Told key={h.by + h.at} h={h} />) },
+    { tab: "heard", label: GUEST ? "Your answers" : "Answers", icon: UserRound, n: heard.length, there: heard.length > 0, action: !GUEST && <>{heard.length > 1 && <LetGo heard={heard} />}<Button disabled={!!job} onClick={() => void hear()}>Work them in</Button></>, body: () => heard.map((h) => <Told key={h.by + h.at} h={h} />) },
     { tab: "words", label: v.words.some((w) => w.by) ? "What was said" : "Your words", icon: Speech, there: !GUEST, body: () => v.words.map((w, i) => (
       <div key={i} className="grid gap-1 py-5">{w.by && <p className="flex items-center gap-2 leading-6 font-medium"><Face name={w.by} className="size-5" /><bdi>{w.by}</bdi></p>}{w.asked && <p dir="auto" className="leading-6 text-pretty text-muted-foreground">{w.asked}</p>}<p dir="auto" className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{w.said}</p></div>
     )) },
@@ -107,7 +107,7 @@ function Ask({ q, label, note, drop }: { q: string; label: string; note?: ReactN
 /** What someone who was shown the idea said: it waits here until the person works it in, or lets it go. */
 function Told({ h }: { h: Heard }) {
   const [why, setWhy] = useState("")
-  const away = () => void (GUEST ? takeBack(h.at) : quick("unhear", { by: h.by, at: h.at })).catch((e: Error) => setWhy(e.message))
+  const away = () => void (GUEST ? takeBack(h.at) : quick("unhear", { heard: [h] })).catch((e: Error) => setWhy(e.message))
   return (
     <section ref={fades} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-5">
       <Face name={h.by} face={h.face} className="size-7" />
@@ -120,6 +120,13 @@ function Told({ h }: { h: Heard }) {
       <Button variant="ghost" size="sm" onClick={away} className={cn("col-start-3 row-start-1 text-muted-foreground", GUEST && "max-sm:col-start-2 max-sm:row-start-2 max-sm:-ms-2.5 max-sm:w-fit")}>{GUEST ? "Take it back" : "Let it go"}</Button>
     </section>
   )
+}
+
+/** All that is on the screen at once. It is gone for good, so that takes a second press. */
+function LetGo({ heard }: { heard: Heard[] }) {
+  const { job } = useNow(), [sure, setSure] = useState(false), not = () => setSure(false)
+  const go = () => void quick("unhear", { heard }).catch((e: Error) => set({ tab: null, wrong: { why: e.message } }))
+  return <Button variant="ghost" disabled={!!job} onBlur={not} onMouseLeave={not} onClick={() => sure ? go() : setSure(true)} className="text-muted-foreground max-sm:order-last"><span key={String(sure)} ref={swaps}>{sure ? `Let all ${heard.length} go?` : "Let them go"}</span></Button>
 }
 
 const Finds = ({ list }: { list: { text: string; url: string; name?: string }[] }) => (

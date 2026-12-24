@@ -141,7 +141,7 @@ export function World({ room }: { room: Room }) {
   // What had the focus was the small card, which is open now.
   useEffect(() => { if (document.activeElement?.matches("[data-small]") && document.activeElement.closest(`[id='n:${at}']`)) el(String(at)).focus({ preventScroll: true }) }, [at])
 
-  const pick = (p: Part) => { play("pick", KEYS.indexOf(p)); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, lit = part ? [KEYS.indexOf(part)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
+  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, lit = part ? [KEYS.indexOf(part)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
   // In the middle beside a long text: it stays where it is on the screen when the text does not.
   const spot = SPOT(room), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (
