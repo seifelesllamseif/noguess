@@ -31,7 +31,7 @@ It gives you a link to open in your browser, and needs [Claude Code](https://cla
 logged in.
 
 <p align="center">
-  <img src="docs/assets/demo.webp" alt="An idea is typed in, and a flower of six petals shows what is known of it and what is only a guess. One guess is called right and its petal fills. Of three directions one is pulled into place, and the idea grows through five versions. Lena opens the link on a phone, signs and answers the last guess, and the answer lands on the page. The flower is full, and folds into the star of nomiss" width="100%">
+  <img src="docs/assets/demo.webp" alt="An idea is typed in, and its words fly to their place beside a flower of six petals, which shows what is known of it and what is only a guess. The dot under the flower thinks, reads, writes and smiles. One guess is called right and its petal fills. Of three directions one is pulled into place, and the idea grows through five versions. Lena opens the link on a phone, signs and answers the last guess, and the answer lands on the page. The flower is full, and folds into the star of nomiss" width="100%">
 </p>
 
 ## Think it through, for as long as it takes
