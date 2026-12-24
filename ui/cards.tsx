@@ -1,10 +1,10 @@
 import { useRef, useState } from "react"
 import { Check, ChevronRight } from "lucide-react"
 import { cn } from "cn"
-import { research, type Idea, type Version } from "@/lib/idea.ts"
+import { NO_CLAUDE, research, type Idea, type Version } from "@/lib/idea.ts"
 import { Ask, Body, Card, Choices, Field, Foot, ROW } from "@/ui/ask"
 import { CircleAlert, CircleHelp, Globe, PencilLine, RefreshCw } from "@/ui/icons"
-import { Button } from "@/ui/parts/button"
+import { Button, buttonVariants } from "@/ui/parts/button"
 import { current, grows, run, set, show, useKept, useNow } from "@/ui/store"
 import { Strip } from "@/ui/timeline"
 import { Tip } from "@/ui/tip"
@@ -15,7 +15,14 @@ const away = () => set({ card: null })
 /** One card at a time above the toolbar: what went wrong, what is being done, then what the person is at. */
 export function Above() {
   const { idea, job, card, wrong, news } = useNow(), v = current(idea)
-  if (wrong) return <Card label="It did not work" icon={<CircleAlert className="text-warning" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{wrong.why}</span>} onClose={() => set({ wrong: null })}>{wrong.again && <Foot><Button size="lg" onClick={wrong.again} className="ms-auto px-3.5"><RefreshCw />Try again</Button></Foot>}</Card>
+  if (wrong) return (
+    <Card label="It did not work" icon={<CircleAlert className="text-warning" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{wrong.why}</span>} onClose={() => set({ wrong: null })}>
+      {wrong.again && <Foot><span className="ms-auto" />
+        {wrong.why === NO_CLAUDE && <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "px-3.5")}>Get it</a>}
+        <Button size="lg" onClick={wrong.again} className="px-3.5"><RefreshCw />Try again</Button>
+      </Foot>}
+    </Card>
+  )
   // What will be a card on the map says there how far it is, where there is room to see it.
   if (job) return job.idea.id === idea?.id && (job.what === "read" || innerWidth >= 640 && (grows(job.what) || job.what === "turn" && job.v === v?.id)) ? null : <Strip job={job} elsewhere={job.idea.id !== idea?.id} />
   if (news) return <Card label="Done" icon={<Check className="text-success" />} title={<><bdi className="font-medium text-foreground">{news.name}</bdi> <span className="block">{news.what}</span></>} onClose={() => set({ news: null })}><Foot><Button size="lg" onClick={() => show(news.id)} className="ms-auto px-3.5">Show it</Button></Foot></Card>

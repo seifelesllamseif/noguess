@@ -40,6 +40,9 @@ export type Version = {
 export const STATES = { shaping: "Shaping", parked: "Parked", dropped: "Dropped", building: "Building" } as const;
 export type State = keyof typeof STATES;
 
+/** Said by the server, and answered on the page with where to get it. */
+export const NO_CLAUDE = "Get Claude Code first";
+
 /** A question nobody could answer: kept for later, or to be looked up with the next research. */
 export type Open = { q: string; how: "later" | "look up" };
 /** The project an idea is built in: the folder its nomiss map is in, and the version that map has. `fresh` until nomiss was opened on it. */

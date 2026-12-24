@@ -1,9 +1,16 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { basename } from "node:path";
+import { NO_CLAUDE } from "./idea.ts";
+
+/** What Claude Code says, one event to a line. */
+const events = (out: string): any[] => out.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
 
 /** The line of a failed CLI's output that says what went wrong, not its banner. */
 export function reason(err: string, out: string, cmd: string, code: number | null): string {
+  // Claude's own words for it are in its last event: no login, or no more of the plan for now.
+  const own = events(out).find((e) => e?.type === "result")?.result;
+  if (own && typeof own === "string") return /\/login\b/.test(own) ? "Run claude in a terminal to log in" : own.replace(/\s+·\s+/g, ", ").slice(0, 220);
   const lines = `${err}\n${out}`.split("\n").map((l) => l.trim()).filter(Boolean);
   const errors = lines.filter((l) => /^(error|fatal)\b/i.test(l));
   // npm says it in the middle, with the system's name for it: EACCES, ENOTFOUND.
@@ -38,7 +45,7 @@ export function run(cmd: string, args: string[], input: string, timeoutMs: numbe
     p.stdin.on("error", () => { /* it ended before reading; its exit says why */ });
     p.on("error", (e: NodeJS.ErrnoException) => {
       done();
-      reject(e.code === "ENOENT" ? new Error(`\`${cmd}\` is not installed, or not on PATH.${cmd === claude() ? " Set CLAUDE_BIN to where it is." : ""}`) : e);
+      reject(e.code === "ENOENT" ? new Error(cmd === claude() ? NO_CLAUDE : `\`${cmd}\` is not installed, or not on PATH.`) : e);
     });
     p.on("close", (code) => {
       done();
@@ -66,11 +73,10 @@ export async function ask(system: string, prompt: string, { signal, seen }: On =
       "--tools", web ? "WebSearch" : "", ...(web ? ["--allowed-tools", "WebSearch"] : [])],
     prompt, web ? 420_000 : 180_000, signal, seen && watch(seen),
   );
-  const events = out.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
-  const end = events.find((e) => e?.type === "result");
-  if (!end || end.is_error) throw new Error(end?.result || "claude ended without an answer");
+  const said = events(out), end = said.find((e) => e?.type === "result");
+  if (!end || end.is_error) throw new Error(end ? reason("", out, "claude", 1) : "claude ended without an answer");
   // What a tool gave back comes as the user's turn; the model's own words do not count.
-  const found = JSON.stringify(events.filter((e) => e?.type === "user").map((e) => e.message?.content));
+  const found = JSON.stringify(said.filter((e) => e?.type === "user").map((e) => e.message?.content));
   return { raw: extractJson(end.result ?? ""), pages: new Set((found.match(/https?:\/\/[^\s"\\<>]+/g) ?? []).map(bare)) };
 }
 

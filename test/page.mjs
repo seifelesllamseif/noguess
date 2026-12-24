@@ -2,7 +2,7 @@
 // a small phone too, nothing jumps, and nothing someone wrote gets lost. `pnpm page` builds it first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer as serve } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -248,6 +248,7 @@ async function screens(name, options) {
     const change = async (words) => { await press("Change it"); await page.getByLabel("What would you change?").fill(words); await page.keyboard.press("Enter"); await sleep(300); };
     await change("SLOWLY"); await look("a version on its way"); await press("Stop");
     await change("BREAK"); await page.getByText("not logged in").waitFor(); await look("it did not work", TOOLS); await press("Close");
+    await page.route(/\/api\/ideas\/./, (route) => route.fulfill({ contentType: "application/x-ndjson", body: '{"error":"Get Claude Code first"}\n' })); await change("Tools."); await page.getByRole("link", { name: "Get it" }).waitFor(); await look("no Claude yet", TOOLS); await press("Close"); await page.unrouteAll();
     await change("Tools only."); await button(page, "Stop").waitFor({ state: "detached" }); await look("a new version");
     await press("Web"); await page.getByText("found on the web").waitFor(); await look("found on the web", TOOLS); await press("Close");
     await press("Build it"); await look("build it", DIALOG); await press(/Choose…$/); await page.getByText("picked-").waitFor(); await look("in another folder", DIALOG);
@@ -278,6 +279,7 @@ async function screens(name, options) {
     await button(page, "Answers 3").waitFor(); await press("Answers 3"); await look("answers", DIALOG); await away();
     await press("Share"); await press("Sara: Can answer"); await press("Remove"); await button(page, /Copy new link$/).waitFor(); await look("a new link", DIALOG); await sara.getByText("This link is over").waitFor(); await look("a link that is over", undefined, sara);
     await sara.route("**/data*", (route) => route.abort()); await sara.reload(); await sara.getByText("No answer yet").waitFor(); await look("nobody answers", undefined, sara);
+    const bare = await fresh("without the key", more); await bare.goto(given.split("#")[0]); await bare.getByText("Not the whole link").waitFor(); await sleep(400); await look("without the key", undefined, bare);
   };
   const read = async ({ page, look, press }) => {
     await press("Open");
@@ -1002,11 +1004,46 @@ async function sharing() {
   await button(page, /Copy link$/).waitFor();
 }
 
+/** The program itself: what it says in a terminal, and that its page needs the whole link once. */
+async function starting() {
+  const start = (dir, ...args) => {
+    const p = spawn(process.execPath, [join(root, "dist/noguess.js"), ...args], { env: { ...process.env, HOME: home, NOGUESS_DIR: dir } }), over = new Promise((ok) => p.once("exit", ok));
+    let said = "";
+    for (const out of [p.stdout, p.stderr]) out.on("data", (d) => { said += d; });
+    return { p, over, link: async () => { while (!said.includes("#k=")) await sleep(20); return said; }, all: async () => [await over, said.trim()] };
+  };
+  assert.deepEqual(await start(temp, "--port", "6000").all(), [0, `noguess is open already: ${given}`], "a second one on the same ideas would write over them");
+  assert.match((await start(temp, "--port", "x").all()).join(), /^1,.*x is no port$/);
+  assert.match((await start(temp, "--nope").all()).join(), /^1,noguess: Unknown option/);
+  assert.match((await start(join(temp, "never"), "--version").all()).join(), /^0,noguess \d+\.\d+\.\d+$/);
+  assert.match((await start(join(temp, "never"), "-h").all())[1], /--port <n>/);
+  assert.ok(!existsSync(join(temp, "never")), "a question leaves nothing behind");
+  // Another folder of ideas has a noguess of its own, and one that was cut off is not taken for one that runs.
+  const other = start(join(temp, "other"), "--port", String(port)), first = await other.link(), at = Number(/127\.0\.0\.1:(\d+)/.exec(first)[1]);
+  assert.match(first, new RegExp(`^port ${port} is in use, trying the next one\n`));
+  assert.ok(at > port && !first.includes(key));
+  other.p.kill("SIGKILL");
+  await other.over;
+  const again = start(join(temp, "other"), "--port", String(at));
+  assert.equal((await again.link()).trim(), first.trim().split("\n").at(-1), "the link stays the same");
+  again.p.kill();
+
+  const page = await fresh("without the key"), bare = given.split("#")[0];
+  await page.goto(bare);
+  await page.getByText("Not the whole link").waitFor();
+  await page.goto(given);
+  await page.locator("aside").waitFor();
+  assert.ok(!page.url().includes(key), "the key stays in the address, where it is seen and copied");
+  await page.goto("about:blank");
+  await page.goto(bare);
+  await page.locator("aside").waitFor();
+}
+
 const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const CHECKS = {
   light: () => screens("light", {}), dark: () => screens("dark", { colorScheme: "dark" }),
   phone: () => screens("phone", small(390)), narrow: () => screens("narrow", { ...small(320), colorScheme: "dark" }),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing,
+  keyboard, fading, kept, going, halves, quiet, turning, pulling, filling, placed, mirrored, exporting, speaking, moving, opening, watching, editing, sharing, starting,
 };
 const asked = process.argv.slice(2), failed = [];
 await Promise.all(Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name)).map(async ([name, check]) => {

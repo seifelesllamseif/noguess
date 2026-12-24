@@ -53,13 +53,16 @@ test("the map keeps guesses as guesses, and is never written over another", asyn
 test("a failed agent says why, and can be stopped", async () => {
   assert.equal(reason("", "banner\n-----\nERROR: out of credits", "claude", 1), "claude: out of credits");
   assert.equal(reason("", "", "claude", 127), "claude exited 127");
+  const own = (result: string) => reason("", [{ type: "system" }, { usage: {}, type: "result", is_error: true, result }].map((e) => JSON.stringify(e)).join("\n"), "claude", 1);
+  assert.equal(own("Not logged in \u00b7 Please run /login"), "Run claude in a terminal to log in");
+  assert.equal(own("You've hit your limit \u00b7 resets 3pm"), "You've hit your limit, resets 3pm");
   const npm = (...lines: string[]) => reason([...lines, "A complete log of this run can be found in: /tmp/x.log"].map((l) => `npm error ${l}`).join("\n"), "", "npm", 1);
   assert.equal(npm("code EACCES", "syscall mkdir", "errno -13", "Error: EACCES: permission denied, mkdir '/usr/lib/node_modules/nomiss'"), "npm: EACCES: permission denied, mkdir '/usr/lib/node_modules/nomiss'");
   assert.equal(npm("code ENOTFOUND", "errno ENOTFOUND", "network request to https://registry.npmjs.org/nomiss failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org"), "npm: request to https://registry.npmjs.org/nomiss failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org");
   assert.deepEqual(extractJson('Here:\n```json\n{"a":1}\n```'), { a: 1 });
   assert.throws(() => extractJson('{"a":'), /not readable/);
   process.env.CLAUDE_BIN = "/nowhere/claude";
-  await assert.rejects(ask("s", "p"), /not installed/);
+  await assert.rejects(ask("s", "p"), /Get Claude Code/);
   const slow = join(process.env.NOGUESS_DIR!, "slow.sh");
   await writeFile(slow, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
   process.env.CLAUDE_BIN = slow;
