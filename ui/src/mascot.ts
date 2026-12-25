@@ -1,13 +1,14 @@
-import { ACTS, DOES, HANDS, REACTS, type Act, type Shape, type Stage } from "@/acts"
+import { ACTS, BITS, DOES, LOOKS, REACTS, type Act, type Kind, type Stage } from "@/acts"
 import { play } from "@/sound"
 import "@/mascot.css"
 
 /**
- * The mascot of nomiss and noguess: the dot of the question mark, come alive. A face and two hands that are tied to nothing.
+ * The mascot of nomiss and noguess: the dot of the question mark, come alive. He is a cat, black by night and white by day, and
+ * cats are liquid: one outline that flows into whatever he turns into.
  * There is one of him on a page. He lives where the page has a home for him, and goes to the edge of what opens or of what he
- * shows (`data-edge`), to look over it. Where his home is out of sight he stands on the bar (`data-perch`): nothing is over him. He does this and that by himself (acts.ts), looks at what the hand is at and at what is being written, shows
- * what the AI does, and is glad about every step, whatever the idea is: he is no judge of one. He can be petted, carried off
- * and thrown.
+ * shows (`data-edge`), to look over it. Where his home is out of sight he stands on the bar (`data-perch`): nothing is over him.
+ * He does this and that by himself (acts.ts), looks at what the hand is at and at what is being written, shows what the AI does,
+ * and is glad about every step, whatever the idea is: he is no judge of one. He can be petted, carried off and thrown.
  * All is drawn around 0, 0 with a radius of 1, and moves on springs, so that anything can follow anything else at any moment.
  * noguess and nomiss have this same file.
  */
@@ -31,17 +32,30 @@ export class Spring {
 /** Every number of his, with its spring: at rest, how tight, how much it is held back. */
 const NUMBERS = {
   x: [0, 200, 20], y: [0, 260, 20], tilt: [0, 170, 15], flat: [0, 420, 15], left: [0, 260, 27], top: [0, 260, 27],
-  open: [1, 1500, 66], lid: [0, 420, 36], low: [0, 420, 32], sad: [0, 260, 26], smile: [0.45, 300, 26], wide: [0, 520, 34], round: [0, 420, 32], chew: [0, 700, 34], blush: [0, 90, 19],
+  open: [1, 1500, 66], lid: [0, 420, 36], low: [0, 420, 32], sad: [0, 260, 26],
+  fx: [0, 300, 25], fy: [0, 300, 25], face: [1, 300, 25], gap: [1, 300, 28], turn: [0, 200, 24], cat: [1, 420, 34],
+  tx: [0, 300, 25], ty: [0, 300, 25], way: [0, 150, 13], curl: [0, 110, 10], tail: [0, 200, 20], wag: [0, 120, 20], hang: [0, 260, 27],
 } as const
 type Key = keyof typeof NUMBERS
-/** The right hand at rest: where, how it is turned, and its size. */
-const HAND = [1.32, 0.64, 160, 1], TIGHT = [[430, 32], [430, 32], [700, 42], [300, 24]]
+/** How wide the line around him is, in all, and how long a leg gets. Of how many points his outline is, and of how many pieces his tail. */
+const RIM = 0.13, LEG = 0.72, POINTS = 96, JOINTS = 16
 
-const eye = `<g data-eye=""><path/></g>`, blush = `<ellipse data-blush="" rx=".2" ry=".13"/>`, hand = `<g data-hand=""><path data-rim=""/><path data-skin=""/></g>`
-const PARTS = `<clipPath id="mascot-ground"><path d="M-9-9H9V1.03H-9Z"/></clipPath><ellipse data-shade="" cy="1.06" rx=".78" ry=".1"/><g data-layer="behind"/><g clip-path="url(#mascot-ground)"><g data-whole=""><circle data-chew="" r=".34"/><circle data-chew="" r=".34"/><circle data-skin="" r="1"/>${blush + blush + eye + eye}<g data-mouth=""><path/><path data-tongue=""/></g><g data-layer="worn"/></g></g><g data-layer="before"/>${hand + hand}<g data-layer="top"/><circle data-touch="" r="1.25"/>`
+const leg = (is: string) => `<path data-${is}="leg"/>`.repeat(2), eye = `<path data-eye=""/>`, whiskers = `<path data-whiskers="" d="M0 0L.22-.04M-.02 .14L.2 .2"/>`, arm = `<g data-arm=""><path data-rim=""/><path data-skin=""/><circle/></g>`
+// The line around all of him first, then he himself: his tail grows out of him, with no line between.
+const PARTS = `<clipPath id="mascot-ground"><path d="M-9-9H9V1.03H-9Z"/></clipPath><ellipse data-shade="" cy="1.08" rx="1" ry=".08"/><g data-layer="behind"/><g data-ground=""><g data-whole=""><path data-rim="body"/><path data-rim="tail"/>${leg("rim") + leg("skin")}<path data-skin="tail"/><path data-skin="body"/><g data-face="">${whiskers + whiskers + eye + eye}</g><g data-layer="worn"/>${arm + arm}</g></g><g data-layer="before"/><g data-layer="top"/><circle data-touch="" r="1.35"/>`
 
-/** A hand with its fingers up, about the middle of its palm. The thumb is on the left. */
-const fingers = ([a, b, c, thumb, apart]: number[]) => ["M-.15-.06Q-.2 .24 0 .25Q.2 .24 .15-.06Z", ...[a, b, c].map((out, i) => { const lean = (i - 1) * (0.1 + 0.26 * apart), long = 0.06 + 0.36 * out; return `M${f((i - 1) * 0.155)}-.1l${f(sin(lean) * long)} ${f(-cos(lean) * long)}` }), `M-.13 .1l${f(-sin(1.02) * (0.07 + 0.27 * thumb))} ${f(-cos(1.02) * (0.07 + 0.27 * thumb))}`].join("")
+/** The points of an outline, each as far from the next. */
+const sampled = new Map<Kind, number[]>()
+function points(kind: Kind) {
+  let all = sampled.get(kind)
+  if (!all) {
+    const path = document.createElementNS(SVG, "path")
+    path.setAttribute("d", LOOKS[kind][0])
+    const long = path.getTotalLength()
+    sampled.set(kind, all = Array.from({ length: POINTS }, (_, i) => path.getPointAtLength((i / POINTS) * long)).flatMap(({ x, y }) => [x, y]))
+  }
+  return all
+}
 
 /** After how long without anyone he falls asleep, and after how long he lies still. How often he thinks of something to do. */
 const TIRED = 8 * 60_000, STILL = 60_000, OFTEN = 2600
@@ -49,6 +63,8 @@ const TIRED = 8 * 60_000, STILL = 60_000, OFTEN = 2600
 const AWAY = 2000, AGAIN = 60_000
 /** In pixels a second: how he falls, from when on he was thrown, and how fast he flies at most. */
 const PULL = 2200, THROWN = 650, MOST = 3800
+/** How fast he turns, in degrees a second, where he rolls along something. */
+const rolls = (speed: number) => (speed / at.r) * (360 / TAU)
 
 interface Spot { x: number; y: number; r: number }
 
@@ -57,10 +73,16 @@ const me = svg("g")
 me.setAttribute("class", "mascot")
 me.setAttribute("data-hit", "")
 me.innerHTML = PARTS
-const all = (q: string) => [...me.querySelectorAll<SVGElement>(`[data-${q}]`)], [whole] = all("whole"), eyes = all("eye"), blushes = all("blush"), chews = all("chew"), [mouth] = all("mouth"), hands = all("hand"), [shade] = all("shade"), layers = all("layer")
+const all = (q: string) => [...me.querySelectorAll<SVGElement>(`[data-${q}]`)], [whole] = all("whole"), [ground] = all("ground"), eyes = all("eye"), cheeks = all("whiskers"), [face] = all("face"), arms = all("arm"), [shade] = all("shade"), layers = all("layer")
+const bodies = me.querySelectorAll("[data-whole] > path:is([data-rim=body], [data-skin=body])"), tails = me.querySelectorAll("[data-whole] > path:is([data-rim=tail], [data-skin=tail])"), legs = me.querySelectorAll<SVGElement>("[data-whole] > path:is([data-rim=leg], [data-skin=leg])")
 const s = Object.fromEntries(Object.entries(NUMBERS).map(([k, [x, tight, held]]) => [k, new Spring(x, tight, held)])) as Record<Key, Spring>
-const reach = [-1, 1].map((k) => [...HAND.map((x, i) => new Spring(i === 0 || i === 2 ? x * k : x, TIGHT[i][0], TIGHT[i][1])), ...HANDS.rest.map((x) => new Spring(x, 420, 34))])
-const springs = [...Object.values(s), ...reach.flat()]
+/** Each paw: where, how large, and where its arm begins. */
+const reach = [0, 1].map(() => [430, 430, 300, 430, 430].map((tight) => new Spring(0, tight, 30)))
+/** His outline, x and y by turns. Not all of it is as quick: it flows. */
+const flow = points("cat").map((x, i) => new Spring(x, 300 + 90 * cos(((i >> 1) / POINTS) * TAU * 3), 21))
+/** How he is drawn out of shape by how fast he goes and by what he hits: twice the angle of it, so that flat one way is long the other way. */
+const bent = [new Spring(0, 420, 13), new Spring(0, 420, 13)]
+const springs = [...Object.values(s), ...reach.flat(), ...bent, ...flow]
 
 /** Over all of the page: where he is while he is out, and what he says. */
 const over = document.createElement("div"), out = svg("svg"), stand = svg("g")
@@ -69,7 +91,7 @@ over.ariaHidden = "true"
 out.append(stand)
 over.append(out)
 
-let act: Act | undefined, name = "", began = 0, was = -1, parts: SVGGElement[] = [], mood: Mood = "rest"
+let act: Act | undefined, kind: Kind = "cat", name = "", began = 0, was = -1, parts: SVGGElement[] = [], mood: Mood = "rest"
 let now = 0, last = 0, frame = 0, timer = 0, shut = 0, high = 0, up = 0, stirred = performance.now(), reading = 0
 /** What he looks at on the screen, and until when that is more to him than anything else. */
 let sees: { x: number; y: number; until: number } | undefined
@@ -79,18 +101,25 @@ const homes: SVGGElement[] = []
 let place: Element | undefined
 /** At his place, on his way there, in somebody's hand, or in the air once that let him go, or where he fell to. */
 let is: "there" | "goes" | "held" | "falls" | "lies" = "there"
-/** Where he is on the screen while he is in no home, how fast he goes, and how far he has turned over. */
-const at = { x: 0, y: 0, r: 20, vx: 0, vy: 0, turn: 0 }
+/** Where he is on the screen while he is in no home, how fast he goes, how far he has turned over, and how fast he turns. */
+const at = { x: 0, y: 0, r: 20, vx: 0, vy: 0, turn: 0, spin: 0 }
+/** What he stands on, or falls to. */
+let base = Infinity
 
 /** For how long he has been at it. A frame's time may be from just before he began. */
 const since = () => max(0, now - began) / 1000
 /** The play's own view of him: what it sets is where the springs go. */
 const stage = {
-  hand(i, x, y, a = 0, how: Shape = "rest", size = 1) { [x, y, a, size, ...HANDS[how]].forEach((n, k) => { reach[i][k].to = n }) },
-  both(x, y, a = 0, how = "rest", size = 1) { this.hand(0, -x, y, -a, how, size); this.hand(1, x, y, a, how, size) },
-  at: (i) => [reach[i][0].x, reach[i][1].x],
+  goal: [0, -1.4, 1],
+  is(what) {
+    if (what !== kind) points(kind = what).forEach((to, i) => { flow[i].to = to })
+    const [, [fx, fy, face, gap, cat], [tx, ty, way, curl, tail], paws] = LOOKS[what] as (typeof LOOKS)["cat"]
+    Object.assign(this, { fx, fy, face, gap, cat, tx, ty, way, curl, tail })
+    this.paws(0.3, 0.8, paws ? 0.9 : 0, 0.3, 0.6)
+  },
+  paw(i, x, y, size = 1, sx = i ? 0.42 : -0.42, sy = 0.5) { [x, y, size, sx, sy].forEach((n, k) => { reach[i][k].to = n }) },
+  paws(x, y, size, sx = 0.42, sy) { this.paw(0, -x, y, size, -sx, sy); this.paw(1, x, y, size, sx, sy) },
   put(n, x, y, a = 0, size = 1, light = 1) { const el = parts[n]; if (!el) return; el.setAttribute("transform", `translate(${f(x)} ${f(y)}) rotate(${f(a)}) scale(${f(max(0, size))})`); el.style.opacity = light === 1 ? "" : String(light) },
-  held(i, n, x = 0, y = 0, a = 0, size = 1) { const [hx, hy, turn] = reach[i].map((p) => p.x), r = (turn * TAU) / 360; this.put(n, hx + x * cos(r) - y * sin(r), hy + x * sin(r) + y * cos(r), turn + a, size) },
   draw(n, d) { this.put(n, 0, 0); parts[n]?.querySelector("path")!.setAttribute("d", d) },
   now: (t) => was < t && t <= since(),
   flies(art, x, y, dx, dy, ms = 1000, size = 1, a = 0) {
@@ -128,12 +157,15 @@ function starts(what: string, next?: Act) {
 /** What goes on for as long as the AI is at it, or nothing. */
 const goesOn = () => mood === "rest" || mood === "oops" ? starts("") : starts(mood, DOES[mood])
 
+/** Until when what he lives in may still come nearer or go away. */
+let carried = 0
+const carries = () => { if (is === "there" && isHome(place)) { carried = performance.now() + 500; wake() } }
 /** Says to every spring where to go now. */
 function aim() {
   if (act && since() > act.long) { if (name === "dizzy") starts("sulk", REACTS.sulk); else goesOn() }
   const sets = stage as unknown as Record<Key, number>, t = since()
   for (const k in NUMBERS) sets[k as Key] = NUMBERS[k as Key][0]
-  stage.both(HAND[0], HAND[1], HAND[2])
+  stage.is("cat")
   // A look is short of its edge however far away the thing is.
   if (sees && now < sees.until) {
     const here = spot(), dx = sees.x - here.x, dy = sees.y - here.y, far = hypot(dx, dy) || 1, much = far / (far + 90)
@@ -143,14 +175,25 @@ function aim() {
   if (act && !(low() && act === DOES[mood as keyof typeof DOES])) act.run(t, stage)
   else if (low()) {
     // Only his eyes are above it, and his fingers.
-    stage.both(0.86, 0.96, 0, "fist", 0.92)
+    stage.paws(0.8, 0.3, 1, 0.8, 0.5)
     stage.y = 0.62
     stage.top += 0.35
   }
   was = t
   for (const k in NUMBERS) s[k as Key].to = sets[k as Key]
-  if (is === "held") s.tilt.to = max(-38, min(38, at.vx * 0.03))
-  if (is === "goes" && trip.ducks) { s.y.to = 2.6; for (const hand of reach) hand[3].to = 0 }
+  if (is === "held") {
+    // Down where he has no room to be long he is not.
+    if (base - at.y < at.r * 1.7) { stage.is("cat"); for (const k in NUMBERS) s[k as Key].to = sets[k as Key] }
+    s.hang.to = -1
+    s.tilt.to = max(-48, min(48, at.vx * 0.045))
+  }
+  if (is === "goes" && trip.ducks) s.y.to = 2.6
+  else if (is === "goes" && now < trip.at) s.flat.to = 0.26 // he crouches before he jumps
+  // In the air his paws are ahead of him.
+  else if (is === "goes") for (const [x, y] of reach) { x.to += max(-0.7, min(0.7, at.vx * 0.001)); y.to += max(-0.7, min(0.3, at.vy * 0.001)) - 0.2 }
+  // The short way round.
+  const over = Math.round((s.tilt.x - s.tilt.to) / 360) * 360
+  s.tilt.x -= over
   if (now < shut) s.open.to = 0.06
 }
 
@@ -164,36 +207,49 @@ function step(dt: number) {
   }
 }
 
+/** How flat he is pressed. */
+const flattened = () => s.flat.x - min(0.12, abs(up) * 0.011)
+
 function draw() {
-  const { x, y, tilt, flat, left, top, open, low: glad, lid, sad, smile, wide, round, chew, blush } = s
+  const { x, y, tilt, flat, left, top, open, low: glad, lid, sad, fx, fy, gap, cat, hang } = s, size = max(0.05, s.face.x)
   // As he lands he gets as much wider as he gets lower, with his foot where it is; in the air it is the other way round.
-  const thin = flat.x - min(0.12, abs(up) * 0.011), up01 = max(0, 1 - high * 0.35)
-  whole.setAttribute("transform", `translate(${f(x.x)} ${f(y.x - high + thin)}) rotate(${f(tilt.x)}) scale(${f(1 + thin * 0.8)} ${f(1 - thin)})`)
+  const thin = flattened(), up01 = max(0, 1 - high * 0.35)
+  const [long, way] = shape()
+  whole.setAttribute("transform", `translate(${f(x.x)} ${f(y.x - high + thin)}) rotate(${f(way)}) scale(${f(long)} ${f(1 / long)}) rotate(${f(tilt.x + at.turn - way)} 0 ${f(hang.x)}) scale(${f(1 + thin * 0.8)} ${f(1 - thin)})`)
+  // Only what goes down behind an edge ends there.
+  if (y.x > 0.2) ground.setAttribute("clip-path", "url(#mascot-ground)"); else ground.removeAttribute("clip-path")
+  if (me.parentNode === stand) shows(); else if (place) fits()
   shade.setAttribute("transform", `translate(${f(x.x)} 0) scale(${f(y.x > 0.5 || is === "held" || is === "falls" || is === "goes" ? 0 : max(0.3, up01))} 1)`)
-  // The face is on a ball that turns: at its side all is narrow.
-  const turn = left.x * 0.5, nod = top.x * 0.55, down = sin(nod) * 0.6, full = max(0, chew.x)
+  // Through the middle between two points and the next two: no corner is sharp.
+  let line = ""
+  for (let i = 0; i < flow.length; i += 2) { const n = (i + 2) % flow.length, px = flow[i].x, py = flow[i + 1].x; line += `${i ? "Q" : `M${f((flow.at(-2)!.x + px) / 2)} ${f((flow.at(-1)!.x + py) / 2)}Q`}${f(px)} ${f(py)} ${f((px + flow[n].x) / 2)} ${f((py + flow[n + 1].x) / 2)}` }
+  for (const body of bodies) body.setAttribute("d", line + "Z")
+  // His tail, piece by piece, and a wave that runs along it.
+  let tx = s.tx.x, ty = s.ty.x, tail = `M${f(tx)} ${f(ty)}`
+  if (s.tail.x > 0.05) for (let i = 0; i < JOINTS; i++) {
+    const a = ((s.way.x + (s.curl.x * i) / JOINTS + s.wag.x * sin(now * 0.009 - i * 0.31) * (0.3 + i * 0.075)) * TAU) / 360
+    tail += `L${f(tx += (cos(a) * s.tail.x) / JOINTS)} ${f(ty += (sin(a) * s.tail.x) / JOINTS)}`
+  }
+  for (const part of tails) part.setAttribute("d", tail)
+  face.setAttribute("transform", `translate(${f(fx.x)} ${f(fy.x)}) rotate(${f(s.turn.x)}) scale(${f(size)})`)
+  // Two eyes, and whiskers beside them: all he thinks is in where they are and what shape they have.
+  const far = left.x * 0.28, down = top.x * 0.17, whisk = max(0, cat.x), soft = max(glad.x, lid.x, 0), big = open.x > 1 ? 1 + (open.x - 1) * 1.4 : 1
   eyes.forEach((eye, i) => {
-    const side = i ? 1 : -1, a = turn + side * 0.41, soft = max(glad.x, lid.x, 0), tall = max(0.03, open.x * (0.6 + 0.4 * cos(nod)))
-    // From one corner to the other, over the top and back below. Where both bend the same way it is an arc: glad, or asleep.
-    const half = 0.155 * (1 + 0.5 * soft + 0.35 * max(0, 1 - open.x)), over = (0.38 - 0.6 * lid.x - 0.17 * sad.x) * tall, under = (0.38 - 0.62 * glad.x) * tall, end = f(side * half), drop = sad.x * 0.1
-    eye.setAttribute("transform", `translate(${f(sin(a) * 0.98)} ${f(-0.06 + down + (glad.x - lid.x) * 0.06)}) scale(${f(max(0.2, cos(a)))} 1)`)
-    eye.firstElementChild!.setAttribute("d", `M${-end} ${f(-drop)}C${-end} ${f(-drop - over)} ${end} ${f(drop - over)} ${end} ${f(drop)}C${end} ${f(drop + under)} ${-end} ${f(-drop + under)} ${-end} ${f(-drop)}Z`)
-    const cheek = turn + side * 0.72
-    blushes[i].setAttribute("transform", `translate(${f(sin(cheek) * 0.95)} ${f(0.3 + down * 0.9)}) scale(${f(max(0.15, cos(cheek) * 1.3))} 1)`)
-    blushes[i].style.opacity = String(f(max(0, blush.x)))
-    chews[i].setAttribute("transform", `translate(${f(side * (0.5 + 0.24 * full))} ${f(0.3 + 0.08 * full)})`)
+    const side = i ? 1 : -1, half = f((0.1 * big + 0.05 * soft) * (1 - max(0, side * left.x) * 0.2)), tall = 0.215 * max(0.12, big > 1 ? big : open.x)
+    // Over the top and back below. Where both bend the same way it is an arc: glad, or asleep.
+    const over = f(tall * (1 - 1.45 * lid.x)), under = f(tall * (1 - 1.45 * glad.x))
+    eye.setAttribute("transform", `translate(${f(far + side * 0.38 * gap.x)} ${f(down + (glad.x - lid.x) * 0.05)}) rotate(${f(-side * (8 + 30 * sad.x) * (1 - soft))})`)
+    eye.setAttribute("d", `M${-half} 0C${-half} ${-over} ${half} ${-over} ${half} 0C${half} ${under} ${-half} ${under} ${-half} 0Z`)
+    cheeks[i].setAttribute("transform", `translate(${f(far * 0.85 + side * 0.66)} ${f(0.1 + down * 0.8)}) scale(${f(side * whisk)} ${f(whisk)})`)
   })
-  // The mouth: a line that is bent, a hole that opens below it, or a small round one.
-  const big = max(0, wide.x), o = max(0, min(1, round.x)), half = between(0.21 + 0.13 * big, 0.115, o) * (1 - 0.3 * full), bent = 0.17 * smile.x, corner = f(half * between(1 / 3, 1, o))
-  const lip = f(between(bent * (1 - big) - 0.02 * big, -0.19, o)), deep = f(between(bent + 0.34 * big, 0.19, o))
-  mouth.setAttribute("transform", `translate(${f(sin(turn) * 0.9)} ${f(0.34 + down * 0.9 - min(0, smile.x) * 0.1 - 0.05 * big + 0.05 * o)}) scale(${f(cos(turn))} 1)`)
-  mouth.firstElementChild!.setAttribute("d", `M${f(-half)} 0C${-corner} ${lip} ${corner} ${lip} ${f(half)} 0C${corner} ${deep} ${-corner} ${deep} ${f(-half)} 0Z`)
-  // The tongue lies on the lower edge.
-  mouth.lastElementChild!.setAttribute("d", big > 0.2 ? `M${f(-half * 0.5)} ${f(deep * 0.56)}Q0 ${f(deep * 0.94)} ${f(half * 0.5)} ${f(deep * 0.56)}Q0 ${f(deep * 0.25)} ${f(-half * 0.5)} ${f(deep * 0.56)}Z` : "")
-  hands.forEach((hand, i) => {
-    const [hx, hy, a, size, ...how] = reach[i], moved = how.some((p) => p.moves) || !hand.hasAttribute("transform")
-    hand.setAttribute("transform", `translate(${f(hx.x + x.x * 0.6)} ${f(hy.x - high * 0.8)}) rotate(${f(a.x)}) scale(${f(i ? size.x : -size.x)} ${f(size.x)})`)
-    if (moved) for (const path of hand.children) path.setAttribute("d", fingers(how.map((p) => p.x)))
+  // A cat has short legs. One before him is a line on him, open where it begins; one that goes out beside him is behind him, and he and it are one shape.
+  arms.forEach((arm, i) => {
+    const [x, y, much, sx, sy] = reach[i].map((p) => p.x), size = max(0, much), far = hypot(x - sx, y - sy), k = min(1, (LEG * size) / (far || 1)), px = sx + (x - sx) * k, py = sy + (y - sy) * k, beside = abs(px) > 0.98
+    const [rim, skin, end] = arm.children as unknown as SVGElement[], d = `M${f(sx)} ${f(sy)}L${f(px)} ${f(py)}`, wide = (beside ? 0.48 : 0.38) * size
+    arm.style.display = size < 0.05 || beside ? "none" : ""
+    for (const part of [legs[i], legs[i + 2]]) part.style.display = size < 0.05 || !beside ? "none" : ""
+    for (const [path, w] of [[beside ? legs[i] : rim, wide + RIM], [beside ? legs[i + 2] : skin, wide]] as const) { path.setAttribute("d", d); path.style.strokeWidth = String(f(w)) }
+    end.setAttribute("cx", String(f(sx))); end.setAttribute("cy", String(f(sy))); end.setAttribute("r", String(f(0.31 * size)))
   })
 }
 
@@ -208,19 +264,49 @@ function isSeen(e: Element) {
 const edge = () => [...document.querySelectorAll("[data-edge]")].map((e) => e.getAttribute("data-edge") === "in" ? [...e.children].find((c) => !c.matches(".leaving") && c.getBoundingClientRect().height > 8) : e).findLast((e) => e && !e.closest("[data-closed], .leaving") && isSeen(e))
 /** The last home there is, or the one that is not whole without him (`data-needs`). */
 const belongs = () => { const seen = homes.filter(isSeen); return homes.length ? edge() ?? seen.findLast((h) => h.closest("[data-needs]")) ?? seen.at(-1) ?? document.querySelector("[data-perch]") ?? homes.at(-1) : undefined }
-/** Where that is on the screen, and how large he is there: a home has a circle in it that nobody sees. */
+/** Where that is on the screen, and how large he is there: a home has a circle in it that nobody sees. He is as large everywhere, or as small as his home. */
 function spotOf(e: Element): Spot {
   const b = (isHome(e) ? e.firstElementChild! : e).getBoundingClientRect(), r = small() ? 17 : 20
-  return isHome(e) ? { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 } : { x: max(2 * r, min(innerWidth - 2 * r, b.right - (b.width < 200 ? b.width / 2 : max(48, min(84, b.width * 0.14))))), y: b.top - r, r }
+  return isHome(e) ? { x: b.x + b.width / 2, y: b.y + b.height / 2, r: min(r, b.width / 2) } : { x: max(2 * r, min(innerWidth - 2 * r, b.right - (b.width < 200 ? b.width / 2 : max(48, min(84, b.width * 0.14))))), y: b.top - r, r }
 }
 const spot = (): Spot => is === "there" && place ? spotOf(place) : at
 /** Whether above what he is at there is no room for all of him. */
 const low = () => is === "there" && !isHome(place) && at.y < at.r * 2.4
-const shows = () => stand.setAttribute("transform", `translate(${f(at.x)} ${f(at.y)}) scale(${f(at.r)}) rotate(${f(at.turn)})`)
+/** How long he is, for how wide, and which way. */
+const shape = () => { const [a, b] = bent.map((p) => p.x); return [Math.exp(min(0.42, hypot(a, b))), (Math.atan2(b, a) / 2) * (360 / TAU)] }
+/** Flat against something, he touches it still. */
+function shows() {
+  const [long, way] = shape(), a = (way * TAU) / 360, r = at.r, near = (gap: number) => is === "held" || is === "falls" ? max(0, 1 - max(0, gap) / (r * 0.6)) * r : 0
+  const wide = 1 - hypot(long * cos(a), sin(a) / long), tall = 1 - hypot(long * sin(a), cos(a) / long)
+  let px = at.x + wide * (near(innerWidth - r - at.x) - near(at.x - r)), py = at.y + tall * (near(base - at.y) - near(at.y - r))
+  // Whatever shape he has, a wall is a wall: none of him is behind it. His tail may be.
+  if (is === "held" || is === "falls") {
+    const [left, right, top, low] = ends()
+    px += max(0, -px - left * r) - max(0, px + right * r - innerWidth)
+    py += max(0, -py - top * r) - max(0, py + low * r - base - r)
+  }
+  stand.setAttribute("transform", `translate(${f(px)} ${f(py)}) scale(${f(r)})`)
+}
+/** How far his outline goes to each side as it is drawn: that is what `whole` does to it. */
+function ends() {
+  const [long, way] = shape(), thin = flattened(), hang = s.hang.x, turn = ((s.tilt.x + at.turn - way) * TAU) / 360, w = (way * TAU) / 360, all = [0, 0, 0, 0]
+  for (let i = 0; i < flow.length; i += 2) {
+    const x = flow[i].x * (1 + thin * 0.8), y = flow[i + 1].x * (1 - thin) - hang, a = (x * cos(turn) - y * sin(turn)) * long, b = (x * sin(turn) + y * cos(turn) + hang) / long
+    const px = s.x.x + a * cos(w) - b * sin(w), py = s.y.x - high + thin + a * sin(w) + b * cos(w)
+    all[0] = min(all[0], px); all[1] = max(all[1], px); all[2] = min(all[2], py); all[3] = max(all[3], py)
+  }
+  return all.map((n) => n + Math.sign(n) * RIM / 2)
+}
+/** At home he is no larger than anywhere else, however near that is. */
+function fits() {
+  const b = place!.firstElementChild!.getBoundingClientRect(), k = min(1, spotOf(place!).r / (b.width / 2 || 1))
+  me.setAttribute("transform", `scale(${f(k)})`)
+}
 /** Out of where he lives, he is over the page at the same place. */
 function getsOut() {
   if (is === "there" && place?.isConnected) Object.assign(at, spotOf(place), { turn: 0 })
-  Object.assign(at, { vx: 0, vy: 0 })
+  Object.assign(at, { vx: 0, vy: 0, spin: 0 })
+  me.removeAttribute("transform")
   stand.append(me)
   shows()
 }
@@ -244,7 +330,7 @@ function goes() {
   }
   place = to
   is = "goes"
-  trip = { ...at, at: performance.now(), long: calm.matches ? 1 : ducks ? 210 : min(850, 380 + far / 2.4), ducks }
+  trip = { ...at, at: performance.now() + (calm.matches || ducks ? 0 : 90), long: calm.matches ? 1 : ducks ? 210 : min(850, 380 + far / 2.4), ducks }
   wake()
 }
 /** Nobody wants him here any more: off he goes, and his shape gets small and is gone. */
@@ -268,9 +354,10 @@ function enters(to: Element) {
 }
 function arrives() {
   is = "there"
-  Object.assign(at, spotOf(place!), { turn: 0 })
-  if (isHome(place)) place!.append(me)
-  else { stand.append(me); shows(); sized.disconnect(); sized.observe(place!) }
+  Object.assign(at, spotOf(place!), { vx: 0, vy: 0, turn: 0, spin: 0 })
+  for (const p of bent) p.to = 0
+  if (isHome(place)) { place!.append(me); fits() }
+  else { me.removeAttribute("transform"); stand.append(me); shows(); sized.disconnect(); sized.observe(place!) }
   const next = soon
   soon = undefined
   if (next) does(...next)
@@ -281,49 +368,91 @@ const sized = new ResizeObserver(() => wake())
 const floor = () => min(innerHeight - 10, ...[...document.querySelectorAll("[data-floor]")].map((e) => e.getBoundingClientRect()).filter((b) => b.width && at.x > b.left && at.x < b.right && b.top > at.y + at.r - 14).map((b) => b.top)) - at.r
 const near = () => { const to = belongs(), h = to && spotOf(to); return !h || hypot(h.x - at.x, h.y - at.y) < 90 }
 
-/** Out on the page he follows the edge he is at, is on his way, follows the hand that has him, or falls and bounces. */
+/** He is flat against what he hits, `x`, `y` the way to it, for as long as a ball would be, shuts his eyes, and sees stars if it was hard. */
+function hits(x: number, y: number, speed: number) {
+  if (speed < 160) return
+  const hard = min(1, speed / 2400) * 13
+  bent[0].v -= (x * x - y * y) * hard
+  bent[1].v -= 2 * x * y * hard
+  play("tick", min(12, Math.round(speed / 220)))
+  if (speed > 700) shut = now + 150
+  if (speed > 1500) for (const k of [-1, 0, 1]) stage.flies(BITS.STAR, x, y, -x * 1.1 + y * k * 1.2, -y * 1.1 + x * k * 1.2 - 0.3, 520, 1, k * 90)
+}
+/** In somebody's hand he comes along as far as the window goes. */
+function follow(dt: number) {
+  const k = 1 - Math.exp(-dt * 26), { x, y, r } = at, right = innerWidth - r, to = [hold.x, hold.y + r * 0.9]
+  base = innerHeight - r
+  at.x = max(r, min(right, x + (to[0] - x) * k))
+  at.y = max(r, min(base, y + (to[1] - y) * k))
+  if (at.x === right && x < right) hits(1, 0, at.vx)
+  if (at.x === r && x > r) hits(-1, 0, -at.vx)
+  if (at.y === base && y < base) hits(0, 1, at.vy)
+  if (at.y === r && y > r) hits(0, -1, -at.vy)
+  at.vx = between(at.vx, (at.x - x) / dt, 0.3)
+  at.vy = between(at.vy, (at.y - y) / dt, 0.3)
+  // Pressed against it further, he is flatter.
+  bent[0].to -= min(0.3, (max(0, to[0] - right) + max(0, r - to[0])) / r / 9) - min(0.3, (max(0, to[1] - base) + max(0, r - to[1])) / r / 9)
+}
+/** Let go he is a ball: what he hits turns him, and on the ground he rolls until he is on his feet. */
+function falls(dt: number) {
+  const { r } = at, right = innerWidth - r
+  base = floor()
+  at.vy += PULL * dt
+  at.x += at.vx * dt
+  at.y += at.vy * dt
+  at.turn += at.spin * dt
+  const lies = at.y >= base && at.vy < 170
+  for (const [wall, x] of [[right, 1], [r, -1]]) if ((at.x - wall) * x > 0) {
+    at.x = wall
+    if (at.vx * x < 90) { at.vx = 0; continue }
+    hits(x, 0, at.vx * x)
+    at.vx *= -0.66
+    at.spin = lies ? rolls(at.vx) : between(at.spin, -x * rolls(at.vy), 0.6)
+  }
+  if (at.y < r) { hits(0, -1, -at.vy); at.y = r; at.vy *= -0.55; at.spin = between(at.spin, -rolls(at.vx), 0.6) }
+  if (at.y < base) return
+  at.y = base
+  if (!lies) {
+    hits(0, 1, at.vy)
+    at.vy *= -0.52
+    at.vx *= 0.88
+    at.spin = between(at.spin, rolls(at.vx), 0.7)
+    return
+  }
+  // His weight is below: he rolls back and forth, less each time.
+  const off = ((at.turn % 360) + 540) % 360 - 180
+  at.vy = 0
+  at.spin += (-90 * sin((off * TAU) / 360) * (360 / TAU) - at.spin * (abs(at.spin) < 600 ? 7 : 1.6)) * dt
+  at.vx = at.x >= right && at.spin > 0 || at.x <= r && at.spin < 0 ? 0 : at.spin * r * (TAU / 360)
+  if (abs(off) < 2 && abs(at.spin) < 24) lands()
+}
+/** Out on the page he follows the edge he is at, is on his way, or is in a hand or in the air. */
 function moves(dt: number) {
   if (is === "there") Object.assign(at, spotOf(place!))
   if (is === "goes") {
     if (!place!.isConnected) return goes()
-    const k = (now - trip.at) / trip.long, end = spotOf(place!), far = end.x - trip.x
+    const k = max(0, (now - trip.at) / trip.long), end = spotOf(place!), far = end.x - trip.x, { x, y } = at
     // What he put away on the way he takes up again, also when he turned back halfway.
-    if (k >= 1) { if (!act) goesOn(); if (!trip.ducks) s.flat.v += 6; arrives(); return }
+    if (k >= 1) { if (!act) goesOn(); if (!trip.ducks) s.flat.v += 7; arrives(); return }
     if (trip.ducks) return
     at.x = between(trip.x, end.x, k)
     at.y = between(trip.y, end.y, k) - (46 + abs(far) * 0.12) * 4 * k * (1 - k)
     at.r = between(trip.r, end.r, k)
-    at.turn = abs(far) > 160 ? Math.sign(far) * 360 * k * k * (3 - 2 * k) : 0
+    // Head first up, and head first down.
+    at.turn = Math.sign(far) * min(34, abs(far) * 0.12) * (2 * k - 1) * sin(k * Math.PI)
+    at.vx = (at.x - x) / dt
+    at.vy = (at.y - y) / dt
   }
-  if (is === "held") {
-    const k = 1 - Math.exp(-dt * 26), x = at.x, y = at.y
-    at.x += (hold.x - at.x) * k
-    at.y += (hold.y + at.r * 0.5 - at.y) * k
-    at.vx = between(at.vx, (at.x - x) / dt, 0.3)
-    at.vy = between(at.vy, (at.y - y) / dt, 0.3)
-  }
-  if (is === "falls") {
-    const ground = floor(), { r } = at, bumps = (hard: number) => { if (hard > 160) { s.flat.v += min(8, hard / 160); play("tick", min(12, Math.round(hard / 220))) } }
-    at.vy += PULL * dt
-    at.x += at.vx * dt
-    at.y += at.vy * dt
-    at.turn += (at.vx / r) * 40 * dt
-    if (at.x < r || at.x > innerWidth - r) { bumps(abs(at.vx)); at.x = max(r, min(innerWidth - r, at.x)); at.vx *= -0.62 }
-    if (at.y < r) { bumps(-at.vy); at.y = r; at.vy *= -0.55 }
-    if (at.y >= ground) {
-      bumps(at.vy)
-      at.y = ground
-      at.vy = at.vy > 170 ? at.vy * -0.5 : 0
-      at.vx *= at.vy ? 0.82 : 0.9
-      if (!at.vy && abs(at.vx) < 60) lands()
-    }
-  }
-  shows()
+  // The faster he is, the longer.
+  const fast = hypot(at.vx, at.vy), much = is === "lies" || is === "there" || !fast ? 0 : min(0.2, fast / 9000) / fast ** 2
+  bent[0].to = (at.vx ** 2 - at.vy ** 2) * much
+  bent[1].to = 2 * at.vx * at.vy * much
+  if (is === "held") follow(dt)
+  if (is === "falls") falls(dt)
 }
 function lands() {
   is = "lies"
-  stand.animate({ rotate: [`${f(at.turn - Math.round(at.turn / 360) * 360)}deg`, "0deg"] }, { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" })
-  at.turn = at.vx = at.vy = 0
+  at.turn = at.vx = at.vy = at.spin = 0
   if (hardly) does("dizzy"); else goesOn()
   // A question mark is not one without him. Elsewhere he may stay where he was put.
   if (hardly || belongs()?.closest("[data-needs]")) back = window.setTimeout(goes, hardly ? 5400 : 8000)
@@ -331,7 +460,7 @@ function lands() {
 let hardly = false
 
 const asleep = () => name === "sleep"
-const busy = () => is !== "there" && is !== "lies" || (asleep() ? now - began < STILL : !!act || high > 0 || up > 0 || now < shut + 50 || now < quiet || springs.some((x) => x.moves))
+const busy = () => is !== "there" && is !== "lies" || (asleep() ? now - began < STILL : !!act || high > 0 || up > 0 || now < shut + 50 || now < quiet || now < carried || springs.some((x) => x.moves))
 function tick(t: number) {
   const dt = min(0.05, max(0.001, (t - last) / 1000))
   last = now = t
@@ -373,6 +502,7 @@ function later() {
       } else if (quietly > 4000) { const { x, y } = spot(), a = random() * TAU; sees = { x: x + cos(a) * 300, y: y - 80 + sin(a) * 200, until: now + 900 + random() * 900 } }
     }
     blink()
+    s.curl.v += (random() - 0.5) * 1400
     wake()
   }, OFTEN * (0.7 + 0.6 * random()))
 }
@@ -487,8 +617,10 @@ const lets = (e: PointerEvent) => {
   const speed = hypot(at.vx, at.vy), k = min(1, MOST / (speed || 1))
   at.vx *= k
   at.vy *= k
+  at.spin = rolls(at.vx) * 0.3
   hardly = speed > THROWN
   is = "falls"
+  starts("falls", REACTS.falls)
   if (calm.matches || !hardly && near()) { is = "lies"; goesOn(); goes() }
   wake()
 }
@@ -530,6 +662,8 @@ function first() {
     if (performance.now() > reading) { sees = { x: e.clientX, y: e.clientY, until: performance.now() + 4000 }; wake() }
   })
   addEventListener("input", reads, true)
+  addEventListener("wheel", carries, { passive: true, capture: true })
+  addEventListener("transitionrun", (e) => { if (e.propertyName === "transform" && (e.target as Element).contains(me)) carries() })
   addEventListener("keydown", stir, true)
   document.addEventListener("visibilitychange", () => document.hidden ? leaves() : comes())
   addEventListener("blur", leaves)

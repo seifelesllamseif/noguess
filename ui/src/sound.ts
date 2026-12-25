@@ -163,7 +163,7 @@ function strike(ctx: BaseAudioContext, to: AudioNode, { of, loud, in: rise = 0.0
 // What is pressed says by its role what it is, so that no button has to name its sound.
 addEventListener("click", (e) => {
   const el = (e.target as Element).closest?.<HTMLElement>("button, a[href], summary, [role=tab], [role=radio], [role=option], [role^=menuitem]"), row = el?.closest("[role=radiogroup], [role=tablist], [role=listbox], [role=menu]")
-  if (!el || el.matches(":disabled, [aria-disabled=true], [aria-haspopup]")) return
+  if (!el || el.matches(":disabled, [aria-disabled=true], [aria-haspopup], [data-quiet]")) return
   const is = el.getAttribute("aria-pressed") ?? (el.role === "switch" ? el.getAttribute("aria-checked") : null), open = el.getAttribute("aria-expanded")
   if (row) play("pick", [...row.querySelectorAll(`[role=${el.role}]`)].indexOf(el))
   else if (is) play(is === "true" ? "off" : "on")

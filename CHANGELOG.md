@@ -6,7 +6,9 @@ What changed in each release, newest first. Each release on GitHub carries its s
 
 - **One thing at a time.** The bar has one button for whatever comes next, always in the same place, and Space presses it from anywhere. Each guess and each question stands on the card by itself: press 1, 2 or 3 to answer, and it goes on to the next. After the last one your answers are worked in, the web is searched, and **Build it** lights up only when nothing is left to do before that. **Ask me**, **Directions** and **Web** are under the three dots.
 - **Auto.** Turn it on and the AI goes on by itself, one thing after the other. It stops where only you know the answer, and never hands over to nomiss by itself. **I don't know** is an answer: the AI takes the likeliest one as a guess and looks for it.
-- **Nod.** The dot under the flower has a face and two hands. He reads, searches and writes while the AI does, points to where it goes on, moves to where you see him when something opens, and can be petted, carried off and thrown. Settings can send him away.
+- **Nod is a cat.** The dot under the flower grew ears, whiskers and a tail, and takes the shape of what the AI does: a question mark while it asks, a magnifier while it searches, a line of text while it writes, a cursor that points to where it goes on. He moves to where you see him when something opens, and can be petted, carried off and thrown, against a wall too. Black in the dark, white in the light. Settings can send him away.
+- **It updates itself.** The version stands beside Help. When there is a newer one you read there what is new, hold the button, and the page comes back on it. Your ideas stay as they are.
+- **Nothing moves under the AI while it works.** Build it and the status of an idea wait until it is done. Auto leaves an idea alone that you parked or dropped.
 - **What matters stands out.** The few words that say the most are lit in the text of an idea, each belongs to a petal, and a long text ends where you know what it is about, with **Read all** below it.
 - **Always in the middle, at the right size.** A new version, a guess or a long idea comes to the middle of what is free, as large as fits there, also in a small window.
 - **That's right is easy to see.** It is a button, and once pressed it says **Take it back**.
@@ -17,6 +19,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 - **Your words are known as yours.** A line that stands on them says so whatever the AI called it, and keeps them with it. "A lot of my friends" no longer becomes "many people".
 - **You see what it costs.** Web says how many searches the last one made and what it cost, and a version what Claude cost for it. A search is asked to stay within ten; two had made 16 and 18. With the pages it now opens, one costs about 27 cents.
 - **Unlink an idea from its project.** Build it has Unlink beside the project an idea was handed over to. Nothing in the project changes, and handing it over there again, or opening it from nomiss, links the two as they were.
+- **A PDF leaves your theme alone.** Downloading one could turn the page white.
 - **Glass stays glass.** While a panel grew, what is behind the new part of it showed through sharp for a moment. It is blurred all the way now.
 
 ## 0.1.1 (2026-12-25)

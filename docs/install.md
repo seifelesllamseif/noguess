@@ -45,8 +45,10 @@ To share an idea it uses `cloudflared` if you have it (`brew install cloudflared
 
 ## Update
 
-The way you installed it: the script again, `brew upgrade noguess`, or
-`npm install -g noguess-cli@latest`.
+The version stands at the foot of the sidebar, beside Help. When there is a newer one, press it,
+read what is new and hold **Update**: noguess updates the way you installed it and comes back.
+
+Or by hand: the script again, `brew upgrade noguess`, or `npm install -g noguess-cli@latest`.
 [What changed](../CHANGELOG.md). Your ideas stay as they are.
 
 ## Uninstall

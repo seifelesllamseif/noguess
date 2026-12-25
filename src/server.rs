@@ -3,14 +3,14 @@
 use crate::act::{act, project};
 use crate::helpers::{held, text};
 use crate::http::{Answer, Door, Request, head};
-use crate::{handover, page, share, store};
+use crate::{handover, page, share, store, update};
 use serde_json::{Value, json};
 use std::io::{self, ErrorKind, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::exit;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -21,6 +21,8 @@ const MOST: usize = 1 << 20;
 const TICK: Duration = Duration::from_millis(200);
 /// macOS lets a program hold 256 things open, the guests' door among them.
 static DOOR: Door = Door::new(64, 32);
+/// How much is being worked on.
+static WORK: AtomicUsize = AtomicUsize::new(0);
 
 /// What opens the page, on the idea behind the project in the folder `from` where there is one.
 pub fn link(port: u16, key: &str, from: &str) -> String {
@@ -42,7 +44,7 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
     let Some(request) = Request::read(stream)? else { return Ok(()) };
     let path: Vec<&str> = request.path.split('/').skip(1).collect();
     if path[..].first() != Some(&"api") {
-        let answer = if request.path == "/" { Some(page::html("noguess")) } else { page::file(&request.path) };
+        let answer = if request.path == "/" { Some(page::html("noguess", update::VERSION)) } else { page::file(&request.path) };
         return answer.unwrap_or(nothing()).send(stream, OURS);
     }
     if !is_own_page(request.header("host"), request.header("origin")) || request.header("authorization") != format!("Bearer {key}") {
@@ -73,6 +75,19 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
             "remove" => { share::remove(word("id"), word("name")); Ok(Value::Null) }
             _ => Err("Nothing here does that".into()),
         }, 400),
+        ("GET", ["update"]) => Answer::said(update::status(request.asks("fresh") == "1"), 400),
+        // The answer goes out first: from then on the new one is here.
+        ("POST", ["update"]) => match if WORK.load(Ordering::Relaxed) > 0 { Err("The AI is at work: update once it is done".into()) } else { update::update() } {
+            Ok(new) => {
+                // What was begun meanwhile comes to its end first.
+                while WORK.load(Ordering::Relaxed) > 0 { thread::sleep(TICK) }
+                let port = stream.local_addr()?.port();
+                Answer::said(Ok(Value::Null), 400).send(stream, OURS)?;
+                update::becomes(&new, port);
+                return Ok(());
+            }
+            Err(why) => Answer::said(Err(why), 400),
+        },
         // Whatever it started ends with it.
         ("POST", ["stop"]) => { Answer::said(Ok(Value::Null), 400).send(stream, OURS)?; exit(0) }
         _ => nothing(),
@@ -99,7 +114,9 @@ fn stream_of(stream: &TcpStream, work: impl FnOnce(&AtomicBool, &dyn Fn(Value)) 
                 _ => return gone.store(true, Ordering::Relaxed),
             }
         });
+        WORK.fetch_add(1, Ordering::Relaxed);
         let came = catch_unwind(AssertUnwindSafe(|| work(&gone, &|now| say(json!({ "live": now })))));
+        WORK.fetch_sub(1, Ordering::Relaxed);
         say(match came {
             Ok(Ok(data)) => json!({ "data": data }),
             Ok(Err(why)) => json!({ "error": why }),

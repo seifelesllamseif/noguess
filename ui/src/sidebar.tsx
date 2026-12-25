@@ -10,6 +10,7 @@ import { Separator } from "@/parts/separator"
 import { go, set, show, useNow } from "@/store"
 import { MOD, Tip } from "@/tip"
 import { Tree } from "@/tree"
+import { Version } from "@/update"
 
 const ROW = "relative flex min-h-8 w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-start leading-5 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
 const NAME = "min-w-0 flex-1 text-left text-pretty wrap-anywhere"
@@ -47,6 +48,7 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
           </div>
           <footer className="flex shrink-0 items-center gap-1 border-t p-2">
             <Button id="settings" variant="ghost" aria-expanded={settings} onClick={onSettings} className="flex-1 justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
+            <Version />
             <Help />
           </footer>
         </div>

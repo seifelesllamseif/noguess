@@ -25,7 +25,7 @@ import { SettingsPanel } from "@/settings"
 import { Share } from "@/share"
 import { Sidebar } from "@/sidebar"
 import { Swap } from "@/swap"
-import { GUEST, around, ask, back, bringIn, build, current, end, forth, leaveStep, load, next, run, set, setState, show, stop, useNow } from "@/store"
+import { GUEST, around, ask, atWork, back, bringIn, build, current, end, forth, leaveStep, load, next, run, set, setState, show, stop, useNow } from "@/store"
 import { toggleTheme, useDark } from "@/theme"
 import { MOD, Quiet, REDO, SHIFT, Tip } from "@/tip"
 import { World, roomFor } from "@/world"
@@ -41,7 +41,7 @@ export default function App() {
 }
 
 function Page() {
-  const now = useNow(), { idea, job, card, part, step, scene, rows, from, wrong, news } = now, v = current(idea), { back: before, on: after } = around(now), { mascot } = usePrefs()
+  const now = useNow(), { idea, job, card, part, step, scene, rows, from, wrong, news } = now, v = current(idea), { back: before, on: after } = around(now), { mascot } = usePrefs(), busy = atWork(now)
   const width = useSyncExternalStore(onSize, () => innerWidth), high = useSyncExternalStore(onSize, () => innerHeight), dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN); return saved ? saved === "1" : innerWidth < 768 || !rows?.length })
   const [finding, setFinding] = useState(false), [settings, setSettings] = useState(false), [sharing, setSharing] = useState(false), [exporting, setExporting] = useState<boolean | Kind>(false), [copied, setCopied] = useState(false), [asking, setAsking] = useState(false)
@@ -79,7 +79,7 @@ function Page() {
     { label: "Bring in from nomiss", icon: Nomiss, keys: "project map folder import open", run: () => void bringIn() },
     ...(!idea ? [] : [
       ...(job ? [{ label: "Stop", icon: Square, keys: "cancel", run: stop }] : []),
-      ...(v?.sheet ? [{ label: "Build it", icon: Hammer, keys: "nomiss hand over map", run: hand }] : []),
+      ...(v?.sheet && !busy ? [{ label: "Build it", icon: Hammer, keys: "nomiss hand over map", run: hand }] : []),
       { label: "Share", icon: Invite, keys: "invite people link send access", run: () => setSharing(true) },
       { label: "Export", icon: Download, keys: "pdf png svg save download print picture", run: () => setExporting(true) },
       { label: AS.md, icon: Copy, keys: "export text", run: () => send("md") },
@@ -91,7 +91,7 @@ function Page() {
     { label: min ? "Show the sidebar" : "Hide the sidebar", icon: PanelLeft, shortcut: [MOD, "B"], run: toggle },
     ...(!idea ? [] : [
       { label: "See everything", icon: Maximize, keys: "zoom fit all", shortcut: [SHIFT, "1"], run: fitAll },
-      ...(Object.keys(STATES) as State[]).filter((s) => s !== idea.state).map((s) => ({ label: `Mark as ${STATES[s].toLowerCase()}`, icon: OF_STATE[s], keys: "state", run: () => setState(s) })),
+      ...(busy ? [] : Object.keys(STATES) as State[]).filter((s) => s !== idea.state).map((s) => ({ label: `Mark as ${STATES[s].toLowerCase()}`, icon: OF_STATE[s], keys: "state", run: () => setState(s) })),
     ]),
     ...(job ? [] : [{ label: "Stop noguess", icon: Power, keys: "shut down quit close exit", run: () => void end() }]),
   ]
@@ -123,7 +123,7 @@ function Page() {
       <SettingsPanel open={settings && !min} onClose={() => setSettings(false)} />
 
       <header data-floor inert={!idea || under} className={cn("absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar px-2 text-sidebar-foreground shadow-md transition-[opacity,translate] duration-300 ease-spring", gone, !idea && "motion-safe:-translate-y-3")}>
-        <States state={idea?.state ?? "shaping"} />
+        <States state={idea?.state ?? "shaping"} busy={busy} />
         <Zoom />
         {idea && v && <DropdownMenu>
           <Tip label={copied ? "Copied" : "Export"} side="bottom"><DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Swap on={copied} from={<Download />} to={<Check />} /></DropdownMenuTrigger></Tip>
@@ -141,7 +141,7 @@ function Page() {
         </DropdownMenu>}
         {idea && <Share open={sharing} onOpen={setSharing} />}
         {/* Loud only when nothing is left to do before that. */}
-        <Button variant={next(now)?.does === "build" ? "default" : "secondary"} disabled={!v?.sheet || asking} onClick={hand} className="ms-1"><span className="max-sm:hidden"><Swap on={asking} from={<Hammer />} to={<LoaderCircle className="animate-spin" />} /></span>Build it</Button>
+        <Button variant={next(now)?.does === "build" ? "default" : "secondary"} disabled={!v?.sheet || asking || busy} onClick={hand} className="ms-1"><span className="max-sm:hidden"><Swap on={asking} from={<Hammer />} to={<LoaderCircle className="animate-spin" />} /></span>Build it</Button>
       </header>
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too, and stays where there is no idea to do anything with. */}
@@ -185,12 +185,12 @@ function Page() {
   )
 }
 
-/** Where the idea stands: the person says so, at any time. */
-function States({ state }: { state: State }) {
+/** Where the idea stands: the person says so, whenever the AI is not at it. */
+function States({ state, busy }: { state: State; busy: boolean }) {
   const Sign = OF_STATE[state]
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" aria-label={`${STATES[state]}, mark it as something else`} className="gap-1.5 px-2" />}>
+      <DropdownMenuTrigger disabled={busy} render={<Button variant="ghost" aria-label={`${STATES[state]}, mark it as something else`} className="gap-1.5 px-2" />}>
         <span ref={grows} className="relative flex"><span key={state} ref={swaps} className="flex items-center gap-1.5"><Sign /><span className="max-sm:hidden">{STATES[state]}</span></span></span><ChevronDown className="text-muted-foreground max-sm:hidden" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">

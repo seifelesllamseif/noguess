@@ -126,8 +126,13 @@ impl Ours {
 
     /// One on a folder that is there.
     pub fn on(at: PathBuf) -> Ours {
+        let it = noguess(&at, &["--port", "0"]);
+        Ours::by(at, it)
+    }
+    /// One that is started in some other way.
+    pub fn by(at: PathBuf, mut it: Command) -> Ours {
         let said = fs::File::options().create(true).append(true).open(at.join("said")).unwrap();
-        let mut it = noguess(&at, &["--port", "0"]).stdout(Stdio::piped()).stderr(said).spawn().unwrap();
+        let mut it = it.stdout(Stdio::piped()).stderr(said).spawn().unwrap();
         let mut line = String::new();
         BufReader::new(it.stdout.take().unwrap()).read_line(&mut line).unwrap();
         let (port, key) = line.trim().strip_prefix("noguess: http://127.0.0.1:").and_then(|rest| rest.split_once("/#k=")).unwrap_or_else(|| panic!("{line}{}", fs::read_to_string(at.join("said")).unwrap()));

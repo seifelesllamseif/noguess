@@ -42,7 +42,7 @@ for (const at of [home, bin]) mkdirSync(at);
 symlinkSync(process.execPath, join(bin, "node"));
 const PICKS = `case "$*" in *"Where is this idea built?"*) mkdir "$HOME/picked-$$" && echo "$HOME/picked-$$";; *) cat "$HOME/.which" 2> /dev/null;; esac`;
 for (const [name, does] of Object.entries({
-  osascript: PICKS, zenity: PICKS, kdialog: PICKS, ssh: "exit 1", npm: "sleep 0.5",
+  curl: "exit 6", osascript: PICKS, zenity: PICKS, kdialog: PICKS, ssh: "exit 1", npm: "sleep 0.5",
   nomiss: `echo "$1 $PWD" >> "$HOME/.nomiss"; echo "nomiss map for this: http://127.0.0.1:${atNomiss}/#\${PWD##*/}  (live)"`,
   cloudflared: `for a; do case $a in http*) echo "$a" > "$HOME/.door$$"; mv "$HOME/.door$$" "$HOME/.door";; esac; done; echo Your tunnel will expire in 60 minutes. Upgrade; echo https://made-up.free.pinggy.net; exec cat > /dev/null`,
 })) writeFileSync(join(bin, name), `#!/bin/sh\n${does}\n`, { mode: 0o755 });
@@ -1021,7 +1021,7 @@ async function living() {
   const box = () => nod.locator("[data-whole]").boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
   /** How far to the right his eyes are, and how far down. */
   const eyes = () => nod.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2));
-  for (const [where, x, y, ok] of [["left", -300, 0, (at) => at[0] < -0.2], ["right", 300, 0, (at) => at[0] > 0.2], ["up", 0, -200, (at) => at[1] < -0.2], ["down", 0, 200, (at) => at[1] > 0.05]]) {
+  for (const [where, x, y, ok] of [["left", -300, 0, (at) => at[0] < -0.15], ["right", 300, 0, (at) => at[0] > 0.15], ["up", 0, -200, (at) => at[1] < -0.08], ["down", 0, 200, (at) => at[1] > 0.05]]) {
     await hand(x, y);
     let at = await eyes();
     for (let i = 0; i < 20 && !ok(at); i++) { await hand(x + (i % 2), y); await sleep(150); at = await eyes(); } // he looks after a hand only while it moves
@@ -1044,11 +1044,33 @@ async function living() {
   assert.ok((await box()).x > home.x + 100, "he does not come along");
   assert.equal(await map(), stood);
   await page.mouse.up();
-  await page.locator(".bloom .mascot, .flower .mascot, .node .mascot").waitFor({ timeout: 25000 });
+  const back = () => page.locator(".bloom .mascot, .flower .mascot, .node .mascot").waitFor({ timeout: 25000 });
+  await back();
+  // Thrown against the side of the window he is a ball, bounces off it, and none of him is ever far outside.
+  await hand(0, 0); await page.mouse.down(); await hand(60, -120); await is("held");
+  for (let x = 700; x < 1400; x += 70) { await page.mouse.move(x, 500); await sleep(12); }
+  await page.mouse.up();
+  await is("falls");
+  const flight = await page.evaluate(() => new Promise((ok) => { const at = [], step = () => { const b = document.querySelector(".mascot [data-whole]").getBoundingClientRect(); at.push(b.x + b.width / 2); at.length < 60 ? requestAnimationFrame(step) : ok(at); }; step(); }));
+  assert.ok(Math.max(...flight) < 1440 && Math.max(...flight) - flight.at(-1) > 20, `he does not bounce off the wall: ${flight.map(Math.round)}`);
+  await back();
+  // As large as ever, however near one looks.
+  await page.mouse.move(900, 300);
+  await page.keyboard.down("ControlOrMeta"); for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120); await page.keyboard.up("ControlOrMeta");
+  await sleep(1200);
+  assert.ok((await box()).height < 60, `he grows with the map: ${(await box()).height}`);
+  await page.keyboard.press("Shift+Digit1");
+  await still(page);
   await button(page, "Close").click();
   // What the AI does.
   await rewrite(page, "living", (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
-  await more(page, "Directions"); await is("write"); await button(page, "Stop").click(); await is("");
+  const hands = button(page, "Build it"), stands = button(page, /^Not settled|^Shaping|mark it as something else$/), listed = async (what) => { await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill(what); await sleep(200); const n = await page.getByRole("option", { name: new RegExp("^" + what) }).count(); await page.keyboard.press("Escape"); return n; };
+  assert.ok(await hands.isEnabled() && await stands.isEnabled() && await listed("Build it") && await listed("Mark as"));
+  await more(page, "Directions"); await is("write");
+  // An idea the AI is at is not handed over, nor put away.
+  assert.ok(await hands.isDisabled() && await stands.isDisabled() && !await listed("Build it") && !await listed("Mark as"), "it can be handed over or put away while the AI works on it");
+  await button(page, "Stop").click(); await is("");
+  assert.ok(await hands.isEnabled() && await stands.isEnabled());
   await more(page, "Web"); await is("search");
   // He points at something, and has to be elsewhere meanwhile: there he goes on with what the AI does.
   await page.evaluate(() => {
@@ -1067,6 +1089,70 @@ async function living() {
   await is("", calm); await sleep(2500); await is("", calm);
   assert.ok(await calm.locator(".mascot [data-eye]").first().evaluate((e) => e.getBBox().height) > 0.3, "his eyes are shut");
   assert.ok(await rests(calm, 1000) > 900, "he moves for who wants nothing to move");
+}
+
+/** What the browser does for paper is no change of the theme. */
+async function printing() {
+  // Only a browser that is dark itself tells the page of light paper: one that is told to look dark does not.
+  const dark = await chromium.launch({ channel: "chrome", args: ["--force-dark-mode"] });
+  try {
+    const page = await dark.newPage({ colorScheme: null });
+    idea("printing");
+    await page.addInitScript((key) => localStorage.setItem("noguess-key", key), key);
+    await page.goto(`${address}#printing`);
+    await page.locator("aside").waitFor();
+    const all = await page.evaluate(() => { window.themes = []; const html = document.documentElement; new MutationObserver(() => themes.push(html.className)).observe(html, { attributeFilter: ["class"] }); return [html.classList.contains("dark"), matchMedia("(prefers-color-scheme: dark)").matches]; });
+    assert.deepEqual(all, [true, true]);
+    await page.pdf();
+    await sleep(300);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.classList.contains("dark"), themes.filter((c) => !/\bdark\b/.test(c))]), [true, []], "the theme changes as it prints");
+  } finally { await dark.close(); }
+}
+
+/** The version says when there is a newer one, what changed in it, and gets it once it is held. */
+async function updating() {
+  const page = await fresh("updating", { bypassCSP: true }), old = readFileSync(join(import.meta.dirname, "../Cargo.toml"), "utf8").match(/^version = "(.+)"/m)[1], posts = [];
+  await page.addInitScript((key) => localStorage.setItem("noguess-key", key), key);
+  const says = (data) => ({ contentType: "application/json", body: JSON.stringify(data) }), foot = page.locator("aside footer");
+  let why = null, went = says({ error: "npm: EACCES permission denied" });
+  await page.route("**/api/update*", (route) => route.request().method() === "POST" ? (posts.push(1), route.fulfill(went)) : route.fulfill(says({ data: { version: old, latest: "9.9.9", newer: true, why, releases: [{ version: "9.9.9", date: "2027-01-02", says: "- **Better.** With `much` more\n- [How](https://one.example/a)\n  it went" }, { version: old, date: null, says: "- **Good.**" }] } })));
+  idea("updating");
+  await page.goto(`${address}#updating`);
+  await foot.getByRole("button", { name: "Update to 9.9.9" }).click();
+  const panel = page.getByRole("dialog", { name: "Version" }), hold = panel.getByRole("button", { name: "Hold to update" });
+  await panel.getByText("noguess 9.9.9 is out").waitFor();
+  await still(page);
+  await clean(page, "a newer version", "[role=dialog]");
+  assert.deepEqual(await panel.getByRole("listitem").allInnerTexts(), ["Better. With much more", "How it went", "Good."]);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "updating.png") });
+  // A press is not enough, and letting go half way neither.
+  await hold.click();
+  await hold.hover(); await page.mouse.down(); await sleep(600); await page.mouse.up(); await sleep(900);
+  assert.equal(posts.length, 0, "a press alone replaces the program");
+  const holds = async () => { await hold.hover(); await page.mouse.down(); await sleep(1500); await page.mouse.up(); };
+  await holds();
+  await panel.getByRole("alert").getByText("EACCES").waitFor();
+  assert.equal(posts.length, 1);
+  await page.keyboard.press("Escape");
+  // What is being written is not lost with the page.
+  await button(page, "Change it").click();
+  await page.locator(TOOLS).getByRole("textbox").fill("Tools only");
+  await foot.getByRole("button", { name: "Update to 9.9.9" }).click();
+  went = says({ data: null });
+  let loads = 0;
+  page.on("load", () => loads++);
+  await page.route(address, async (route) => { const is = await route.fetch(); await route.fulfill({ response: is, body: (await is.text()).replace(`content="${old}"`, 'content="9.9.9"') }); });
+  await holds();
+  await panel.getByText("9.9.9 runs now").waitFor();
+  assert.equal(loads, 0, "what was being written is gone");
+  await panel.getByRole("button", { name: "Open it" }).click();
+  await foot.getByRole("button", { name: "v9.9.9, what is new" }).or(foot.getByRole("button", { name: "Update to 9.9.9" })).waitFor();
+  // Where nothing here can bring it, it says how it comes.
+  why = "This one was built from its source: pull that and build it again";
+  await page.reload();
+  await foot.getByRole("button", { name: "Update to 9.9.9" }).click();
+  await panel.getByText(why).waitFor();
+  assert.equal(await hold.count(), 0);
 }
 
 /** One thing after the other: Space is the way on from anywhere, a number answers, and what is left goes to the AI. */
@@ -1496,10 +1582,14 @@ async function sounding() {
   assert.ok(off[0] > Math.min(...off) && on[0] === Math.min(...on), "a switch sounds the same both ways");
   // Many at once do not get louder: each is softer than the one before.
   const loud = await page.evaluate(async () => {
-    const all = [], own = AudioContext.prototype.createGain, seen = [];
+    const all = [], own = AudioContext.prototype.createGain, seen = [], clock = Date.now;
+    // A tenth of a second apart, however busy this computer is.
+    let now = clock();
+    Date.now = () => now;
     AudioContext.prototype.createGain = function () { const g = own.call(this); seen.push(g); return g; };
-    for (let i = 0; i < 6; i++) { seen.length = 0; document.querySelector("[role=dialog] [role=switch][aria-label=Glass]").click(); await new Promise((ok) => setTimeout(ok, 90)); all.push(seen[0]?.gain.value); }
+    for (let i = 0; i < 6; i++) { seen.length = 0; document.querySelector("[role=dialog] [role=switch][aria-label=Glass]").click(); for (let i = 0; i < 100 && !seen.length; i++) await new Promise((ok) => setTimeout(ok, 20)); all.push(seen[0]?.gain.value); now += 100; }
     AudioContext.prototype.createGain = own;
+    Date.now = clock;
     return all;
   });
   assert.ok(loud.every((l, i) => l > 0 && (!i || l < loud[i - 1])) && loud.at(-1) < 0.5, `quick ones pile up: ${loud}`);
@@ -1532,7 +1622,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

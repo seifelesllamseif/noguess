@@ -182,6 +182,13 @@ export async function take(folder: string) {
 /** Ends noguess itself: someone else may have started it, where no terminal shows it. */
 export const end = () => call("/api/stop", {}).then(() => set({ door: "stopped" }), failed)
 
+export type Release = { version: string; date: string | null; says: string }
+/** The latest version there is, what each one changed, and why no press can bring it here, where that is so. */
+export type Newest = { latest: string; newer: boolean; why: string | null; releases: Release[] }
+export const newest = (fresh = false) => call<Newest>("/api/update" + (fresh ? "?fresh=1" : ""))
+/** Puts the latest in the place of the noguess that runs, which goes on as that one a moment later. */
+export const update = () => call<null>("/api/update", {})
+
 let stopping: AbortController | null = null
 /** What goes on by itself does not begin again right after that. */
 export const stop = () => { setPref("auto", false); stopping?.abort() }
@@ -223,7 +230,7 @@ export function give(more: Record<string, Given | undefined>, v?: number) {
 /** What comes next for the version they are at. */
 export const next = (of = now): Todo | null => { const v = current(of.idea); return of.idea && v ? todo(of.idea, v, (id) => given(of, id), of.step, readPrefs().auto) : null }
 /** The AI is at it, and does one thing at a time. What it makes a new version of takes no more answers. */
-export const waits = ({ does }: Todo, { job, idea } = now) => !!job && (isAI(does) || grows(job.what) && job.idea.id === idea?.id)
+export const waits = ({ does }: Todo, { job, idea } = now) => !!job && (isAI(does) || (does === "build" || grows(job.what)) && job.idea.id === idea?.id)
 /** On to that: what only they can say opens on the card, all else the AI does. */
 export function forward() {
   const { idea, step } = now, v = current(), to = next()
@@ -254,8 +261,12 @@ export function onward() {
 }
 /** Closes the step: it does not come back by itself. */
 export const leaveStep = () => { play("down"); set({ step: null, held: at() }) }
+/** Put away: nothing goes on there by itself. */
+export const isAway = (idea: Idea | null) => idea?.state === "parked" || idea?.state === "dropped"
 /** Whether it goes on by itself where the person is: they are at nothing else, and did not close it here. */
-export const goesOn = ({ card, part, tab, building, wrong, held, step, idea } = now) => !card && !part && !tab && !building && !wrong && (!step || step === FOUND) && held !== at(idea?.current, idea)
+export const goesOn = ({ card, part, tab, building, wrong, held, step, idea } = now) => !isAway(idea) && !card && !part && !tab && !building && !wrong && (!step || step === FOUND) && held !== at(idea?.current, idea)
+/** The AI is at the idea on the screen, or about to go on with it by itself: it is not handed over meanwhile, nor put away. */
+export const atWork = (of = now) => of.job ? of.job.idea.id === of.idea?.id : readPrefs().auto && goesOn(of) && isAI(next(of)?.does ?? "build")
 /** The questions there are for them, or has the AI ask. */
 export function ask() {
   const all = current()?.questions

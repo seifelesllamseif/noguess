@@ -156,7 +156,7 @@ fn handle(stream: &TcpStream, known: &dyn Fn(&str)) -> io::Result<()> {
     } else {
         match (request.method.as_str(), request.path.as_str()) {
             ("GET", "/") => Answer::bare(302).with("Location", "/idea"),
-            ("GET", "/idea") => page::html("An idea"),
+            ("GET", "/idea") => page::html("An idea", ""),
             ("GET", "/data") | ("POST", "/join" | "/answer") => given(&request, stream, known).unwrap_or_else(|why| no(400, &why)),
             ("GET", path) => page::file(path).unwrap_or(Answer::bare(404)),
             _ => Answer::bare(404),

@@ -52,8 +52,12 @@ Fixes go into the latest release. `noguess --version` says which one you have, a
 
 ## What noguess contacts
 
-It sends no telemetry and does not look for updates. It goes online only for these:
+It sends no telemetry. It goes online only for these:
 
+- Its page looks for a newer version as it opens, and again when you ask: GitHub, for the number of
+  the latest release and its changelog, at most once an hour by itself. Nothing is installed until
+  you hold **Update**, which runs the package manager you installed noguess with, or the install
+  script of that release.
 - Every answer: Claude, through Claude Code and your own login, with the idea and what was said
   about it. A web search gives a search engine the words Claude picks from it.
 - After a web search: up to twenty of the pages it found, each opened once. Those sites see your

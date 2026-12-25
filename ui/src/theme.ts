@@ -18,7 +18,8 @@ const paint = () => {
   document.documentElement.classList.toggle("dark", dark(mode))
   listeners.forEach((l) => l())
 }
-media.addEventListener("change", () => mode === "system" && paint())
+// On paper everything is light, and the browser says so while it prints: that is no change of what he set.
+media.addEventListener("change", () => mode === "system" && !matchMedia("print").matches && paint())
 
 export function setTheme(next: Mode) {
   finishRain()

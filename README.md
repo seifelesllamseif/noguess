@@ -46,7 +46,7 @@ call it right, put it right, or leave it one. "I don't know" is an answer too.
 
 **The flower shows how much is known.** Its six petals are the problem, who it is for, what it
 is, what they use today, why they would switch and what must be true: an outline while they
-are guesses, full once they are known. Nod, the dot under it, shows what the AI is doing, and does
+are guesses, full once they are known. Nod, the cat under it, shows what the AI is doing, and does
 not mind being poked.
 
 | noguess is | noguess is not |

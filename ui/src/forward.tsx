@@ -10,7 +10,7 @@ import { Kbd } from "@/parts/kbd"
 import { setPref, usePrefs } from "@/prefs"
 import { Switch } from "@/settings"
 import { play } from "@/sound"
-import { current, forward, goesOn, justCame, next, run, set, useNow, waits } from "@/store"
+import { current, forward, goesOn, isAway, justCame, next, run, set, useNow, waits } from "@/store"
 import { Tip, taken } from "@/tip"
 
 /** How long it waits before it goes on by itself: long enough to do something else instead, and longer where there is something new to see. And until he shows where it goes on. */
@@ -92,10 +92,10 @@ export function Next() {
 
 /** The AI goes on by itself, one thing after the other, and stops where only the person can go on. */
 export function Auto() {
-  const { auto } = usePrefs()
+  const { auto } = usePrefs(), { idea } = useNow(), away = isAway(idea)
   return (
     <Tip label="It goes on by itself, and asks only what you alone know">
-      <label className={cn("flex h-8 items-center gap-2 rounded-lg px-2 font-medium transition-colors", !auto && "text-muted-foreground")}>Auto<Switch label="Auto" on={auto} onChange={(on) => { setPref("auto", on); set({ held: null }) }} /></label>
+      <label className={cn("flex h-8 items-center gap-2 rounded-lg px-2 font-medium transition-colors", (!auto || away) && "text-muted-foreground")}>Auto<Switch label="Auto" on={auto && !away} disabled={away} onChange={(on) => { setPref("auto", on); set({ held: null }) }} /></label>
     </Tip>
   )
 }
