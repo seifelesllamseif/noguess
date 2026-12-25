@@ -31,6 +31,8 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         let Made { name, lang, mut it } = think::fold(from, news, said, found, &on)?;
         if !title.is_empty() { it["title"] = title.into() }
         paid(&mut it);
+        // Its lines do not tell: all that was found may be left out, or be a guess.
+        if words("do") == "use" { it["used"] = true.into() }
         change(id, |idea| {
             also(idea);
             if let Some(lang) = lang { idea["lang"] = lang.into() }

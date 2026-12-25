@@ -138,6 +138,7 @@ fn what_was_found_stands_beside_what_the_person_said_and_never_in_its_place() {
     assert_eq!(guessed["versions"][3]["sheet"]["points"][0], own);
     let said = ours.work(&id, json!({ "do": "say", "v": 1, "said": "Forget the simulator, they ask a friend" }), json!({ "text": "é", "points": [{ "replaces": 1, "part": "instead", "text": "They ask a friend", "quote": "they ask a friend" }] })).unwrap();
     assert_eq!(said["versions"][4]["sheet"]["points"][0]["text"], "They ask a friend");
+    assert_eq!(said["versions"].as_array().unwrap().iter().map(|v| v["used"] == true).collect::<Vec<_>>(), [false, true, false, false, false], "that it was worked in is known, whatever came of it");
 }
 
 #[test]
