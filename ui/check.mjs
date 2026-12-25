@@ -1140,6 +1140,15 @@ async function opening() {
   await dialog.getByText("Version 1 is in its map").waitFor();
   await nomiss(folder);
   assert.deepEqual(told(folder), ["init", "serve", "serve"]);
+  // Unlinked, it can be built anywhere; where it was is still picked, so that handing it over takes that back.
+  await button(page, "Build it").click();
+  await button(page, "Unlink").click();
+  await dialog.getByText("Build version 1 with nomiss").waitFor();
+  assert.equal(await dialog.locator("form:not(.leaving *)").getByRole("button", { name: "Unlink" }).count(), 0);
+  await dialog.getByText(folder, { exact: true }).last().waitFor();
+  await button(page, "Hand over").click();
+  await dialog.getByText("Its map is in").waitFor();
+  await nomiss(folder);
   // Without a nomiss it is put here first, by one press.
   await without(page, "open");
   await button(page, "Build it").click();

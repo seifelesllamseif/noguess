@@ -46,8 +46,8 @@ export const NO_CLAUDE = "Get Claude Code first"
 
 /** A question nobody could answer: kept for later, or to be looked up with the next research. */
 export type Open = { q: string; how: "later" | "look up" }
-/** The project an idea is built in: the folder its nomiss map is in, and the version that map has. `fresh` until nomiss was opened on it. */
-export type Home = { folder: string; v: number; fresh?: boolean }
+/** The project an idea is built in: the folder its nomiss map is in, and the version that map has. `fresh` until nomiss was opened on it, `off` once the person unlinked them. */
+export type Home = { folder: string; v: number; fresh?: boolean; off?: boolean }
 /** What someone they showed the idea to says: about a guess or an open question, in its words, or about all of it. Where it says nothing, that guess is right to them. */
 export type Heard = { by: string; face?: string; about: string; said: string; at: string }
 export type Idea = {

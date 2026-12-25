@@ -9,7 +9,7 @@ const PUSH = 22 // how far it moves what is behind at the very edge, px
 const BLUR = "blur(10px) saturate(1.7)" // lighter than page.css, so the bent rim shows
 
 const NS = "http://www.w3.org/2000/svg"
-const ids = new WeakMap<Element, { id: string; size: string }>()
+const ids = new WeakMap<Element, { id: string; size: string; map: SVGFilterElement }>()
 let styled = new Set<HTMLElement>(), n = 0, defs: SVGDefsElement | null = null
 
 /** The displacement map: red moves across, green down, 128 stays. Drawn at a quarter of the pixels and stretched. */
@@ -46,26 +46,33 @@ function filterFor(el: HTMLElement) {
   const size = `${w}x${h}x${r}`, had = ids.get(el)
   if (had?.size === size) return had.id
   const id = had?.id ?? `glass-${++n}`
-  document.getElementById(id)?.remove()
+  had?.map.remove()
   const f = document.createElementNS(NS, "filter")
   Object.entries({ id, x: "0", y: "0", width: `${w}`, height: `${h}`, filterUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" }).forEach(([k, v]) => f.setAttribute(k, v))
   f.innerHTML = `<feImage href="${lens(w, h, r)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="lens"/>`
     + `<feDisplacementMap in="SourceGraphic" in2="lens" scale="${2 * PUSH}" xChannelSelector="R" yChannelSelector="G"/>`
   defs!.append(f)
-  ids.set(el, { id, size })
+  ids.set(el, { id, size, map: f })
   return id
 }
 
-const sizes = new ResizeObserver(() => queue())
+const sizes = new ResizeObserver((all) => {
+  // As it changes size its map is stretched along: what the filter does not reach would show through sharp.
+  for (const { target: el } of all) for (const part of [ids.get(el)?.map, ids.get(el)?.map.firstElementChild]) {
+    part?.setAttribute("width", `${(el as HTMLElement).offsetWidth}`)
+    part?.setAttribute("height", `${(el as HTMLElement).offsetHeight}`)
+  }
+  queue()
+})
 let waiting = false
-// shortcut: a panel that grows as it opens gets its map once it has stopped, not every frame
+// shortcut: a panel that grows as it opens gets a map of its own once it has stopped, not every frame
 function queue() { if (!waiting) { waiting = true; setTimeout(pass, 150) } }
 
 function pass() {
   waiting = false
   // One that is hidden has no size to bend anything at.
   const now = new Set(matchMedia("(prefers-reduced-transparency: reduce)").matches ? [] : [...document.querySelectorAll<HTMLElement>(PANELS)].filter((el) => el.offsetWidth && el.offsetHeight))
-  for (const el of styled) if (!now.has(el)) { el.style.backdropFilter = ""; sizes.unobserve(el); document.getElementById(ids.get(el)!.id)?.remove(); ids.delete(el) }
+  for (const el of styled) if (!now.has(el)) { el.style.backdropFilter = ""; sizes.unobserve(el); ids.get(el)!.map.remove(); ids.delete(el) }
   for (const el of now) {
     if (!styled.has(el)) sizes.observe(el)
     el.style.backdropFilter = `url(#${filterFor(el)}) ${BLUR}`

@@ -129,7 +129,8 @@ Hand a later version over and the map is not written again: each step it changes
 that says what the idea says now. A new idea **From nomiss** goes the other way and
 makes one of a project's map, to think it over. So does `noguess .` in the project's folder. Bring
 the same project in again and you get the same idea, with a new version if its map says
-something new.
+something new. **Unlink**, beside the project in **Build it**, lets go of it: nothing in the project
+changes, and handing the idea over there again, or bringing the project in, links them anew.
 
 ## What it costs
 

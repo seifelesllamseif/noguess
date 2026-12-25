@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
+## 0.1.2
+
+- **Unlink an idea from its project.** Build it has Unlink beside the project an idea was handed over to. Nothing in the project changes, and handing it over there again, or opening it from nomiss, links the two as they were.
+- **Glass stays glass.** While a panel grew, what is behind the new part of it showed through sharp for a moment. It is blurred all the way now.
+
 ## 0.1.1 (2026-12-25)
 
 - **On npm it is `noguess-cli`.** `npx noguess-cli` tries it, `npm install -g noguess-cli` installs it, and the command stays `noguess`. npm keeps the bare name back because a package called `no_guess` exists.

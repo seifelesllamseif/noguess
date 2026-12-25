@@ -124,6 +124,7 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
         return write(idea);
     };
     change(text(&had["id"]), |idea| {
+        if let Some(map) = idea["map"].as_object_mut() { map.shift_remove("off"); }
         let from = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?.clone();
         let known = points(&from);
         // What the person said here stays their own word where the map still says the same.

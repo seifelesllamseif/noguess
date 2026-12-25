@@ -128,6 +128,21 @@ fn a_map_is_the_same_idea_again_only_when_it_is_that_ideas_and_a_new_version_onl
     assert_ne!(bring(&ours, &other).unwrap()["id"], json!(id));
 }
 
+#[test]
+fn an_unlinked_idea_leaves_its_project_as_it_is_and_is_linked_again_from_either_side() {
+    let ours = Ours::new("unlinked");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    hand(&ours, &id, 1, &at).unwrap();
+    let (map, linked) = (files(&at), json!({ "folder": at, "v": 1, "fresh": true }));
+    let unlink = || assert_eq!(ours.act(&id, json!({ "do": "unlink", "v": 1 })).unwrap()["map"]["off"], true);
+    unlink();
+    let back = bring(&ours, &at).unwrap();
+    assert_eq!((&back["id"], &back["map"]), (&json!(id), &linked), "from nomiss it is another idea");
+    unlink();
+    assert_eq!(hand(&ours, &id, 1, &at).unwrap()["map"], linked);
+    assert_eq!(files(&at), map);
+}
+
 const MAP: &str = "---\r\nstage: 6\r\n---\r\n\r\n# **Socks** & co\r\n\r\n<!-- not said\r\nat all -->\r\nIt finds ==lost socks==, see [the page](https://socks.example).\r\n\r\nFor whom:\r\n\r\n- people with pets\r\n\r\n## Rules\r\n\r\n- Never sell socks.\r\n";
 
 #[test]

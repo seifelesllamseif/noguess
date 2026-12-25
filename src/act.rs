@@ -154,6 +154,8 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             if kept.is_err() && !had { let _ = fs::remove_dir_all(at.join("map")); }
             kept
         }
+        // The project goes on by itself. Where it is stays known: brought in again, it is still this idea.
+        "unlink" => change(id, |idea| { if let Some(map) = idea["map"].as_object_mut() { map.insert("off".into(), true.into()); } Ok(()) }),
         _ => Err("Nothing here does that".into()),
     }
 }

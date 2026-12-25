@@ -198,7 +198,7 @@ export async function run(what: Work, more: { n?: number } & Record<string, unkn
 /** An idea as it came back, unless that was overtaken: by a new version, or by the next click. */
 const took = (idea: Idea) => { if (now.idea?.id === idea.id && idea.versions.length >= now.idea.versions.length) set({ idea: { ...idea, current: now.idea.current } }) }
 /** What needs no AI, and can happen while it works. */
-export async function quick(what: "go" | "state" | "confirm" | "close" | "hand" | "hear" | "unhear", more: Record<string, unknown> = {}, v = now.idea!.current): Promise<void> {
+export async function quick(what: "go" | "state" | "confirm" | "close" | "hand" | "hear" | "unhear" | "unlink", more: Record<string, unknown> = {}, v = now.idea!.current): Promise<void> {
   took(await call<Idea>(`/api/ideas/${now.idea!.id}`, { do: what, v, ...more }))
   void refresh()
 }

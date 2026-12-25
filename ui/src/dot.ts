@@ -20,7 +20,7 @@ type Shape = keyof typeof SHAPES
 const NAMES = Object.keys(SHAPES) as Shape[], TURNS: Shape[] = ["six", "four", "eight", "five"]
 
 /** What goes to where it is told to, like on a spring: how tight, and how much it is held back. */
-class Spring {
+export class Spring {
   v = 0
   to: number
   constructor(public x: number, readonly tight = 190, readonly held = 21) { this.to = x }
@@ -34,7 +34,7 @@ const PETAL = "M0 .34C-.24 .12 -.18 -.2 0 -.38C.18 -.2 .24 .12 0 .34Z", Z = "M-.
 /** After how long without anyone it falls asleep, how long a breath is then, and after how long it lies still. */
 const TIRED = 50_000, BREATH = 5600, STILL = 90_000
 
-export interface Dot { be(mood: Mood): void; glad(): void; end(): void }
+export interface Dot { be(mood: Mood): void; glad(): void; /** It waves. */ hello(): void; end(): void }
 
 /** Brings the dot in `at` to life: it is just there, or falls into its place. `touched` is called with how often it was poked. */
 export function dot(at: SVGGElement, touched: (n: number) => void, falls = false): Dot {
@@ -49,9 +49,11 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
     open: new Spring(0, 1500, 66), low: new Spring(0, 420, 32), high: new Spring(0, 420, 36), sad: new Spring(0, 260, 26),
     smile: new Spring(0, 260, 22), round: new Spring(0, 260, 22), lens: new Spring(0, 200, 20), hand: new Spring(0, 200, 17),
     pullX: new Spring(0, 300, 11), pullY: new Spring(0, 300, 11),
+    /** Its arm: how far it is out, and where it points. */
+    arm: new Spring(0, 260, 19), swing: new Spring(0.6, 320, 15),
   }
   const springs = [...Object.values(some), ...Object.values(s)]
-  let mood: Mood = "rest", since = 0, now = 0, last = 0, frame = 0, timer = 0, gladUntil = 0, shut = 0, high = 0, up = 0, beat = -1, breath = 0, pokes = 0, held = false, wrote = 0, reading = 0
+  let mood: Mood = "rest", since = 0, now = 0, last = 0, frame = 0, timer = 0, gladUntil = 0, shut = 0, high = 0, up = 0, beat = -1, breath = 0, pokes = 0, held = false, wrote = 0, reading = 0, waves = 0
   /** What it looks at on the screen, and until when that is more to it than anything else. */
   let sees: { x: number; y: number; until: number } | undefined, stirred = performance.now()
 
@@ -67,7 +69,7 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
   }
   /** Says to every spring where to go now. */
   function aim() {
-    const t = Math.max(0, now - since) / 1000, joy = now < gladUntil, sleeps = asleep()
+    const t = Math.max(0, now - since) / 1000, joy = now < gladUntil, sleeps = asleep(), greets = now < waves && mood === "rest" && !joy && !held
     let shape: Shape = "ball", left = 0, top = 0, x = 0, y = 0, tilt = 0, open = 1, low = 0, lid = 0, smile = 0
     // A look is short of its edge however far away the thing is.
     const here = sees && now < sees.until ? at.getScreenCTM() : null
@@ -111,6 +113,9 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
       open = 1.12
     } else if (mood === "oops" && !top) top = 0.3
     if (joy) { low = 1; smile = 1; lid = 0; tilt = Math.sin((gladUntil - now) / 190) * 0.13 }
+    if (greets) { smile = 1; tilt = -0.14 }
+    s.arm.to = +greets
+    s.swing.to = greets ? -0.72 + Math.sin((waves - now) / 62) * 0.34 : 0.6
     s.flat.to = held ? 0.24 : 0
     if (sleeps) {
       const slept = now - stirred - TIRED, n = Math.ceil(slept / BREATH)
@@ -142,7 +147,7 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
 
   const f = (n: number) => +n.toFixed(3)
   function draw() {
-    const { spin, x, y, tilt, flat, left, top, open, low, high: lid, sad, smile, round, lens: glass, hand: grip, pullX, pullY } = s
+    const { spin, x, y, tilt, flat, left, top, open, low, high: lid, sad, smile, round, lens: glass, hand: grip, pullX, pullY, arm, swing } = s
     // As it lands or is pressed it gets as much wider as it gets lower, with its foot where it is; as it flies, the other way round.
     const thin = flat.x - Math.min(0.14, Math.abs(up) * 0.012), wide = 1 + thin * 0.8, tall = 1 - thin, sum = NAMES.reduce((n, k) => n + some[k].x, 0) || 1
     const pull = Math.hypot(pullX.x, pullY.x), ux = pull && pullX.x / pull, uy = pull && pullY.x / pull
@@ -176,10 +181,12 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
     pupil.setAttribute("cy", `${f(top.x * 0.3)}`)
     ink.style.opacity = mood === "write" && now >= gladUntil && wrote < 1 ? "0.55" : "0"
     ink.setAttribute("stroke-dasharray", `${f(mood === "write" ? wrote : 0)} 2`)
-    hand.setAttribute("d", grip.x > 0.02 ? `M.6 .6L${f(0.6 + grip.x * 0.66)} ${f(0.6 + grip.x * 0.66)}` : "")
+    // An arm bends as it is swung: its hand comes a little later.
+    const reach = (long: number, a: number) => `${f(0.78 + arm.x * long * Math.cos(a))} ${f(0.14 + arm.x * long * Math.sin(a))}`
+    hand.setAttribute("d", grip.x > 0.02 ? `M.6 .6L${f(0.6 + grip.x * 0.66)} ${f(0.6 + grip.x * 0.66)}` : arm.x > 0.02 ? `M.78 .14Q${reach(0.6, swing.x)} ${reach(1.15, swing.x - swing.v * 0.035)}` : "")
   }
 
-  const busy = () => held || high > 0 || up > 0 || mood !== "rest" && mood !== "ask" && mood !== "oops" || now < gladUntil || now < shut + 50 || asleep() && now - stirred < STILL || springs.some((x) => x.moves)
+  const busy = () => held || high > 0 || up > 0 || mood !== "rest" && mood !== "ask" && mood !== "oops" || now < gladUntil || now < waves || now < shut + 50 || asleep() && now - stirred < STILL || springs.some((x) => x.moves)
   function tick(t: number) {
     const dt = Math.min(0.05, (t - last) / 1000)
     last = now = t
@@ -285,6 +292,12 @@ export function dot(at: SVGGElement, touched: (n: number) => void, falls = false
       wake()
     },
     glad,
+    hello() {
+      if (calm.matches) return
+      waves = performance.now() + 1500
+      stir()
+      wake()
+    },
     end() {
       cancelAnimationFrame(frame)
       clearTimeout(timer)
