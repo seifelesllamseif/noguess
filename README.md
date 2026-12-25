@@ -41,8 +41,8 @@ matters, look at other directions, see what the web says. Each change is a versi
 grows out of the one before, and you can go back to any of them and turn another way.
 
 **Each line says where it comes from.** It is yours when your own words are behind it, and
-found when a web search really brought its link back. All else is a guess: call it right, put
-it right, or leave it one. "I don't know" is an answer too.
+found when the page behind its link says so: noguess opens it and looks. All else is a guess:
+call it right, put it right, or leave it one. "I don't know" is an answer too.
 
 **The flower shows how much is known.** Its six petals are the problem, who it is for, what it
 is, what they use today, why they would switch and what must be true: an outline while they
@@ -61,7 +61,7 @@ not mind being poked.
 - **One small program.** Under 0.7 MB to download, about 1 MB on disk with its page in it, and
   2 MB of memory while it runs. It needs no runtime and no packages.
 - **A cent an answer.** An answer reads about 2,000 tokens, writes about 500 and takes about
-  five seconds. A web search is the large one: about 20 cents and half a minute.
+  five seconds. A web search is the large one: about 27 cents and 40 seconds.
   [What it costs, measured](docs/usage.md#what-it-costs).
 - **Claude cannot reach your files.** noguess runs the Claude Code you have, through your own
   login, with web search or no tools at all and none of your settings.

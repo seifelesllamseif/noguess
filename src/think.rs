@@ -133,7 +133,7 @@ Search the web for what the world already says about this idea: what else does t
 {{ "others": [{{ "name": "...", "text": "what it does, and its price if shown", "url": "https://..." }}],
   "support": [{{ "text": "...", "url": "https://..." }}],
   "against": [{{ "text": "...", "url": "https://..." }}],
-  "gap": "what nobody seems to do yet, or an empty string",
+  "gap": "in one sentence what nobody seems to do yet, never what you could not find out; or an empty string",
   "answers": [{{ "q": "a question from LOOK UP, word for word", "text": "...", "url": "https://...", "against": true where that speaks against the idea }}] }}
 At most five in each list."#);
     let more = if asked.is_empty() { "nothing more".into() } else { asked.join("\n") };

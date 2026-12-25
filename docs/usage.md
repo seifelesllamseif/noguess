@@ -50,8 +50,11 @@ Then go on from the bar below, in any order and as often as you like:
 - **Directions.** Three other ways it could go, one of them bold, each with what it would
   cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
 - **Web.** What does this already, what speaks for the idea, what speaks against it and
-  what nobody seems to do yet, each with its link. **Work it in** puts right what the search
-  shows to be wrong.
+  what nobody seems to do yet. noguess then opens the pages itself: each find has its link,
+  the words of that page which show it and how old the page is, or says **not checked**.
+  **Work it in** puts right what the search shows to be wrong. It takes back nothing you
+  said, and what it leaves out comes first under **Web**, what speaks against the idea
+  before the rest.
 
 There is no score and no verdict. An idea is **Shaping**, **Parked**, **Dropped** or
 **Building** because you say so, and a dropped one is kept too.
@@ -63,11 +66,17 @@ There is no score and no verdict. An idea is **Shaping**, **Parked**, **Dropped*
 | **You said** | It is in your own words | The words it stands on are in what you wrote |
 | **Lena said** | Someone you shared the idea with said it | The same, in their words |
 | **Its map says** | It came with a project from nomiss | The same, in the words of its map |
-| the name of a site | A web search found it | Its link is one that search brought back |
-| **A guess** | Nobody said so yet | What does not pass the checks above ends up here |
+| the name of a site | A web search found it | The words it stands on are on that page |
+| **A guess** | Nobody said or found it yet, or the AI only concludes it from a page | What does not pass the checks above ends up here |
 
-The check is that the words and the link are really there. Whether they say what the line
-says, and whether the page is right, is for you to read.
+A line keeps the words it stands on, yours or those of the page. The check is that they are
+really there. Whether they say what the line says, and whether the page is right, is for you
+to read.
+
+A find is **not checked** when noguess could not see it on its page. Some sites refuse every
+program that is no browser, some want a login, a PDF is not read, and without `curl` on your
+computer no page is. What rests on such a find stays a guess, and so does a line that only
+says something is not known. Open the link, and call it right yourself.
 
 ## Versions
 
@@ -79,8 +88,8 @@ come along. Hold Shift and draw a line across some wires to tie those too, and d
 a tie to take it off. Your browser keeps them the way you left them.
 
 Opened large, with the button in its corner, a version shows all it holds: its guesses, what
-to find out next, its directions, what the web said, your own words so far, and what changed
-since any other version.
+to find out next, its directions, what the web said, your own words so far, what changed
+since any other version, and what Claude cost for it.
 
 ## Sharing it
 
@@ -135,21 +144,27 @@ changes, and handing the idea over there again, or bringing the project in, link
 ## What it costs
 
 Each answer is a call of its own to Claude, through the login you have: it is told the idea
-and what is known of it, and nothing else. Measured on one short idea, twice each:
+and what is known of it, and nothing else. Measured on short ideas: the first look, **Web**
+and what it said worked in once each with 0.1.2, the others twice each before that.
 
 | | Tokens in | Tokens out | Cost | Time |
 |---|---|---|---|---|
-| The first look at an idea | 1,700 | 470 | $0.01 | 5 to 8 s |
+| The first look at an idea | 1,600 | 730 | $0.01 | 6 s |
 | **Change it**, or answers worked in | 2,200 | 400 | $0.01 | 4 to 6 s |
 | **Ask me** | 1,700 | 310 | $0.01 | 4 to 5 s |
 | **Directions** | 1,800 | 570 | $0.01 | 6 s |
-| **Web** | 27,000 to 42,000 | 3,000 | $0.19 to $0.22 | 31 to 39 s |
-| What the web said worked in | 3,600 | 1,400 | $0.03 | 11 to 12 s |
+| **Web** | 47,000 | 3,600 | $0.27 | 41 s |
+| What the web said worked in | 3,300 | 2,100 | $0.03 | 16 s |
 
-The cost is at Anthropic's list prices; on a Claude plan it counts towards what the plan
-allows instead. A web search is the large one because it is eight to ten searches, whose
-results are read. A longer idea with more said about it costs more each time, but what does
-not change is not written again: a change gives back only the lines it touches.
+The cost is at Anthropic's list prices, as Claude Code counts it; on a Claude plan it counts
+towards what the plan allows instead. A web search is the large one: Claude is asked for eight
+searches, ten at the most, and reads what they bring back. This one made ten. A smaller model
+does the searching: its 137,000 tokens are in the cost, not in the table. Reading the pages
+after that was 5 of the 27 cents. Your own numbers are in the window of a version: what Claude
+cost for it, and under **Web** how many searches the last one made and what that cost.
+
+A longer idea with more said about it costs more each time, but what does not change is not
+written again: a change gives back only the lines it touches.
 
 ## Keys
 

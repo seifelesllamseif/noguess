@@ -32,8 +32,15 @@ Fixes go into the latest release. `noguess --version` says which one you have, a
   back. Text from someone else could try to tell it what to do. It has web search or no tools
   at all, and none of your settings or files: the worst such a text can do is to spoil an answer
   or what is searched for.
-- That a line is yours or was found is checked by its words and its link, not by what they mean.
-  A page can be wrong, and an answer can read more into it than it says.
+- After a web search noguess itself opens the pages that were found, with your computer's `curl`,
+  and a page is a stranger's. It asks only over `http` and `https` on their usual ports, only at
+  an address that anyone on the internet has, never at this computer or the network around it,
+  and looks at that again each time a page sends it on. It runs no script, keeps no cookie, and
+  each time it asks it waits 10 seconds at most and takes a few MB. Claude gets the text without
+  any tool.
+- That a line is yours or was found is checked by the words it stands on, which are in what you
+  wrote or on that page, not by what they mean. A page can be wrong, and an answer can read more
+  into it than it says.
 - Sharing opens a way in from the internet, for as long as noguess runs or until the last guest
   is removed. Guests come in by a server of their own, which knows nothing but the ideas you
   shared and has no way to a file, an agent or a setting. Whoever has the link can sign as
@@ -49,6 +56,8 @@ It sends no telemetry and does not look for updates. It goes online only for the
 
 - Every answer: Claude, through Claude Code and your own login, with the idea and what was said
   about it. A web search gives a search engine the words Claude picks from it.
+- After a web search: up to twenty of the pages it found, each opened once. Those sites see your
+  internet address, as they do when you press the link, and nothing of you or the idea.
 - Sharing: Cloudflare, through your own `cloudflared`, or Pinggy, through `ssh`, from the moment
   you ask for a link. noguess gives them no name of yours, account or key. It asks Cloudflare's
   own name server when the new address is there.

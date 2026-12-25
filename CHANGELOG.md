@@ -4,6 +4,11 @@ What changed in each release, newest first. Each release on GitHub carries its s
 
 ## 0.1.2
 
+- **Found means that the page says it.** After a search noguess opens the pages itself and looks there for the words each find stands on. They stand beside it now, with how old the page is. What it cannot see there says "not checked", and a line that rests on that is a guess, as is every line that only says something is not known. So is what an earlier version called found by its link alone, until a new search reads the page.
+- **A search takes back nothing you said.** Only your own new words replace a line that is yours. What was found stands beside it.
+- **What was left out is there to read.** After Work it in, Web begins with the finds your idea does not use, those that speak against it first.
+- **Your words are known as yours.** A line that stands on them says so whatever the AI called it, and keeps them with it. "A lot of my friends" no longer becomes "many people".
+- **You see what it costs.** Web says how many searches the last one made and what it cost, and a version what Claude cost for it. A search is asked to stay within ten; two had made 16 and 18. With the pages it now opens, one costs about 27 cents.
 - **Unlink an idea from its project.** Build it has Unlink beside the project an idea was handed over to. Nothing in the project changes, and handing it over there again, or opening it from nomiss, links the two as they were.
 - **Glass stays glass.** While a panel grew, what is behind the new part of it showed through sharp for a moment. It is blurred all the way now.
 

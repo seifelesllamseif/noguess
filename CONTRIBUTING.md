@@ -26,6 +26,7 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `src/idea.rs` | What an idea, a version and a guess are, and the checks on them |
 | `src/think.rs`, `act.rs` | What Claude is asked, how its answer is read, and what becomes of it |
 | `src/run.rs` | Runs Claude Code, with web search or no tools at all, and every other program |
+| `src/web.rs` | Opens the pages a search found, and looks for the words a find stands on |
 | `src/store.rs` | The files, one change at a time |
 | `src/handover.rs` | The nomiss map, written and read |
 | `src/share.rs`, `tunnel.rs` | Who else is at an idea, the door they come in by, and the way to it from the internet |

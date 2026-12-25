@@ -120,7 +120,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }
         "use" => {
             if found.is_none() { return Err("Nothing was found yet".into()) }
-            grown(v, "Work in what RESEARCH found, first what speaks against the idea: each find that matters is a point, by its number, and takes the place of the guess it shows to be wrong. Say how the idea differs from what exists.", vec![], "", nothing)
+            grown(v, "Work in what RESEARCH found, first what speaks against the idea: each find that matters is a point, by its number, and takes the place of the guess it shows to be wrong. What is not checked is only a maybe in the text, too. Say how the idea differs from what exists.", vec![], "", nothing)
         }
         "confirm" => change(id, |idea| confirm(version_mut(idea, n)?, body["n"].as_u64().unwrap_or(u64::MAX) as usize, body["text"].as_str().unwrap_or(""), body["on"] != false)),
         "go" => change(id, |idea| { idea["current"] = n.into(); Ok(()) }),
