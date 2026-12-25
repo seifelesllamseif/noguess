@@ -145,7 +145,7 @@ export const ACTS: Record<string, Act> = {
   // He looks at you, and pushes it over the edge.
   cup: {
     long: 6.4, says: ["Not me", "It fell"],
-    art: g(line("M.2-.12H.3A.13 .13 0 0 1 .3 .14H.2") + shape("M-.26-.3H.26V.12Q.26 .3 .08 .3H-.08Q-.26 .3-.26 .12Z")),
+    art: g(line("M.2-.12H.3A.13 .13 0 0 1 .3 .14H.2", INK, 0.1) + shape("M-.26-.3H.26V.12Q.26 .3 .08 .3H-.08Q-.26 .3-.26 .12Z")),
     run(t, s) {
       const taps = [1, 1.8, 2.6].map((at) => goes(t, at, at + 0.16)), push = [1, 1.8, 2.6].reduce((sum, at) => sum + goes(t, at, at + 0.12) - goes(t, at + 0.2, at + 0.45), 0), gone = max(0, t - 2.72)
       s.paw(0, between(-0.32, -1.5, push), between(0.88, 0.62, push), 1, -0.88, 0.6)

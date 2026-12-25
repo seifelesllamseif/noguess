@@ -3,7 +3,7 @@ import { play } from "@/sound"
 import "@/mascot.css"
 
 /**
- * The mascot of nomiss and noguess: the dot of the question mark, come alive. He is a cat, black by night and white by day, and
+ * The mascot of nomiss and noguess: the dot of the question mark, come alive. He is a cat, black by day and white by night, and
  * cats are liquid: one outline that flows into whatever he turns into.
  * There is one of him on a page. He lives where the page has a home for him, and goes to the edge of what opens or of what he
  * shows (`data-edge`), to look over it. Where his home is out of sight he stands on the bar (`data-perch`): nothing is over him.
@@ -247,6 +247,7 @@ function draw() {
     const [x, y, much, sx, sy] = reach[i].map((p) => p.x), size = max(0, much), far = hypot(x - sx, y - sy), k = min(1, (LEG * size) / (far || 1)), px = sx + (x - sx) * k, py = sy + (y - sy) * k, beside = abs(px) > 0.98
     const [rim, skin, end] = arm.children as unknown as SVGElement[], d = `M${f(sx)} ${f(sy)}L${f(px)} ${f(py)}`, wide = (beside ? 0.48 : 0.38) * size
     arm.style.display = size < 0.05 || beside ? "none" : ""
+    arm.style.opacity = String(f(min(1, max(0, size * 2.5 - 1.25)))) // a paw he draws in is not a ring on him
     for (const part of [legs[i], legs[i + 2]]) part.style.display = size < 0.05 || !beside ? "none" : ""
     for (const [path, w] of [[beside ? legs[i] : rim, wide + RIM], [beside ? legs[i + 2] : skin, wide]] as const) { path.setAttribute("d", d); path.style.strokeWidth = String(f(w)) }
     end.setAttribute("cx", String(f(sx))); end.setAttribute("cy", String(f(sy))); end.setAttribute("r", String(f(0.31 * size)))

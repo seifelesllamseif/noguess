@@ -1,10 +1,10 @@
-/* Nod (mascot.ts): white by day and black by night, with a line around him, and what he says the other way round. noguess and nomiss have this same file. */
+/* Nod (mascot.ts): black by day and white by night. The line around him has the colour of the page, so it is seen only where he is over something as dark or as light as he is. noguess and nomiss have this same file. */
 .over { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .over > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .over[data-held] { pointer-events: auto; cursor: grabbing; touch-action: none; }
 /* A finger that takes him moves no page: what counts as inline, as all in a drawing does, has no say in that. */
-.mascot { --ink: #fff; --line: #0a0a0a; display: block; pointer-events: auto; cursor: grab; touch-action: none; }
-.dark .mascot { --ink: #000; --line: #fff; }
+.mascot { --ink: #0a0a0a; --line: #fff; display: block; pointer-events: auto; cursor: grab; touch-action: none; }
+.dark .mascot { --ink: #fff; --line: #0a0a0a; }
 .mascot [data-whole] path { stroke-linecap: round; stroke-linejoin: round; }
 .mascot [data-skin], .mascot [data-arm] circle { fill: var(--ink); }
 .mascot [data-rim] { fill: none; stroke: var(--line); }
