@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { cn } from "cn"
 import { research } from "@/idea"
 import { Flower } from "@/flower"
@@ -44,17 +44,17 @@ export function Next() {
   useEffect(() => { if (looks) void run("look") }, [looks])
 
   // Where nothing opens by itself, he comes over once and shows where it goes on.
-  const [shows, setShows] = useState(false), done = useRef(new Set<string>()), here = `${idea?.id} ${v?.id} ${to?.does}`, idle = !busy && !auto && !step && !card && !part && !tab && !building
+  const done = useRef(new Set<string>()), here = `${idea?.id} ${v?.id} ${to?.does}`, idle = !busy && !auto && !step && !card && !part && !tab && !building
   useEffect(() => {
     if (!idle || done.current.has(here)) return
-    const t = [
-      // Not to who is on their way with Tab, or has something open: he would stand before what they are at.
-      setTimeout(() => { if (elsewhere()) return; done.current.add(here); setShows(true) }, IDLE),
-      // By then he is on his way.
-      setTimeout(() => { if (elsewhere()) return; mascot.does("points", to!.does === "build" ? "Ready to build" : told ? undefined : matchMedia("(pointer: coarse)").matches ? "On from here" : "Press Space", button.current!); told = true }, IDLE + 140),
-      setTimeout(() => setShows(false), IDLE + 6500),
-    ]
-    return () => { t.forEach(clearTimeout); setShows(false) }
+    const t = setTimeout(() => {
+      // Not to who is on their way with Tab, or has something open: that is what they are at.
+      if (elsewhere()) return
+      done.current.add(here)
+      mascot.does("points", to!.does === "build" ? "Ready to build" : told ? undefined : matchMedia("(pointer: coarse)").matches ? "On from here" : "Press Space", button.current!)
+      told = true
+    }, IDLE)
+    return () => { clearTimeout(t); mascot.returns() }
   }, [idle, here])
 
   const press = useRef(() => {})
@@ -80,8 +80,6 @@ export function Next() {
   }, [])
   return (
     <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && forward()} className="relative w-46 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
-      {/* On the edge of the bar at its beginning he covers nothing. */}
-      <span aria-hidden data-edge={shows ? "" : undefined} className="absolute -top-2.25 -left-5" />
       {itself && <span key={what} aria-hidden style={{ animationDuration: `${long}ms` }} className="fills absolute inset-0 bg-primary-foreground/20" />}
       <span key={label} ref={swaps} className="relative flex items-center gap-2">
         {busy && <Flower fills={[0, 0, 0, 0, 0, 0]} working className="size-4" />}{label}{!busy && <Kbd className="bg-primary-foreground/15 text-[11px] text-primary-foreground pointer-coarse:hidden">Space</Kbd>}

@@ -1007,6 +1007,37 @@ async function beginning() {
   assert.ok(await page.getByText(words).isVisible());
 }
 
+/** Where nothing opens by itself Nod shows the way, as a mouse like any other: small, upright, his name on it, its tip at the end of the words. What is under it can be pressed. */
+async function showing() {
+  await Promise.all(Object.entries(LOOKS).map(async ([name, options]) => {
+    const page = await open(`showing-${name}`, options), picture = async (what) => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${name}-${what}.png`) });
+    const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor();
+    const points = async (el, says) => {
+      await is("points");
+      const look = () => el.evaluate((e) => {
+        const words = document.createRange(); words.selectNodeContents(e);
+        const end = [...words.getClientRects()].at(-1), [, x, y] = /translate\((\S+) (\S+)\)/.exec(document.querySelector(".over > svg > g").getAttribute("transform")), b = document.querySelector(".mascot [data-rim=body]").getBoundingClientRect(), tag = document.querySelector(".says > span")?.getBoundingClientRect();
+        return { x: +x, y: +y, off: Math.hypot(x - end.right, y - end.bottom), wide: b.width, tall: b.height, says: document.querySelector(".says")?.textContent, below: tag && tag.top > end.bottom && tag.bottom <= innerHeight && tag.right <= innerWidth };
+      });
+      let at = await look();
+      for (let i = 0; i < 60 && at.off > 3.5; i++) { await sleep(50); at = await look(); }
+      assert.ok(at.off < 3.5 && at.wide < 18 && at.tall > at.wide && at.tall < 26 && at.says === says && at.below, `it is no mouse at the end of the words: ${JSON.stringify(at)}`);
+      return at;
+    };
+    const { x, y } = await points(button(page, /^Check 1 guess/), options.hasTouch ? "NodOn from here" : "NodPress Space");
+    await picture("shows-next");
+    await page.mouse.click(x, y);
+    await points(page.locator(".node [role=group] h2"), "Nod");
+    await picture("shows-question");
+    await is("");
+    assert.ok(await page.locator(".mascot [data-face]").isVisible(), "he does not come back out of it");
+    // Something opens before what he points at: he leaves off.
+    await page.evaluate(() => dispatchEvent(new CustomEvent("mascot", { detail: ["points", "", document.querySelector(".node [role=group] h2")] })));
+    await is("points"); await page.keyboard.press("ControlOrMeta+k"); await is("");
+    await page.keyboard.press("Escape");
+  }));
+}
+
 /** Nod lives under the flower: he looks where the hand is, does what the AI does, and can be petted and carried off. Nothing of him runs while nothing happens. */
 async function living() {
   const calmly = { ...{ viewport: { width: 1440, height: 900 } } }, page = await fresh("living", calmly), nod = page.locator(".mascot");
@@ -1016,7 +1047,8 @@ async function living() {
   idea("living");
   await page.goto(`${address}#living`);
   const is = async (does, on = page) => { await on.locator(`.mascot[data-does="${does}"]`).waitFor(); assert.doesNotMatch(await on.locator(".mascot").innerHTML(), /NaN|undefined/, does); };
-  await is("hello"); await is("");
+  await is("hello");
+  await is("");
   await button(page, "The problem").click(); // where someone is at something he shows nobody the way on
   const box = () => nod.locator("[data-whole]").boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
   /** How far to the right his eyes are, and how far down. */
@@ -1067,20 +1099,15 @@ async function living() {
   const hands = button(page, "Build it"), stands = button(page, /^Not settled|^Shaping|mark it as something else$/), listed = async (what) => { await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill(what); await sleep(200); const n = await page.getByRole("option", { name: new RegExp("^" + what) }).count(); await page.keyboard.press("Escape"); return n; };
   assert.ok(await hands.isEnabled() && await stands.isEnabled() && await listed("Build it") && await listed("Mark as"));
   await more(page, "Directions"); await is("write");
+  if (process.env.SHOTS) { await sleep(700); await page.screenshot({ path: join(process.env.SHOTS, "types.png") }); }
   // An idea the AI is at is not handed over, nor put away.
   assert.ok(await hands.isDisabled() && await stands.isDisabled() && !await listed("Build it") && !await listed("Mark as"), "it can be handed over or put away while the AI works on it");
   await button(page, "Stop").click(); await is("");
   assert.ok(await hands.isEnabled() && await stands.isEnabled());
   await more(page, "Web"); await is("search");
-  // He points at something, and has to be elsewhere meanwhile: there he goes on with what the AI does.
-  await page.evaluate(() => {
-    dispatchEvent(new CustomEvent("mascot", { detail: ["points"] }));
-    const { x, y } = document.querySelector(".mascot [data-whole]").getBoundingClientRect();
-    document.body.append(Object.assign(document.createElement("div"), { id: "near", style: `position: fixed; left: ${x}px; top: ${y + 60}px; width: 150px; height: 20px` }));
-    document.getElementById("near").dataset.edge = "";
-  });
-  await is("search");
-  await page.evaluate(() => document.getElementById("near").remove());
+  // When he has pointed at something he goes on with what the AI does.
+  await button(page, "Stop").evaluate((e) => dispatchEvent(new CustomEvent("mascot", { detail: ["points", "", e] })));
+  await is("points"); await is("search");
   await button(page, "Stop").click(); await is("");
   await rewrite(page, "living", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
   await more(page, "Directions"); await is("oops");
@@ -1622,7 +1649,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, showing, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

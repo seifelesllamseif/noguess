@@ -43,7 +43,7 @@ export interface Act {
   says?: string[]
 }
 
-const TAU = Math.PI * 2, { sin, cos, abs, min, max, floor, hypot, atan2 } = Math
+const TAU = Math.PI * 2, { sin, cos, abs, min, max, floor } = Math
 /** 0 until `a`, 1 from `b` on, and smooth between. */
 const goes = (t: number, a: number, b: number) => { const x = min(1, max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
 const between = (a: number, b: number, much: number) => a + (b - a) * much
@@ -61,8 +61,8 @@ export const LOOKS = {
   cat: ["M0-.408Q.229-.408 .414-.338Q.581-.637 .854-.76Q.933-.514 .924-.179C1.179 .067 1.32 .472 1.179 .736C1.056 .974 .616 1 0 1C-.616 1-1.056 .974-1.179 .736C-1.32 .472-1.179 .067-.924-.179Q-.933-.514-.854-.76Q-.581-.637-.414-.338Q-.229-.408 0-.408Z", [0, 0.16, 1, 1, 1], [0.95, 0.79, 4, -112, 1.4], 1],
   dot: [round(1), [0, 0, 0.92, 0.9, 0], [0.7, 0.7, 40, 0, 0]],
   small: [round(0.56, 0.44), [0, 0.4, 0.74, 0.8, 0], [0.3, 0.7, 40, 0, 0]],
-  cursor: ["M-.86-1.1Q-.8-1.2-.66-1.1L1.02 .28Q1.14 .44 .94 .5L.3 .58L.66 1.2Q.7 1.36 .56 1.44L.34 1.54Q.18 1.58 .1 1.44L-.22 .8L-.68 1.2Q-.86 1.32-.88 1.08L-.94-1Q-.94-1.06-.86-1.1Z", [-0.3, 0.02, 0.84, 0.76, 0], [0, 0.6, 62, 0, 0]],
-  beam: ["M0-.84Q.14-1 .56-1Q.7-.99 .7-.87Q.7-.75 .56-.74Q.32-.72 .32-.5V.5Q.32 .72 .56 .74Q.7 .75 .7 .87Q.7 .99 .56 1Q.14 1 0 .84Q-.14 1-.56 1Q-.7 .99-.7 .87Q-.7 .75-.56 .74Q-.32 .72-.32 .5V-.5Q-.32-.72-.56-.74Q-.7-.75-.7-.87Q-.7-.99-.56-1Q-.14-1 0-.84Z", [0, -0.12, 0.66, 0.58, 0], [0.2, 0.7, 0, 0, 0]],
+  /** A mouse as any computer has it, with no face, and its tip where he is. */
+  mouse: ["M0 0L.51 .51H.28L.457 .84L.345 .9L.16 .555L0 .71Z", [0.15, 0.4, 0, 1, 0], [0.2, 0.4, 62, 0, 0]],
   heart: ["M0-.5C.2-1.16 1.34-1.12 1.26-.2C1.18 .5 .46 .8 0 1.1C-.46 .8-1.18 .5-1.26-.2C-1.34-1.12-.2-1.16 0-.5Z", [0, 0, 1, 1, 0], [0.5, 0.7, 20, -150, 0]],
   tick: ["M.8-.98Q.92-1.06 1.04-.94L1.2-.76Q1.28-.64 1.2-.52L.12 .92Q0 1.06-.14 .94L-1.06 .18Q-1.18 .06-1.08-.06L-.88-.3Q-.76-.42-.62-.32L-.08 .1Z", [0, 0.44, 0.76, 0.7, 0], [0.1, 0.8, 40, 0, 0]],
   puff: [burst(15, 1.42, 1.08), [0, 0, 1.05, 1, 1], [0.8, -0.5, -70, 20, 1.5]],
@@ -88,13 +88,11 @@ const HEART = shape("M0 .26C-.34 0-.3-.26-.12-.26Q-.02-.26 0-.14Q.02-.26 .12-.26
 const STAR = shape("M0-.24L.07-.08L.24-.07L.11 .05L.15 .22L0 .13L-.15 .22L-.11 .05L-.24-.07L-.07-.08Z", "#ffd84d")
 const DROP = shape("M0-.17Q.15 .03 .1 .12A.12 .12 0 0 1-.1 .12Q-.15 .03 0-.17Z", "#7cc7f5")
 const Z = flat("M-.16-.18H.16V-.08L-.04 .09H.17V.19H-.17V.09L.03-.08H-.16Z", GREY)
+const ASKS = line("M-.17-.17A.18 .18 0 1 1 .09 .01Q0 .07 0 .17", INK, 0.13) + `<circle cy=".38" r=".085" fill="${INK}" stroke="none"/>`
 const LEAF = "M0 0C-.24-.16-.18-.44 0-.57C.18-.44 .24-.16 0 0Z"
 export const BITS = { STAR, petal: (i: number) => flat(LEAF, [VIOLET, PINK, BLUE, ORANGE, GREEN, RED][i % 6]) }
 /** Short lines around where something was hit. */
 const SPARKS = (s: Stage, x: number, y: number) => { for (const a of [-60, 0, 60]) s.flies(line("M0-.1V.1", ORANGE, 0.09), x + sin((a * TAU) / 360) * 0.3, y - cos((a * TAU) / 360) * 0.3, sin((a * TAU) / 360) * 0.4, -cos((a * TAU) / 360) * 0.4, 320, 1, a) }
-
-/** The way from a cursor's middle to its tip, in degrees: it is turned by the rest to point somewhere. */
-const TIP = -125
 
 /** What he does all by himself, one thing after the other. */
 export const ACTS: Record<string, Act> = {
@@ -186,9 +184,9 @@ export const ACTS: Record<string, Act> = {
   },
   // All the things he can be.
   turns: {
-    long: 6.6, says: ["Ta-da"],
+    long: 4.4, says: ["Ta-da"],
     run(t, s) {
-      const n = floor(t / 1.1), kind = (["dot", "cursor", "heart", "beam", "sun", "cat"] as const)[min(5, n)]
+      const n = floor(t / 1.1), kind = (["dot", "heart", "sun", "cat"] as const)[min(3, n)]
       s.is(kind)
       if (n && s.now(n * 1.1)) s.hop(3.4)
       Object.assign(s, { left: 0, low: kind === "heart" ? 1 : 0 })
@@ -250,24 +248,23 @@ export const DOES: Record<"think" | "search" | "read" | "write" | "ask", Act> = 
       Object.assign(s, { left: -0.55 + 1.1 * line, top: 0.3, y: -0.3, wag: 5 })
     },
   },
-  // The cursor in a text, and the words that come of it.
+  // Both paws on the keys, one after the other; now and then he looks up at what came of it.
   write: {
-    long: Infinity, art: [0, 1].map(() => g(line("M0 0", GREY, 0.18))).join(""),
+    long: Infinity, art: g(shape("M-.84 .78H.84Q.93 .78 .95 .86L1.04 1.18Q1.06 1.28 .95 1.28H-.95Q-1.06 1.28-1.04 1.18L-.95 .86Q-.93 .78-.84 .78Z") + `<path d="M-.74 .92H.76M-.82 1.13H.86" fill="none" stroke="${LINE}" stroke-width=".1" stroke-dasharray=".12 .15"/>`, "data-worn"),
     run(t, s) {
-      const each = 2.1, p = (t % each) / each, types = goes(p, 0, 0.08) ? floor(min(1, p / 0.82) * 14) / 14 : 0, x = between(-1.5, 1.5, p > 0.86 ? 1 - goes(p, 0.86, 1) : types), gone = 1 - goes(p, 0.86, 0.94)
-      s.is("beam")
-      const words = [[-1.5, -1.02], [-0.8, 0], [0.22, 0.7], [0.92, 1.5]].flatMap(([a, b]) => x - 0.66 > a ? [`M${a} .12H${min(b, x - 0.66).toFixed(3)}`] : [])
-      s.draw(0, gone > 0.5 ? words.join("") : ""); s.put(1, 0, 0, 0, 0)
-      Object.assign(s, { x, left: 0.5, top: 0.25, flat: p < 0.82 ? 0.05 * abs(wave(t, 3.4)) : 0 })
+      const p = t % 3.6, looks = p > 2.9, key = (i: number) => looks ? 0.3 : max(0, wave(t + i * 0.14, 3.6))
+      s.put(0, 0, 0)
+      for (const i of [0, 1] as const) s.paw(i, (i ? 0.46 : -0.46) + 0.18 * wave(t + i * 0.4, 0.9), 1.02 - 0.42 * key(i), 1, i ? 0.62 : -0.62, 0.62)
+      Object.assign(s, { y: -0.3, fy: 0.08, left: looks ? 0 : 0.45 * wave(t, 0.45), top: looks ? -0.5 : 0.6, open: looks ? 1.1 : 0.95, wag: 6 })
     },
   },
-  // His tail is a question mark, and he is its dot.
+  // His head to one side, then to the other: he waits to hear.
   ask: {
     long: Infinity,
     run(t, s) {
-      const jump = t % 2.4 < 1.1 ? abs(wave(t, 1.8)) : 0
-      s.is("dot")
-      Object.assign(s, { cat: 1, tx: 0, ty: -0.9, way: -20, curl: -235, tail: 3.6, y: -0.12 * jump, open: 1.12, tilt: 4 * wave(t, 0.5), wag: 3 })
+      const each = 2.8, side = floor(t / each) % 2 ? -1 : 1
+      Object.assign(s, { tilt: 11 * side, left: 0.12 * side, top: -0.15, open: 1.15, wag: 7 })
+      if (s.now(floor(t / each) * each + 0.35)) s.flies(ASKS, 0.55 * side + 0.35, -1.15, 0.25 * side, -0.75, 1900, 1, 8 * side)
     },
   },
 }
@@ -282,16 +279,13 @@ export const REACTS: Record<"hello" | "points" | "pull" | "push" | "glad" | "cla
       Object.assign(s, { tilt: 7 - 1.5 * a, open: 1.05, wag: 18 })
     },
   },
-  // A cursor, that goes to it and clicks.
+  // He has gone there as a mouse, his name on it (mascot.ts), and clicks.
   points: {
-    long: 3.2,
+    long: 2.7,
     run(t, s) {
-      if (t > 2.8) return
-      // To where it is nearest: what stands on it is not covered.
-      const [mid, y, half] = s.goal, x = max(min(0, mid + half - 0.4), mid - half + 0.4), far = hypot(x, y) || 1, dx = x / far, dy = y / far, p = t % 1.1, click = t > 0.45 ? goes(p, 0.45, 0.62) - goes(p, 0.66, 0.9) : 0, out = min(0.5, max(0, far - 1.4)) + 0.3 * click - 0.12, a = (atan2(dy, dx) * 360) / TAU - TIP, tilt = ((a + 540) % 360) - 180
-      s.is("cursor")
-      Object.assign(s, { tilt, turn: -tilt, x: dx * out, y: dy * out, left: dx * 0.9, top: dy * 0.9, open: 1.05, wag: 16, flat: 0.1 * click })
-      if (t > 0.45 && p > 0.6 && s.now(floor(t / 1.1) * 1.1 + 0.62)) SPARKS(s, dx * (out + 1.4), dy * (out + 1.4))
+      s.is("mouse")
+      s.flat = 0.1 * (goes(t, 0.2, 0.28) - goes(t, 0.32, 0.42))
+      if (s.now(0.28)) SPARKS(s, 0, 0)
     },
   },
   glad: {

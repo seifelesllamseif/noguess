@@ -28,7 +28,12 @@ export function Company() {
   }, [idea])
   // The first of those to answer is shown to them: from then on they know where to look.
   const asks = !!step && step !== FOUND && step !== WORK
-  useEffect(() => { if (asks) mascot.does("points", undefined, document.querySelector(".node [role=group] h2") ?? undefined) }, [asks])
+  useEffect(() => {
+    if (!asks) return
+    // Once it is where it will be.
+    const t = setTimeout(() => mascot.does("points", undefined, document.querySelector(".node [role=group] h2") ?? undefined), 500)
+    return () => { clearTimeout(t); mascot.returns() }
+  }, [asks])
   // Someone who was let in is there.
   const here = share?.people.filter((p) => p.here).map((p) => p.name).join("\n") ?? "", came = useRef<string | null>(null)
   useEffect(() => {

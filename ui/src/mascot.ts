@@ -93,6 +93,8 @@ over.append(out)
 
 let act: Act | undefined, kind: Kind = "cat", name = "", began = 0, was = -1, parts: SVGGElement[] = [], mood: Mood = "rest"
 let now = 0, last = 0, frame = 0, timer = 0, shut = 0, high = 0, up = 0, stirred = performance.now(), reading = 0
+/** What he shows somebody: he goes there as a mouse and clicks, for as long as he is `pointing`. */
+let mark: Element | undefined, pointing = false
 /** What he looks at on the screen, and until when that is more to him than anything else. */
 let sees: { x: number; y: number; until: number } | undefined
 
@@ -106,8 +108,9 @@ const at = { x: 0, y: 0, r: 20, vx: 0, vy: 0, turn: 0, spin: 0 }
 /** What he stands on, or falls to. */
 let base = Infinity
 
-/** For how long he has been at it. A frame's time may be from just before he began. */
-const since = () => max(0, now - began) / 1000
+/** For how long he has been at it. A frame's time may be from just before he began, and a mouse begins once it is there. */
+const since = () => isMouse() && is === "goes" ? 0 : max(0, now - began) / 1000
+const isMouse = () => name === "points"
 /** The play's own view of him: what it sets is where the springs go. */
 const stage = {
   goal: [0, -1.4, 1],
@@ -134,6 +137,7 @@ const stage = {
 
 /** Puts away what he has, and takes what the next play needs. */
 function starts(what: string, next?: Act) {
+  if (isMouse()) hush()
   for (const old of parts) {
     const own = old.parentElement!
     own.animate({ scale: [1, 0], opacity: [1, 0] }, { duration: calm.matches ? 0 : 150, easing: "ease-in", fill: "forwards" }).onfinish = () => own.remove()
@@ -162,7 +166,7 @@ let carried = 0
 const carries = () => { if (is === "there" && isHome(place)) { carried = performance.now() + 500; wake() } }
 /** Says to every spring where to go now. */
 function aim() {
-  if (act && since() > act.long) { if (name === "dizzy") starts("sulk", REACTS.sulk); else goesOn() }
+  if (act && since() > act.long) { if (name === "dizzy") starts("sulk", REACTS.sulk); else if (pointing) returns(); else goesOn() }
   const sets = stage as unknown as Record<Key, number>, t = since()
   for (const k in NUMBERS) sets[k as Key] = NUMBERS[k as Key][0]
   stage.is("cat")
@@ -187,10 +191,11 @@ function aim() {
     s.hang.to = -1
     s.tilt.to = max(-48, min(48, at.vx * 0.045))
   }
-  if (is === "goes" && trip.ducks) s.y.to = 2.6
-  else if (is === "goes" && now < trip.at) s.flat.to = 0.26 // he crouches before he jumps
+  if (is !== "goes" || isMouse()) { /* Nothing gets ready, and nothing flies. */ }
+  else if (trip.ducks) s.y.to = 2.6
+  else if (now < trip.at) s.flat.to = 0.26 // he crouches before he jumps
   // In the air his paws are ahead of him.
-  else if (is === "goes") for (const [x, y] of reach) { x.to += max(-0.7, min(0.7, at.vx * 0.001)); y.to += max(-0.7, min(0.3, at.vy * 0.001)) - 0.2 }
+  else for (const [x, y] of reach) { x.to += max(-0.7, min(0.7, at.vx * 0.001)); y.to += max(-0.7, min(0.3, at.vy * 0.001)) - 0.2 }
   // The short way round.
   const over = Math.round((s.tilt.x - s.tilt.to) / 360) * 360
   s.tilt.x -= over
@@ -219,7 +224,7 @@ function draw() {
   // Only what goes down behind an edge ends there.
   if (y.x > 0.2) ground.setAttribute("clip-path", "url(#mascot-ground)"); else ground.removeAttribute("clip-path")
   if (me.parentNode === stand) shows(); else if (place) fits()
-  shade.setAttribute("transform", `translate(${f(x.x)} 0) scale(${f(y.x > 0.5 || is === "held" || is === "falls" || is === "goes" ? 0 : max(0.3, up01))} 1)`)
+  shade.setAttribute("transform", `translate(${f(x.x)} 0) scale(${f(y.x > 0.5 || isMouse() || is === "held" || is === "falls" || is === "goes" ? 0 : max(0.3, up01))} 1)`)
   // Through the middle between two points and the next two: no corner is sharp.
   let line = ""
   for (let i = 0; i < flow.length; i += 2) { const n = (i + 2) % flow.length, px = flow[i].x, py = flow[i + 1].x; line += `${i ? "Q" : `M${f((flow.at(-2)!.x + px) / 2)} ${f((flow.at(-1)!.x + py) / 2)}Q`}${f(px)} ${f(py)} ${f((px + flow[n].x) / 2)} ${f((py + flow[n + 1].x) / 2)}` }
@@ -231,6 +236,7 @@ function draw() {
     tail += `L${f(tx += (cos(a) * s.tail.x) / JOINTS)} ${f(ty += (sin(a) * s.tail.x) / JOINTS)}`
   }
   for (const part of tails) part.setAttribute("d", tail)
+  face.style.display = size > 0.1 ? "" : "none"
   face.setAttribute("transform", `translate(${f(fx.x)} ${f(fy.x)}) rotate(${f(s.turn.x)}) scale(${f(size)})`)
   // Two eyes, and whiskers beside them: all he thinks is in where they are and what shape they have.
   const far = left.x * 0.28, down = top.x * 0.17, whisk = max(0, cat.x), soft = max(glad.x, lid.x, 0), big = open.x > 1 ? 1 + (open.x - 1) * 1.4 : 1
@@ -263,11 +269,13 @@ function isSeen(e: Element) {
 }
 /** The edge he can look over: that of what opened last, itself or, with `data-edge="in"`, the first thing in it. */
 const edge = () => [...document.querySelectorAll("[data-edge]")].map((e) => e.getAttribute("data-edge") === "in" ? [...e.children].find((c) => !c.matches(".leaving") && c.getBoundingClientRect().height > 8) : e).findLast((e) => e && !e.closest("[data-closed], .leaving") && isSeen(e))
-/** The last home there is, or the one that is not whole without him (`data-needs`). */
-const belongs = () => { const seen = homes.filter(isSeen); return homes.length ? edge() ?? seen.findLast((h) => h.closest("[data-needs]")) ?? seen.at(-1) ?? document.querySelector("[data-perch]") ?? homes.at(-1) : undefined }
+/** What he points at, as long as one sees it and nothing opened before it. Else the edge of what is open, the last home there is, or the one that is not whole without him (`data-needs`). */
+const belongs = () => { const seen = homes.filter(isSeen); pointing &&= isSeen(mark!) && ![...document.querySelectorAll("[role=dialog], [role=menu]")].some((e) => !e.contains(mark!)); return homes.length ? (pointing ? mark : undefined) ?? edge() ?? seen.findLast((h) => h.closest("[data-needs]")) ?? seen.at(-1) ?? document.querySelector("[data-perch]") ?? homes.at(-1) : undefined }
 /** Where that is on the screen, and how large he is there: a home has a circle in it that nobody sees. He is as large everywhere, or as small as his home. */
 function spotOf(e: Element): Spot {
   const b = (isHome(e) ? e.firstElementChild! : e).getBoundingClientRect(), r = small() ? 17 : 20
+  // The tip of a mouse is at the end of the words: it hangs below them, and covers none.
+  if (e === mark) { const words = document.createRange(); words.selectNodeContents(e); const end = [...words.getClientRects()].at(-1) ?? b; return { x: end.right - 1, y: end.bottom - 3, r } }
   return isHome(e) ? { x: b.x + b.width / 2, y: b.y + b.height / 2, r: min(r, b.width / 2) } : { x: max(2 * r, min(innerWidth - 2 * r, b.right - (b.width < 200 ? b.width / 2 : max(48, min(84, b.width * 0.14))))), y: b.top - r, r }
 }
 const spot = (): Spot => is === "there" && place ? spotOf(place) : at
@@ -322,16 +330,16 @@ function goes() {
   if (!me.isConnected) return enters(to)
   getsOut()
   clearTimeout(back)
-  const { x, y } = spotOf(to), far = hypot(x - at.x, y - at.y), ducks = is === "there" && far > 240 && !(isHome(to) && isHome(place))
-  if (ducks || name === "points") {
-    // What he has only just begun he does there. From elsewhere he would point at nothing.
-    if (name !== "points" && act && act !== DOES[mood as keyof typeof DOES] && performance.now() - began < 400) soon = [name, bubble?.textContent ?? undefined]
+  const { x, y } = spotOf(to), far = hypot(x - at.x, y - at.y), ducks = !isMouse() && is === "there" && far > 240 && !(isHome(to) && isHome(place))
+  if (ducks) {
+    // What he has only just begun he does there.
+    if (act && act !== DOES[mood as keyof typeof DOES] && performance.now() - began < 400) soon = [name, bubble?.textContent ?? undefined]
     hush()
     starts("")
   }
   place = to
   is = "goes"
-  trip = { ...at, at: performance.now() + (calm.matches || ducks ? 0 : 90), long: calm.matches ? 1 : ducks ? 210 : min(850, 380 + far / 2.4), ducks }
+  trip = { ...at, at: performance.now() + (calm.matches || ducks ? 0 : isMouse() ? 180 : 90), long: calm.matches ? 1 : ducks ? 210 : min(850, 380 + far / 2.4), ducks }
   wake()
 }
 /** Nobody wants him here any more: off he goes, and his shape gets small and is gone. */
@@ -359,6 +367,8 @@ function arrives() {
   for (const p of bent) p.to = 0
   if (isHome(place)) { place!.append(me); fits() }
   else { me.removeAttribute("transform"); stand.append(me); shows(); sized.disconnect(); sized.observe(place!) }
+  // There a mouse clicks; anywhere else he is himself again.
+  if (isMouse()) { if (pointing) began = now = performance.now(); else goesOn() }
   const next = soon
   soon = undefined
   if (next) does(...next)
@@ -429,13 +439,18 @@ function falls(dt: number) {
 }
 /** Out on the page he follows the edge he is at, is on his way, or is in a hand or in the air. */
 function moves(dt: number) {
-  if (is === "there") Object.assign(at, spotOf(place!))
+  if (is === "there") { if (!place!.isConnected) return goes(); Object.assign(at, spotOf(place!)) }
   if (is === "goes") {
     if (!place!.isConnected) return goes()
     const k = max(0, (now - trip.at) / trip.long), end = spotOf(place!), far = end.x - trip.x, { x, y } = at
     // What he put away on the way he takes up again, also when he turned back halfway.
-    if (k >= 1) { if (!act) goesOn(); if (!trip.ducks) s.flat.v += 7; arrives(); return }
+    if (k >= 1) { if (!act) goesOn(); if (!trip.ducks && !isMouse()) s.flat.v += 7; arrives(); return }
     if (trip.ducks) return
+    // A hand moves a mouse: slow, fast and slow, and never quite straight.
+    if (isMouse()) {
+      const m = k * k * (3 - 2 * k), bow = 0.07 * sin(m * Math.PI), wide = end.x - trip.x, tall = end.y - trip.y
+      return void Object.assign(at, { x: trip.x + wide * m - tall * bow, y: trip.y + tall * m + wide * bow, r: between(trip.r, end.r, m) })
+    }
     at.x = between(trip.x, end.x, k)
     at.y = between(trip.y, end.y, k) - (46 + abs(far) * 0.12) * 4 * k * (1 - k)
     at.r = between(trip.r, end.r, k)
@@ -510,10 +525,15 @@ function later() {
 const blink = (ms = 75) => { if (!calm.matches) shut = performance.now() + ms }
 
 let bubble: HTMLElement | undefined, quiet = 0
-/** Beside his head, on the side that has more room. */
+/** Beside his head, on the side that has more room; beside a mouse, and on its left only where there is none. */
 function follows() {
   if (!bubble) return
-  const { x, y, r } = spot(), left = x > innerWidth / 2
+  const { x, y, r } = spot(), { offsetWidth: wide, offsetHeight: tall } = bubble.firstElementChild as HTMLElement, left = isMouse() ? x + 0.7 * r + wide > innerWidth - 8 : x > innerWidth / 2
+  if (isMouse()) {
+    bubble.dataset.side = left ? "left" : "right"
+    bubble.style.translate = `${f(x + (left ? -0.15 : 0.7) * r)}px ${f(min(innerHeight - tall - 2, y + 0.4 * r))}px`
+    return
+  }
   bubble.dataset.side = left ? "left" : "right"
   bubble.style.translate = `${f(x + (left ? -0.95 : 0.95) * r)}px ${f(max(34, y - 0.7 * r))}px`
 }
@@ -523,20 +543,23 @@ function hush() {
   const el = bubble
   clearTimeout(hushed)
   bubble = undefined
+  quiet = 0
   if (el) el.firstElementChild!.animate({ opacity: [1, 0], ...(!calm.matches && { scale: [1, 0.6] }) }, { duration: 160, easing: "ease-in", fill: "forwards" }).onfinish = () => el.remove()
 }
-function says(words: string, ms = 1300 + words.length * 60) {
+/** A mouse has his name on it, with what he says after that, for as long as it is one. */
+function says(words = "", ms = 1300 + words.length * 60) {
   if (!me.isConnected) return
   hush()
   const el = bubble = document.createElement("div"), inside = document.createElement("span")
   el.className = "says"
-  inside.textContent = words
+  if (isMouse()) { el.dataset.mouse = ""; inside.append(Object.assign(document.createElement("b"), { textContent: NAME })) }
+  if (words) inside.append(words)
   el.append(inside)
   over.append(el)
-  quiet = performance.now() + ms
+  quiet = isMouse() ? Infinity : performance.now() + ms
   follows()
   if (!calm.matches) inside.animate({ scale: [0, 1] }, { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" })
-  hushed = window.setTimeout(hush, ms)
+  if (!isMouse()) hushed = window.setTimeout(hush, ms)
   wake()
 }
 
@@ -549,10 +572,26 @@ function does(...asked: Asked) {
   if (!next || !me.isConnected) return
   if (document.hidden) { missed = asked; return }
   if (is === "goes") { soon = asked; return }
+  if (what === "points") {
+    mark = at
+    if (!at || is === "held" || is === "falls" || !isSeen(at)) return
+    pointing = true
+    starts(what, next)
+    says(words)
+    return goes()
+  }
+  // He is himself again before he does anything else.
+  if (pointing) { soon = asked; return returns() }
   if (at) { const b = at.getBoundingClientRect(), { x, y, r } = spot(); stage.goal = [(b.x + b.width / 2 - x) / r, (b.y - y) / r, b.width / 2 / r] }
   if (is !== "held") starts(what, next)
   if (words) says(words)
   wake()
+}
+/** He has shown it, or need not any more: back to where he was. */
+function returns() {
+  if (!pointing) return
+  pointing = false
+  goes()
 }
 function hello(words?: string) {
   greeted = performance.now()
@@ -719,5 +758,5 @@ export const mascot = {
     if (next === "oops") does("oops", "Oops"); else if (is !== "held" && !(name in REACTS && name !== "sleep")) goesOn()
     wake()
   },
-  does, says,
+  does, says, returns,
 }

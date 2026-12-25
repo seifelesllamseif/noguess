@@ -35,8 +35,8 @@ why they would switch and what must be true. A petal is an outline while its par
 guess, and full once it is known. Press one to read its lines, each with where it comes
 from. **That's right** settles a guess; **Not quite** lets you say what is true instead.
 
-Nod, the cat under the flower, takes the shape of what the AI does: he thinks, searches, reads
-and writes.
+Nod, the cat under the flower, does what the AI does: he thinks, searches, reads and writes. A
+mouse with his name on it shows you where it goes on.
 He is glad when there is an answer or a new version, and says nothing about the idea by that.
 Pet him, carry him off or throw him; Settings can send him away.
 
