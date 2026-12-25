@@ -36,7 +36,8 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `ui/src/` | The page (React): `world.tsx` is the map of versions, `version.tsx` the one you are at, `cards.tsx` what stands above the toolbar, `timeline.tsx` how Claude's work shows, `details.tsx` a version in full |
 | `ui/src/share.tsx`, `door.tsx`, `guest.tsx` | The invitation you give, the one they sign, and what they see then |
 | `ui/src/build.tsx`, `export.tsx`, `words.ts` | Over to nomiss, out as a file, and what an export says around the idea in each language |
-| `ui/src/dot.ts` | The dot under the flower: how it looks and moves for each thing the AI does, and for who plays with it |
+| `ui/src/next.ts`, `step.tsx`, `forward.tsx` | What an idea needs next, how it stands on the card, and the button, Space and Auto that lead there |
+| `ui/src/mascot.ts`, `acts.ts`, `mascot.css` | Nod: how he is drawn and moves, all he can do, and where on the page he belongs. nomiss has the same files |
 | `ui/src/ties.ts`, `sound.ts` | The cable ties on the wires, and what is heard. nomiss has the same two files |
 | `ui/src/film/` | The logo, and [how it turns into nomiss's](README.md#when-it-is-time-to-build) |
 | `ui/test/`, `ui/check.mjs` | What the page works out, and the page itself in Chrome |

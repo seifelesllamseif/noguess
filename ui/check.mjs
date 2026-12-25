@@ -106,6 +106,8 @@ process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); en
 /** Nothing moves any more. What is new in a text stays marked for some seconds, and a list fades with the scrolling: neither is waited for. */
 const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" }).first();
+/** What the toolbar has no room for. */
+const more = async (page, what) => { await button(page, "More").click(); await page.getByRole("menuitem", { name: new RegExp("^" + what) }).click(); };
 /** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
 const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }); };
 const loads = new Map(), opened = new AsyncLocalStorage();
@@ -170,6 +172,8 @@ async function clean(page, screen, part) {
 
 /** Axe cannot see what is behind the words on glass, so that is measured: each word against the lightest and the darkest of what a picture without the words shows there. */
 async function readable(page, screen) {
+  // What Nod says is gone in two seconds, and what it is over is there again.
+  const said = await page.addStyleTag({ content: ".says { visibility: hidden }" });
   const words = await page.evaluate(() => {
     const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
     const ctx = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true }), rgba = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
@@ -205,6 +209,7 @@ async function readable(page, screen) {
       return ratio < least ? [`${ratio.toFixed(2)} "${text}"`] : [];
     });
   }, [words, picture]);
+  await said.evaluate((e) => e.remove());
   assert.deepEqual(dim, [], screen);
 }
 
@@ -220,7 +225,8 @@ async function fits(page, screen) {
       const e = n.parentElement;
       if (!n.data.trim() || n.data.trim().includes("\n") || e.closest("script, style, .sr-only, bdi:not(header bdi), [dir=auto], .paper, svg, textarea, [inert], [aria-hidden=true]") || e.offsetHeight < 2 || !e.checkVisibility({ opacityProperty: true })) continue;
       range.selectNodeContents(n);
-      if (range.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(e).fontSize)) lines.push(`on two lines: ${n.data.trim()}`);
+      const near = e.closest(".world") ? new DOMMatrix(getComputedStyle(e.closest(".world")).transform).a : 1; // how large the map is shown
+      if (range.getBoundingClientRect().height > 2 * near * parseFloat(getComputedStyle(e).fontSize)) lines.push(`on two lines: ${n.data.trim()}`);
     }
     return [...lines, ...(document.documentElement.scrollWidth > innerWidth ? ["the page moves sideways"] : []), ...panels.filter((e) => outside(e.getBoundingClientRect())).map((e) => `out of the window: ${e.outerHTML.slice(0, 140)}`),
       ...panels.flatMap((e) => [e, ...e.querySelectorAll("*")]).filter(cut).map((e) => `cut off: ${e.outerHTML.slice(0, 140)}`)];
@@ -239,7 +245,7 @@ async function screens(name, options, which) {
     // A keyboard whose keys have longer names than a Mac's.
     if (name === "narrow") { await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Win32" })); await page.reload(); await page.locator("aside").waitFor(); }
     const look = async (screen, part, on = page) => { if (part) await on.locator(part).first().waitFor(); await sleep(150); await still(on); for (const check of [readable, clean, fits]) await check(on, screen, part).catch((e) => wrong.push(`${screen}: ${e.actual?.join("\n    ") ?? e.message}`)); if (process.env.SHOTS) await on.screenshot({ path: join(process.env.SHOTS, `${name}-${screen.replaceAll(" ", "-")}.png`) }); };
-    const press = async (what, on = page) => { await button(on, what).click(); await sleep(250); }, away = async () => { await page.keyboard.press("Escape"); await sleep(250); };
+    const press = async (what, on = page) => { if (name === "narrow" && what === "Change it") await more(on, what); else await button(on, what).click(); await sleep(250); }, away = async () => { await page.keyboard.press("Escape"); await sleep(250); };
     await go({ id, page, look, press, away, side: async () => { if (phone) await press("Show the sidebar"); } });
   };
   const idea = async ({ page, look, press, away }) => {
@@ -250,8 +256,9 @@ async function screens(name, options, which) {
     await press("Why they would switch"); await press("Not quite"); await page.keyboard.type(" But only downstairs."); await look("put right where it stands"); await away();
     await away();
     await press("Change it"); await look("change it", TOOLS); await away(); await away();
-    await press(/^Ask me/); await look("a question", TOOLS);
-    await press("I don’t know"); await look("not known", TOOLS); await press("The landlord"); await sleep(300); await press("Something else"); await look("own words", TOOLS);
+    await press(/^Check 1 guess/); await look("a guess to check"); await press("Not quite"); await page.keyboard.type("It is free"); await look("what it is then"); await press("Close");
+    await more(page, "Ask me"); await sleep(250); await look("a question"); await press("The landlord"); await page.getByText("What may it cost?").waitFor(); await press("Something else"); await look("own words");
+    await press("The one before"); await page.getByText("Who holds the list?").waitFor(); await look("answered already"); await press("Close"); await press("More"); await look("the menu of more", "[role=menu]");
   };
   const work = async ({ page, look, press, away, side }) => {
     const change = async (words) => { await press("Change it"); await page.getByLabel("What would you change?").fill(words); await page.keyboard.press("Enter"); await sleep(300); };
@@ -259,7 +266,7 @@ async function screens(name, options, which) {
     await change("BREAK"); await page.getByText("not logged in").waitFor(); await look("it did not work", TOOLS); await press("Close");
     await page.route(/\/api\/ideas\/./, (route) => route.fulfill({ contentType: "application/x-ndjson", body: '{"error":"Get Claude Code first"}\n' })); await change("Tools."); await page.getByRole("link", { name: "Get it" }).waitFor(); await look("no Claude yet", TOOLS); await press("Close"); await page.unrouteAll();
     await change("Tools only."); await button(page, "Stop").waitFor({ state: "detached" }); await look("a new version");
-    await press("Web"); await page.getByText("found on the web").waitFor(); await look("found on the web", TOOLS); await press("Close");
+    await more(page, "Web"); await page.getByText(/^Found \d+ things?$/).first().waitFor(); await look("found on the web"); await press("Close");
     await press("Build it"); await look("build it", DIALOG); await press(/Choose…$/); await page.getByText("picked-").waitFor(); await look("in another folder", DIALOG);
     await press("Hand over"); await page.getByText("Its map is in").waitFor(); await look("handed over", DIALOG);
     await without(page, "open"); await press("Open in nomiss"); await page.getByText("nomiss is not on this computer yet").waitFor(); await look("no nomiss yet", DIALOG); await away();
@@ -267,8 +274,10 @@ async function screens(name, options, which) {
   };
   const watch = async ({ id, page, look, press }) => {
     await slowly(page, id);
-    await press("Web"); await button(page, "2 more").waitFor(); await look("searching the web"); await page.locator("#above button[aria-expanded]").click(); await sleep(250); await look("the steps folded away", TOOLS); await press("Stop");
-    await press("Directions"); await page.getByText(/^Ask, never/).or(page.getByText("A cupboard for all")).first().waitFor(); await look("looking for directions"); await press("Stop");
+    await more(page, "Web"); await button(page, "2 more").waitFor(); await look("searching the web");
+    if (!phone) { await press("The problem"); await look("at something else meanwhile"); await press(/show how far it is$/); await button(page, "2 more").waitFor(); }
+    await press("Stop");
+    await more(page, "Directions"); await page.getByText(/^Ask, never/).or(page.getByText("A cupboard for all")).first().waitFor(); await look("looking for directions"); await press("Stop");
   };
   const share = async ({ id, page, look, press, away }) => {
     await page.evaluate(() => { navigator.clipboard.writeText = async () => {}; });
@@ -347,7 +356,7 @@ async function keyboard() {
     seen.add(at.name);
     ({ on } = at);
   }
-  for (const name of ["Change it", "Ask me 2", "Directions", "Web", "Export", "Share", "Build it", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
+  for (const name of ["Change it", "Check 1 guess Space", "Auto", "More", "Export", "Share", "Build it", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
   for (const name of ["Open", "Share", "Build it", "Search", "Settings", "Help", "Compare"]) {
     await button(page, name).focus();
     await page.keyboard.press("Enter");
@@ -458,15 +467,19 @@ async function kept() {
   await page.keyboard.press("Escape");
   // An answer that was picked too.
   await button(page, "Back to the version before").click();
-  await button(page, /^Ask me/).click();
+  await more(page, "Ask me");
   await sleep(350);
   await page.keyboard.press("1");
   await page.getByText("What may it cost?").waitFor();
   await page.reload();
-  await button(page, /^Ask me/).click();
+  await more(page, "Ask me");
   await page.getByText("What may it cost?").waitFor();
   await sleep(350);
   await page.keyboard.press("2");
+  // The guess is left open, and all else is worked in.
+  await page.getByRole("group", { name: "A guess" }).waitFor();
+  await sleep(1000);
+  await page.keyboard.press("Space");
   await page.getByRole("group", { name: "Version 6, Only tools" }).waitFor();
   const { versions } = JSON.parse(readFileSync(join(temp, "kept.json"), "utf8"));
   assert.deepEqual(versions.at(-1).words.slice(-2), [{ asked: "Who holds the list?", said: "The landlord" }, { asked: "What may it cost?", said: "A little" }]);
@@ -517,7 +530,7 @@ async function going() {
   assert.equal(await page.getByRole("dialog").count(), 0);
 }
 
-/** What a version grew out of shows whole or not at all, however wide the window is, and what does show stands over the middle of the toolbar. */
+/** What a version grew out of shows whole or not at all, however wide the window is, and the one a person is at stands over the middle of the toolbar. */
 async function halves() {
   const page = await open("halves", { reducedMotion: "reduce" });
   await button(page, /3\s*With a deposit/).click();
@@ -537,7 +550,7 @@ async function halves() {
       await page.setViewportSize({ width, height: 900 });
       const { before, card, middle, edge } = await seen(), where = `${width} wide with the sidebar ${side}`, { left } = before.shows ? before : card;
       assert.ok(left > edge && card.right < width, `${where}: half of a version is in view, from ${left} to ${card.right}`);
-      assert.ok(Math.abs((left + card.right) / 2 - middle) < 2, `${where}: from ${left} to ${card.right} is not over the middle of the toolbar, ${middle}`);
+      assert.ok(Math.abs((card.left + card.right) / 2 - middle) < 2, `${where}: from ${card.left} to ${card.right} is not over the middle of the toolbar, ${middle}`);
     }
   }
   // Out of the way, it is still there for who comes to it by key.
@@ -760,7 +773,7 @@ async function mirrored() {
   await arabic(page, "mirrored");
   assert.deepEqual(await sides(), ["rtl", "rtl", "rtl"]);
   await rewrite(page, "mirrored", (v) => { v.title = khubz; });
-  await button(page, "Ask me 2").click();
+  await button(page, "Change it").click();
   await button(page, "Export").click();
   await page.getByRole("menu").waitFor();
   const cut = await page.evaluate((title) => [...document.querySelectorAll("*")].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" && e.textContent.includes(title)).map((e) => getComputedStyle(e).direction + " " + (e.closest("[role=menu]") ? "menu" : e.closest("header") ? "card" : "page")), khubz);
@@ -770,16 +783,16 @@ async function mirrored() {
 /** No tooltip opens over a card that stands on the toolbar, not even under a pointer that never moved. */
 async function quiet() {
   const page = await open("quiet"), tips = () => page.locator("[data-slot=tooltip-content]").count();
-  await button(page, "Directions").hover();
+  await button(page, "Change it").hover();
   await sleep(700);
   assert.equal(await tips(), 1, "what the toolbar does is not said");
-  await button(page, "Web").click();
-  await page.getByText("found on the web").waitFor();
+  await button(page, "Change it").click();
+  await page.getByLabel("What would you change?").waitFor();
   await sleep(700);
-  assert.equal(await tips(), 0, "a tooltip lies over what was found");
-  await button(page, "Ask me 2").hover();
+  assert.equal(await tips(), 0, "a tooltip lies over the card");
+  await button(page, "More").hover();
   await sleep(700);
-  assert.equal(await tips(), 0, "a tooltip lies over what was found");
+  assert.equal(await tips(), 0, "a tooltip lies over the card");
 }
 
 /** What was found stands beside its page's own words and age, or says that nobody checked it. What the idea leaves out comes first, and first of that what speaks against it. */
@@ -974,7 +987,7 @@ async function beginning() {
   assert.equal(await field.inputValue(), "", "what was used is gone");
   // The flower stands above the bar, and glides to the side as the idea is sent: it does not jump there, and the words end where they are read.
   await still(page);
-  const middle = (what) => page.locator(what).first().evaluate((e) => { const { x, width } = e.getBoundingClientRect(); return x + width / 2; }), flower = ".flower[data-open]:has(.dot[data-mood])", from = await middle(flower);
+  const middle = (what) => page.locator(what).first().evaluate((e) => { const { x, width } = e.getBoundingClientRect(); return x + width / 2; }), flower = ".flower[data-open]", from = await middle(flower);
   assert.ok(Math.abs(from - await middle(".bar")) < 1, "the flower is not above the bar");
   const cdp = await page.context().newCDPSession(page), words = "A shelf in the hall where neighbours leave what others may borrow.";
   await field.fill(words);
@@ -994,68 +1007,112 @@ async function beginning() {
   assert.ok(await page.getByText(words).isVisible());
 }
 
-/** The dot under the flower lives: it looks where the hand is, says what the AI does, and can be played with. Nothing of it runs while nothing happens. */
+/** Nod lives under the flower: he looks where the hand is, does what the AI does, and can be petted and carried off. Nothing of him runs while nothing happens. */
 async function living() {
-  const page = await open("living"), dot = page.locator(".dot[data-mood]"), is = async (mood, on = page) => { await on.locator(`.dot[data-mood=${mood}]`).waitFor(); await sleep(400); assert.doesNotMatch(await on.locator(".dot[data-mood]").innerHTML(), /NaN|undefined/, mood); };
-  const box = (part = "[data-body]") => dot.locator(part).boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
-  /** How far to the right its eyes are, and how far down. */
-  const eyes = () => dot.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2));
-  const looks = async (x, y) => { await hand(x, y); let at, was; do { was = at; await sleep(400); at = await eyes(); } while (String(at) !== String(was)); return at; };
-  await is("rest");
-  const [left, right, up, down] = [await looks(-300, 0), await looks(300, 0), await looks(0, -200), await looks(0, 200)];
-  assert.ok(left[0] < -0.2 && right[0] > 0.2 && up[1] < down[1] - 0.2, `it does not look where the hand is: ${JSON.stringify([left, right, up, down])}`);
+  const calmly = { ...{ viewport: { width: 1440, height: 900 } } }, page = await fresh("living", calmly), nod = page.locator(".mascot");
+  // What he thinks of by himself is up to chance: here he thinks of nothing.
+  await page.addInitScript(() => { Math.random = () => 0.9; localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met"); });
+  await page.addInitScript((key) => localStorage.setItem("noguess-key", key), key);
+  idea("living");
+  await page.goto(`${address}#living`);
+  const is = async (does, on = page) => { await on.locator(`.mascot[data-does="${does}"]`).waitFor(); assert.doesNotMatch(await on.locator(".mascot").innerHTML(), /NaN|undefined/, does); };
+  await is("hello"); await is("");
+  await button(page, "The problem").click(); // where someone is at something he shows nobody the way on
+  const box = () => nod.locator("[data-whole]").boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
+  /** How far to the right his eyes are, and how far down. */
+  const eyes = () => nod.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2));
+  for (const [where, x, y, ok] of [["left", -300, 0, (at) => at[0] < -0.2], ["right", 300, 0, (at) => at[0] > 0.2], ["up", 0, -200, (at) => at[1] < -0.2], ["down", 0, 200, (at) => at[1] > 0.05]]) {
+    await hand(x, y);
+    let at = await eyes();
+    for (let i = 0; i < 20 && !ok(at); i++) { await sleep(150); at = await eyes(); }
+    assert.ok(ok(at), `he does not look ${where}, where the hand is: ${at}`);
+  }
   /** The longest time in which nothing of the page was drawn anew, out of `ms`. */
   const rests = async (on, ms) => on.evaluate((ms) => new Promise((ok) => {
     const real = window.requestAnimationFrame, from = performance.now(), at = [from];
     window.requestAnimationFrame = (f) => { at.push(performance.now()); return real(f); };
     setTimeout(() => { window.requestAnimationFrame = real; at.push(performance.now()); ok(Math.max(...at.slice(1).map((t, i) => t - at[i]))); }, ms);
   }), ms);
-  assert.ok(await rests(page, 3000) > 700, "it never comes to rest");
-  // A poke, and pulled like jelly: the map stays where it is.
-  const map = () => page.locator(".world").evaluate((e) => e.style.transform), stood = await map(), wide = (await box()).width;
-  await hand(0, 0);
-  assert.equal(await dot.evaluate((e) => getComputedStyle(e).cursor), "pointer");
-  await page.mouse.down();
-  await page.mouse.up();
-  await is("glad");
-  await is("rest");
-  await hand(0, 0);
-  await page.mouse.down();
-  await hand(90, 0);
-  await sleep(400);
-  assert.ok((await box()).width > wide * 1.2, "it cannot be pulled");
-  assert.equal(await dot.evaluate((e) => getComputedStyle(e).cursor), "grabbing");
-  await page.mouse.up();
+  assert.ok(await rests(page, 4000) > 700, "he never comes to rest");
+  // A poke, and carried off: the map stays where it is, and he comes back to his flower.
+  const map = () => page.locator(".world").evaluate((e) => e.style.transform), stood = await map(), home = await box();
+  await hand(0, 0); await page.mouse.down(); await page.mouse.up();
+  await is("giggle"); await is("");
+  await hand(0, 0); await page.mouse.down(); await hand(160, -60);
+  await is("held");
+  await sleep(300);
+  assert.ok((await box()).x > home.x + 100, "he does not come along");
   assert.equal(await map(), stood);
-  await is("glad");
+  await page.mouse.up();
+  await page.locator(".bloom .mascot, .flower .mascot, .node .mascot").waitFor({ timeout: 25000 });
+  await button(page, "Close").click();
   // What the AI does.
-  await button(page, "Ask me 2").click();
-  await is("ask");
-  await slowly(page, "living");
-  await button(page, "Directions").click();
-  await is("write");
-  await button(page, "Stop").click();
-  await is("rest");
-  await button(page, "Web").click();
-  await is("search");
-  await button(page, "Stop").click();
+  await rewrite(page, "living", (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
+  await more(page, "Directions"); await is("write"); await button(page, "Stop").click(); await is("");
+  await more(page, "Web"); await is("search"); await button(page, "Stop").click(); await is("");
   await rewrite(page, "living", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
-  await button(page, "Directions").click();
-  await is("oops");
-  await rewrite(page, "living", (v) => { v.text = v.text.replace(" BREAK", ""); });
-  await page.evaluate(() => { window.moods = []; new MutationObserver((all) => all.forEach((m) => window.moods.push(m.target.dataset.mood))).observe(document.querySelector(".dot"), { attributeFilter: ["data-mood"] }); });
-  await button(page, "Directions").click();
-  await is("glad");
-  assert.match((await page.evaluate(() => window.moods)).filter((m, i, all) => m !== all[i - 1]).join(" "), /^(think |write )+glad/);
-  // Who wants nothing to move sees the same in its colour and its face, and nothing runs.
-  const calm = await open("calm", { reducedMotion: "reduce" }), eye = () => calm.locator(".dot [data-eye]").first().evaluate((e) => e.getBBox().height);
-  await is("rest", calm);
-  assert.ok(await eye() > 0.3, "its eyes are shut");
-  assert.ok(await rests(calm, 1000) > 900, "it moves for who wants nothing to move");
-  const at = await calm.locator(".dot [data-body]").boundingBox();
-  await calm.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-  await is("glad", calm);
-  await is("rest", calm);
+  await more(page, "Directions"); await is("oops");
+  // Who wants nothing to move sees the same in his face, and nothing runs.
+  const calm = await open("calm", { reducedMotion: "reduce" });
+  await is("", calm); await sleep(2500); await is("", calm);
+  assert.ok(await calm.locator(".mascot [data-eye]").first().evaluate((e) => e.getBBox().height) > 0.3, "his eyes are shut");
+  assert.ok(await rests(calm, 1000) > 900, "he moves for who wants nothing to move");
+}
+
+/** One thing after the other: Space is the way on from anywhere, a number answers, and what is left goes to the AI. */
+async function stepping() {
+  const page = await open("stepping"), step = page.locator(".node [role=group]"), asked = (text) => step.getByRole("heading", { name: text }).waitFor();
+  await page.keyboard.press("Space");
+  await asked("Asking is quicker, and less awkward.");
+  await sleep(400);
+  await page.keyboard.press("1");
+  await asked("Who holds the list?");
+  assert.equal(saved("stepping").versions[0].sheet.points[3].basis, "said", "what was called right is a guess still");
+  // One press is one step, however long it is held, and whoever is quick goes past nothing they did not see.
+  await page.keyboard.press("Space");
+  await sleep(300);
+  await asked("Who holds the list?");
+  await sleep(900);
+  await page.keyboard.down("Space"); for (let i = 0; i < 5; i++) await page.keyboard.down("Space"); await page.keyboard.up("Space");
+  await asked("What may it cost?");
+  await sleep(500);
+  await asked("What may it cost?");
+  // In a field it is a space.
+  await page.keyboard.press("3");
+  await page.getByLabel("In your own words").waitFor();
+  await page.keyboard.type("As much as a coffee");
+  assert.equal(await page.getByLabel("In your own words").inputValue(), "As much as a coffee");
+  // Closed, it stays closed, and what was written is there again.
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await step.waitFor({ state: "detached" });
+  await page.keyboard.press("Space");
+  const made = page.getByRole("group", { name: /^Version 5/ });
+  for (let i = 0; i < 6 && !await made.count(); i++) { await sleep(1000); await page.keyboard.press("Space"); }
+  await made.waitFor();
+  assert.deepEqual(saved("stepping").versions.at(-1).words.slice(-1), [{ asked: "What may it cost?", said: "As much as a coffee" }]);
+  // What is new stands in the middle of what is free, all of it.
+  await still(page); await sleep(500); await still(page);
+  const [card, tools, aside] = await Promise.all([page.locator("[id='n:5']").boundingBox(), page.locator(TOOLS).boundingBox(), page.locator("aside").boundingBox()]);
+  assert.ok(Math.abs(card.x + card.width / 2 - tools.x - tools.width / 2) < 2 && card.x > aside.x + aside.width && card.y > 60 && card.y + card.height < tools.y, `the new version is not in the middle: ${JSON.stringify([card, tools])}`);
+}
+
+/** With Auto on the AI goes on by itself, and waits where only the person knows. It comes to an end, and never hands over by itself. */
+async function going_on() {
+  const page = await open("alone"), next = page.locator(TOOLS).getByRole("button").nth(1), guess = page.locator(".node [role=group][aria-label^='A ']");
+  await rewrite(page, "alone", (v) => { delete v.questions; delete v.directions; delete v.research; });
+  await page.getByRole("switch", { name: "Auto" }).click();
+  await guess.waitFor();
+  await sleep(2500);
+  assert.equal(await guess.getByRole("heading").innerText(), "Asking is quicker, and less awkward.", "it answers for the person");
+  await page.keyboard.press("Escape");
+  await sleep(2500);
+  assert.equal(await guess.count(), 0, "what was closed comes back by itself");
+  await page.keyboard.press("Space");
+  for (const end = Date.now() + 50000; Date.now() < end && !/^Build it/.test(await next.innerText());) { if (await guess.count()) { await sleep(300); await page.keyboard.press("1"); } await sleep(300); }
+  assert.match(await next.innerText(), /^Build it/, "it does not come to an end");
+  await sleep(2000);
+  assert.equal(await page.getByRole("dialog").count(), 0, "it hands over by itself");
+  assert.ok(saved("alone").versions.length <= 8, "it goes round and round");
 }
 
 /** A project comes in from its nomiss map, and goes back into it: no AI is asked, a guess stays one, and nothing there is written over. */
@@ -1182,30 +1239,30 @@ async function opening() {
 
 /** What the AI does shows as it does it, and nothing else: its searches with their pages, and the words as they come. */
 async function watching() {
-  const page = await open("watching"), above = page.locator("#above"), chips = above.locator(".chip");
+  const page = await open("watching"), above = page.locator(".node [role=group][aria-label='Searching the web']"), strip = page.locator("#above"), chips = above.locator(".chip");
   await slowly(page, "watching");
-  await button(page, "Web").click();
+  await more(page, "Web");
   await button(page, "2 more").waitFor(); // the last thing it says
   assert.deepEqual(await chips.allInnerTexts(), ["one.example", "two.example", "three.example", "2 more"]);
   assert.ok(await above.locator(".bone").count(), "a search that is still on has no room for its pages");
-  assert.equal(await above.getByRole("status").innerText(), "Searching the web: what a shared shed costs");
+  assert.equal(await above.getByRole("status").innerText(), "Searching the web");
   // Searches go on beside each other: what is answered has its tick, whichever it is, and the time it took stands still.
   const signs = () => above.locator(".step").evaluateAll((all) => all.map((e) => [e.querySelector("[dir]").innerText, "on" in e.dataset, [...e.querySelectorAll(".signs > *")].findIndex((s) => "seen" in s.dataset)]));
   assert.deepEqual(await signs(), [["Thinking of what to look for", false, 1], ["tools lent between neighbours", false, 2], ["why lending apps failed", true, 0], ["what a shared shed costs", true, 0]]);
   const times = above.locator(".step .tabular-nums"), [took, ...since] = await times.allInnerTexts();
-  await page.waitForFunction((since) => [...document.querySelectorAll("#above .step[data-on] .tabular-nums")].every((e, i) => e.innerText !== since[i]), since).catch(() => assert.fail("the time of a search that is still on stands still"));
+  await page.waitForFunction((since) => [...document.querySelectorAll(".node .step[data-on] .tabular-nums")].every((e, i) => e.innerText !== since[i]), since).catch(() => assert.fail("the time of a search that is still on stands still"));
   assert.equal((await times.allInnerTexts())[0], took, "the time of a search that is done goes on");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   assert.deepEqual(await page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === "running" && a.effect.target.closest(".signs")).map((a) => "seen" in a.effect.target.closest(".signs > *").dataset))]), [true], "a sign that is not seen moves, or none does");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button(page, "2 more").click();
   assert.equal(await chips.count(), 5);
-  // Folded away it stays that way, for the next one too.
-  await above.getByRole("button", { name: "Searching the web", expanded: true }).click();
-  await page.waitForFunction(() => document.querySelector("#above .card-in").offsetHeight < 40).catch(() => assert.fail("the steps are folded and still take room"));
-  await button(page, "Stop").click();
-  await button(page, "Web").click();
-  await above.getByRole("button", { name: "Searching the web", expanded: false }).waitFor();
+  // It goes on above the toolbar for who is at something else, and one press leads back to it.
+  await button(page, "The problem").click();
+  await strip.getByRole("status").filter({ hasText: "Searching the web: what a shared shed costs" }).waitFor();
+  await strip.getByRole("button").click();
+  await above.getByText("what a shared shed costs").first().waitFor();
+  assert.equal(await strip.getByRole("button").count(), 0, "it is said twice");
   await button(page, "Stop").click();
   await button(page, "Change it").click();
   await page.getByLabel("What would you change?").fill("only tools");
@@ -1218,7 +1275,7 @@ async function watching() {
   await card.waitFor({ state: "detached" });
   // While the guesses are found, the flower shows which part it is at.
   await rewrite(page, "watching", (v) => { delete v.sheet; });
-  await button(page, "Find the guesses").click();
+  await button(page, /^Find the guesses/).click();
   await page.locator(".node .flower [data-lit]").waitFor();
   assert.equal(await page.locator(".node .flower [data-lit]").count(), 1);
 }
@@ -1300,7 +1357,7 @@ async function sharing() {
   // A yes, a no with words of their own, something about what nobody spoke of, and a thought about all of it.
   await button(sara, part).click();
   await button(sara, "That’s right").click();
-  await sara.locator("button[aria-pressed=true]").getByText("That’s right").waitFor();
+  await button(sara, "Take it back").waitFor();
   await button(omar, part).click();
   await button(omar, "Not quite").click();
   await says(omar, " But only downstairs.");
@@ -1322,7 +1379,7 @@ async function sharing() {
   await page.getByRole("tabpanel").locator("section").filter({ hasText: "Take that back." }).getByRole("button", { name: "Let it go" }).click();
   await page.getByRole("tab", { name: "Answers 4" }).waitFor();
   // A new version waits for a guest who is writing, and comes by itself to who is not.
-  await button(sara, "That’s right").click(); // she takes it back, and says more
+  await button(sara, "Take it back").click(); // and she says more
   await button(sara, "Not quite").click();
   await sara.keyboard.type(" At night too.");
   await page.getByRole("tab", { name: "Answers 3" }).waitFor();
@@ -1400,7 +1457,7 @@ async function sounding() {
   for (const [name, opens, closes] of [
     ["a card", () => button(page, "Change it").click(), () => page.keyboard.press("Escape")],
     ["a menu", () => button(page, "Export").click(), () => page.keyboard.press("Escape")], ["a panel", () => button(page, "Settings").click(), () => button(page, "Settings").click()],
-    ["a dialog", () => button(page, "Guesses 1").click(), () => page.getByRole("dialog").getByRole("button", { name: "Close" }).click()],
+    ["a dialog", () => button(page, "To find out 3").click(), () => page.getByRole("dialog").getByRole("button", { name: "Close" }).click()],
   ]) {
     const up = await once(`${name} opens`, opens);
     await sleep(200);
@@ -1425,6 +1482,16 @@ async function sounding() {
   await sleep(300);
   const [off, on] = [await once("a switch goes off", () => dialog.getByRole("switch", { name: "Glass" }).click()), await once("a switch goes on", () => dialog.getByRole("switch", { name: "Glass" }).click())];
   assert.ok(off[0] > Math.min(...off) && on[0] === Math.min(...on), "a switch sounds the same both ways");
+  // Many at once do not get louder: each is softer than the one before.
+  const loud = await page.evaluate(async () => {
+    const all = [], own = AudioContext.prototype.createGain, seen = [];
+    AudioContext.prototype.createGain = function () { const g = own.call(this); seen.push(g); return g; };
+    for (let i = 0; i < 6; i++) { seen.length = 0; document.querySelector("[role=dialog] [role=switch][aria-label=Glass]").click(); await new Promise((ok) => setTimeout(ok, 90)); all.push(seen[0]?.gain.value); }
+    AudioContext.prototype.createGain = own;
+    return all;
+  });
+  assert.ok(loud.every((l, i) => l > 0 && (!i || l < loud[i - 1])) && loud.at(-1) < 0.5, `quick ones pile up: ${loud}`);
+  await sleep(2500);
   const kits = new Set();
   for (const kit of ["Classic", "Soft", "Retro", "Wood"]) { await once(kit, () => dialog.getByRole("radio", { name: kit }).click()); kits.add(JSON.stringify(await listen())); }
   assert.equal(kits.size, 4, "two of them sound the same");
@@ -1453,7 +1520,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

@@ -382,6 +382,19 @@ button:has(> .rays) { position: relative; }
 .fresh:dir(rtl) { background-position: 100% 0; }
 @keyframes marks { to { background-size: 100% 100%; } }
 @keyframes clears { to { --mark: transparent; } }
+/* The words to see first stand out in a text. Each belongs to a petal, and one lights up with the other (version.tsx). */
+.said { transition: color 0.4s ease-out; }
+.said[data-marked] { color: color-mix(in oklab, var(--foreground) 68%, var(--card)); }
+.said mark { border-radius: 0.2em; background: none; color: var(--foreground); font-weight: 500; transition: background-color 0.2s ease-out, box-shadow 0.2s ease-out; }
+.said mark[data-hit] { cursor: pointer; }
+.said { &[data-marked="0"] [data-part="0"], &[data-marked="1"] [data-part="1"], &[data-marked="2"] [data-part="2"], &[data-marked="3"] [data-part="3"], &[data-marked="4"] [data-part="4"], &[data-marked="5"] [data-part="5"] { background-color: color-mix(in oklab, var(--foreground) 14%, transparent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--foreground) 14%, transparent); } }
+/* A long one ends where one has seen what it is about. */
+.cut[data-cut] { overflow: clip; max-height: 16.25rem; mask-image: linear-gradient(#000 calc(100% - 5.5rem), transparent calc(100% - 0.75rem)); }
+/* When it is full, it goes on by itself (forward.tsx). */
+.fills { transform-origin: 0; animation: fills linear both; }
+@keyframes fills { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .fills { display: none; } }
+
 /* A list that goes on fades out where it is cut. The row one is at is brought clear of that. */
 .goes-on { scroll-padding-block: 1.75rem; }
 /* Firefox stops at the list itself too. */
@@ -448,21 +461,6 @@ button:has(> .rays) { position: relative; }
 .world[data-first] .flower[data-open]:not(.sign) .petal { animation: grows 0.85s var(--ease-swing) calc(var(--i) * 0.06s + 0.1s) backwards; }
 .world:not([data-first]) .flower[data-open]:not(.sign, [data-working]) .leaf { animation: wave 0.6s ease-in-out calc(var(--i) * 0.06s + 0.2s); }
 .flower[data-open] .dot { animation: lands 0.5s ease-in-out calc(var(--wait, 0.1s) + 0.55s); }
-/* The dot, alive (dot.ts): what it is at has a colour, as nomiss's agents have. */
-.flower .dot[data-mood] { cursor: pointer; pointer-events: auto; touch-action: none; color: var(--foreground); transition: color 0.45s ease-out; animation: none; }
-.dot [data-ink] { transition: opacity 0.25s ease-out; }
-.dot :is([data-eye], [data-lens]) { fill: var(--card); }
-.dot :is([data-eye], [data-mouth]) { stroke: var(--card); }
-.dot [data-eye] { stroke-width: 0.07; stroke-linejoin: round; }
-.flower .dot[data-mood="think"] { color: oklch(0.6 0.2 292); }
-.flower .dot[data-mood="search"] { color: oklch(0.62 0.19 256); }
-.flower .dot[data-mood="read"] { color: oklch(0.65 0.12 200); }
-.flower .dot[data-mood="write"] { color: oklch(0.65 0.2 350); }
-.flower .dot[data-mood="ask"] { color: oklch(0.72 0.17 60); }
-.flower .dot[data-mood="oops"] { color: oklch(0.6 0.21 25); }
-.flower .dot[data-mood="glad"] { color: oklch(0.64 0.18 150); }
-.flower .dot[data-held] { cursor: grabbing; }
-/* end of the dot */
 @keyframes grows { from { scale: 0; } }
 @keyframes wave { 40% { scale: 1.06; } }
 @keyframes lands { 45% { scale: 1.28; } }

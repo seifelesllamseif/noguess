@@ -1,25 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowUp, Check, ChevronLeft, X } from "lucide-react"
+import { ArrowUp, X } from "lucide-react"
 import { Button } from "@/parts/button"
 import { cn } from "cn"
 import { EASE, rolls, smooth, still, swaps } from "@/motion"
-import { play } from "@/sound"
-import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 
-/** The one card above the toolbar: what the person wants to change, what they are asked, or what came of it. */
-export function Card({ label, icon, title, at = 0, of = 1, escape, aside, onBack, onClose, children }: {
+/** The one card above the toolbar: what the person wants to change, or what came of it. */
+export function Card({ label, icon, title, escape, onClose, children }: {
   label: string
   icon: React.ReactNode
   title: React.ReactNode
-  /** Which question this is, of how many. */
-  at?: number
-  of?: number
   /** The person opened it: Escape closes it, and gives the focus back. */
   escape?: boolean
-  /** Beside the one that closes it. */
-  aside?: React.ReactNode
-  onBack?: () => void
   onClose?: () => void
   children?: React.ReactNode
 }) {
@@ -38,16 +30,11 @@ export function Card({ label, icon, title, at = 0, of = 1, escape, aside, onBack
     return () => removeEventListener("keydown", key, true)
   }, [escape])
   return (
-    <section ref={smooth} aria-label={label} aria-live="polite" className="card-in relative mb-2 flex overflow-clip max-h-[min(38rem,calc(100dvh-9rem))] w-[min(34rem,var(--room))] flex-col gap-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
+    <section ref={smooth} data-edge="" aria-label={label} aria-live="polite" className="card-in relative mb-2 flex overflow-clip max-h-[min(38rem,calc(100dvh-9rem))] w-[min(34rem,var(--room))] flex-col gap-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
       <header className="flex min-h-8 shrink-0 items-center gap-3 ps-2 text-[13px] leading-5 text-muted-foreground">
         <span className="grid size-6 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>
         <p className="min-w-0 flex-1 text-pretty wrap-anywhere">{title}</p>
-        <span className="flex shrink-0 items-center gap-1">
-          {onBack && <Button variant="ghost" size="icon-sm" aria-label="The question before" onClick={onBack} className="animate-in animation-duration-200 fade-in-0"><ChevronLeft /></Button>}
-          {of > 1 && <span className={cn("tabular-nums", !onClose && "pe-2")}>{at + 1} of {of}</span>}
-          {aside}
-          {onClose && <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X /></Button>}
-        </span>
+        {onClose && <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X /></Button>}
       </header>
       {children}
     </section>
@@ -61,45 +48,7 @@ export const Typed = ({ value, onChange, focus }: { value: string; onChange: (va
   </label>
 )
 
-/** The part of the card that scrolls, so that its header and its buttons stay in reach. One text takes the place of another in it, never over what is around it. */
-export const Body = ({ of, dir, children }: { of: React.Key; dir?: string; children: React.ReactNode }) => (
-  <div className="relative flex min-h-0 flex-col overflow-clip"><div key={of} ref={swaps} dir={dir} className="grid min-h-0 grid-cols-1 overflow-y-auto overscroll-contain">{children}</div></div>
-)
-
-export const Ask = ({ children }: { children: React.ReactNode }) => (
-  <h2 className="px-2 pt-0.5 pb-2 text-[15px] leading-6 font-medium text-pretty">{children}</h2>
-)
-
 export const ROW = "group/row flex min-h-10 w-full items-start gap-3 rounded-lg p-2 text-start leading-6 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:py-2.5"
-const MARK = "grid size-6 shrink-0 place-items-center rounded-md border text-xs text-muted-foreground tabular-nums transition-colors group-aria-pressed/row:border-primary group-aria-pressed/row:bg-primary group-aria-pressed/row:text-primary-foreground [&_svg]:size-3.5"
-
-/** Answers to pick from, by pointer or by the number they show. */
-export function Choices({ list, picked, focus, onPick }: { list: string[]; picked?: string; focus?: boolean; onPick: (answer: string) => void }) {
-  // One tap can start work: the second click of a double one, however slow (its `detail` is 2), or a key held down,
-  // is no answer to what has just come up.
-  const [since] = useState(() => performance.now())
-  const pick = (answer: string) => { if (performance.now() - since < 300) return; play("pick", list.indexOf(answer)); onPick(answer) }
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const choice = /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat ? list[Number(e.key) - 1] : undefined
-      if (choice && !(e.target instanceof Element && e.target.closest("input, textarea")) && !document.querySelector("[role=dialog], [role=menu]")) pick(choice)
-    }
-    addEventListener("keydown", key)
-    return () => removeEventListener("keydown", key)
-  })
-  return (
-    <ul onKeyDown={(e) => { if (e.repeat && e.key === "Enter") e.preventDefault() }} className="grid grid-cols-1">
-      {list.map((answer, i) => (
-        <li key={answer}>
-          <button type="button" autoFocus={focus && !i} aria-pressed={answer === picked} onClick={(e) => e.detail < 2 && pick(answer)} className={ROW}>
-            <span aria-hidden className={MARK}><Swap on={answer === picked} from={i + 1} to={<Check />} /></span>
-            <span dir="auto" className="min-w-0 wrap-anywhere first-letter:uppercase">{answer}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 /** The person's own words, in a bar that grows with them. Its arrow fills once there is something to send: Enter sends it, Shift and Enter begin a new line, Escape puts the field away. After Pin UI's Prompt Composer (THIRD-PARTY.md). */
 export function Field({ label, hint = label, action = "Send", value, most = 4000, focus = true, busy, onChange, onSend, onAway }: {

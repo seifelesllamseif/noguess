@@ -55,6 +55,8 @@ export type Version = {
   questions?: Question[]
   directions?: Direction[]
   research?: Research
+  /** Made from what a search found: its lines do not tell, all of it may be left out. */
+  used?: boolean
   /** The price in dollars of all that Claude did for it so far. */
   cost?: number
 }

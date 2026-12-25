@@ -9,6 +9,12 @@ export interface Prefs {
   /** Bars, panels and menus let the map show through, as much as `solid` leaves. */
   glass: boolean
   solid: number
+  /** The AI goes on by itself, and asks only what the person alone can say. */
+  auto: boolean
+  /** The words to see first stand out in a text. */
+  marks: boolean
+  /** Nod keeps the person company (mascot.ts). */
+  mascot: boolean
   /** What the hand does can be heard. */
   hand: boolean
   /** How the person hears that work is done, asks them or stopped. */
@@ -20,7 +26,7 @@ export interface Prefs {
 }
 
 const KEY = "noguess-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, hand: location.pathname !== "/idea" /* a guest has no switch for it */, alerts: "none", sounds: "classic", legend: true }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, auto: false, marks: true, mascot: true, hand: location.pathname !== "/idea" /* a guest has no switch for it */, alerts: "none", sounds: "classic", legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } } catch { return DEFAULTS } })()
 const shape = () => {

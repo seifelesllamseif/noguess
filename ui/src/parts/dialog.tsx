@@ -44,7 +44,7 @@ addEventListener("keydown", (e) => {
 /** On the page only while it is open, so it keeps the place it came from. */
 function DialogPopup({ style, ...props }: DialogPrimitive.Popup.Props) {
   const [{ x, y }] = React.useState(from)
-  return <DialogPrimitive.Popup {...props} style={{ ...style, transformOrigin: `calc(50% + ${x}px) calc(50% + ${y}px)` }} />
+  return <DialogPrimitive.Popup data-edge="" {...props} style={{ ...style, transformOrigin: `calc(50% + ${x}px) calc(50% + ${y}px)` }} />
 }
 
 function DialogContent({

@@ -22,7 +22,7 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
   // On a phone it covers the map, which is what one wants to see next.
   const then = (go: () => void) => () => { go(); if (innerWidth < 640) onToggle() }
   return (
-    <aside ref={smooth} aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
+    <aside ref={smooth} data-floor aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
         <Tip label={label} keys={[MOD, "B"]} side="bottom"><Button variant="ghost" size="icon" aria-label={label} aria-expanded={!min} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button></Tip>

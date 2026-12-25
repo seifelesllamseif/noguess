@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from "react"
 import { version, type Around, type Idea, type Live, type Part, type Project, type Row, type Spot, type State, type Version, type Visit } from "@/idea"
+import { ASKED, FOUND, WORK, answers, finds, isAI, news, todo, type All, type Given, type Todo } from "@/next"
 import { called, code, missing } from "@/words"
+import { readPrefs, setPref } from "@/prefs"
 import { tell } from "@/alerts"
 import { play } from "@/sound"
 import type { Kept } from "@/ties"
@@ -9,7 +11,7 @@ import type { Kept } from "@/ties"
 export const GUEST = location.pathname === "/idea"
 
 /** What the AI can be at, in the words the page shows meanwhile, and what is there after it. */
-const WORK = {
+const DOING = {
   read: ["Finding the guesses", "The guesses are marked"],
   say: ["Working it in", "A new version is ready"],
   ask: ["Finding the questions that matter", "Has questions for you"],
@@ -20,13 +22,13 @@ const WORK = {
   use: ["Working it in", "A new version is ready"],
   hear: ["Working their answers in", "A new version is ready"],
 } as const
-export type Work = keyof typeof WORK
-export const doing = (what: Work) => WORK[what][0]
+export type Work = keyof typeof DOING
+export const doing = (what: Work) => DOING[what][0]
 /** Those whose result is a version of its own. */
 export const grows = (what?: Work) => what === "say" || what === "answer" || what === "take" || what === "use" || what === "hear"
 
 export interface Job { what: Work; since: number; idea: { id: string; name: string }; v: number; /** Which direction. */ n?: number }
-export type Card = "change" | "questions" | "found"
+export type Card = "change"
 export type Tab = "idea" | "compare" | "parts" | "next" | "ways" | "web" | "heard" | "words"
 interface Now {
   rows: Row[] | null
@@ -40,6 +42,12 @@ interface Now {
   news: { id: string; name: string; what: string } | null
   /** The part of the idea its card shows, in place of the text. */
   part: Part | null
+  /** The guess or the question its card shows in place of the text, what was found, or what the AI is at: one step after the other (next.ts). */
+  step: string | null
+  /** What they answered, for each version, until it is worked in. */
+  given: Record<string, All>
+  /** The version where the person closed what goes on by itself: there it waits until they say so. */
+  held: string | null
   /** What the dialog shows of the version the person is at. */
   tab: Tab | null
   /** Where the version the person is at goes, as the dialog that hands it over to nomiss begins. */
@@ -61,7 +69,12 @@ interface Now {
   /** Another one for each idea that is opened; one that is started goes on in the card it was written in. */
   scene: number
 }
-let now: Now = { rows: null, idea: null, job: null, card: null, wrong: null, news: null, part: null, tab: null, building: null, from: null, share: null, me: null, door: null, called: "", ahead: [], fresh: null, scene: 0 }
+/** What a browser keeps for this page. A guest's may not let it. */
+const kept = (where: "localStorage" | "sessionStorage", key: string) => { try { return window[where].getItem(key) } catch { return null } }
+const keep = (where: "localStorage" | "sessionStorage", key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value) } catch { /* it is there until the page goes */ } }
+const GIVEN = "noguess-given"
+
+let now: Now = { rows: null, idea: null, job: null, card: null, wrong: null, news: null, part: null, step: null, given: JSON.parse(kept("sessionStorage", GIVEN) ?? "{}") as Record<string, All>, held: null, tab: null, building: null, from: null, share: null, me: null, door: null, called: "", ahead: [], fresh: null, scene: 0 }
 const listeners = new Set<() => void>()
 export const set = (next: Partial<Now>) => { now = { ...now, ...next }; listeners.forEach((l) => l()) }
 export const useNow = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => now)
@@ -93,8 +106,8 @@ export const usePart = (on = true) => useSyncExternalStore(follow, () => on ? li
 const KEY = "noguess-key"
 // The link noguess prints ends in it, and in the folder of a project where it was started for one. The browser keeps the key, so from then on
 // the address alone is enough.
-const [, given = null, from] = /^#k=([0-9a-f]{32})(?:&from=(.+))?$/.exec(location.hash) ?? []
-let key = given
+const [, brought = null, from] = /^#k=([0-9a-f]{32})(?:&from=(.+))?$/.exec(location.hash) ?? []
+let key = brought
 if (key) history.replaceState(null, "", location.pathname)
 
 const GONE = "noguess is not running"
@@ -130,7 +143,7 @@ const refresh = () => call<Row[]>("/api/ideas").then((rows) => {
 }, () => {})
 
 const LAST = "noguess-last"
-const CLEAN = { card: null, wrong: null, part: null, tab: null, building: null, from: null, share: null, ahead: [], fresh: null }
+const CLEAN = { card: null, wrong: null, part: null, step: null, held: null, tab: null, building: null, from: null, share: null, ahead: [], fresh: null }
 function open(idea: Idea | null, scene = now.scene + 1) {
   set({ idea, scene, ...CLEAN, news: now.news?.id === idea?.id ? null : now.news })
   history.replaceState(null, "", idea ? "#" + idea.id : location.pathname)
@@ -144,7 +157,7 @@ export async function load() {
   if (GUEST) return visit()
   await refresh()
   // Anyone can make a link with a folder in it: only one with the key to this page brings it in.
-  if (from && now.rows && key === given) return take(decodeURIComponent(from)).catch(failed)
+  if (from && now.rows && key === brought) return take(decodeURIComponent(from)).catch(failed)
   const has = (id: string | null) => now.rows?.find((r) => r.id === id)?.id
   const id = has(location.hash.slice(1)) ?? has(localStorage.getItem(LAST)) ?? now.rows?.[0]?.id
   if (id) await show(id)
@@ -170,7 +183,8 @@ export async function take(folder: string) {
 export const end = () => call("/api/stop", {}).then(() => set({ door: "stopped" }), failed)
 
 let stopping: AbortController | null = null
-export const stop = () => stopping?.abort()
+/** What goes on by itself does not begin again right after that. */
+export const stop = () => { setPref("auto", false); stopping?.abort() }
 const leaving = (e: BeforeUnloadEvent) => e.preventDefault()
 
 /** Has the AI do something with the version the person is at, one thing at a time. Says whether it worked. */
@@ -179,20 +193,73 @@ export async function run(what: Work, more: { n?: number } & Record<string, unkn
   const mine = stopping = new AbortController(), again = () => void run(what, more, on, v)
   was = "", nth = 0
   see(NONE)
-  set({ job: { what, since: Date.now(), idea: on, v, n: more.n }, card: null, wrong: null, news: null, tab: null })
+  // What it asks or looks for has the card to itself, where the person is at nothing else.
+  set({ job: { what, since: Date.now(), idea: on, v, n: more.n }, card: null, wrong: null, news: null, tab: null, ...(grows(what) ? { part: null, step: null } : (what === "ask" || what === "look") && !now.step && !now.part && { step: WORK }) })
   addEventListener("beforeunload", leaving) // a page that goes away takes the work with it
   try {
     const idea = await call<Idea>(`/api/ideas/${on.id}`, { do: what, v, ...more }, mine.signal)
-    if (now.idea?.id === on.id) set({ job: null, idea, card: what === "ask" ? "questions" : what === "look" ? "found" : null, ...(grows(what) && { part: null, ahead: [], fresh: idea.current }) })
-    else set({ job: null, news: { id: on.id, name: idea.name, what: WORK[what][1] } })
-    tell(what === "ask" ? "asks" : "done", idea.name, WORK[what][1])
+    if (now.idea?.id === on.id) set({ job: null, idea, ...(grows(what) ? idea.current !== v && { part: null, step: null, ahead: [], fresh: idea.current } : now.step === WORK && { step: what === "ask" ? current(idea)?.questions?.[0]?.q ?? null : FOUND }) })
+    else set({ job: null, news: { id: on.id, name: idea.name, what: DOING[what][1] } })
+    tell(what === "ask" ? "asks" : "done", idea.name, DOING[what][1])
     void refresh()
     return true
   } catch (e) {
-    set({ job: null, ...(!mine.signal.aborted && { wrong: { why: (e as Error).message, again } }) })
+    set({ job: null, ...(now.step === WORK && { step: null }), ...(!mine.signal.aborted && { wrong: { why: (e as Error).message, again } }) })
     if (!mine.signal.aborted) tell("failed", on.name, (e as Error).message)
     return false
   } finally { removeEventListener("beforeunload", leaving) }
+}
+
+/** What was answered to a version of the idea on the screen: a version, as that is kept. */
+const at = (v = now.idea?.current, idea = now.idea) => `${idea?.id} ${v}`
+const NOTHING: All = {}
+export const given = (of = now, v?: number): All => of.given[at(v ?? of.idea?.current, of.idea)] ?? NOTHING
+/** Keeps what the person answered; with nothing in its place it is open again. */
+export function give(more: Record<string, Given | undefined>, v?: number) {
+  const all = { ...now.given, [at(v)]: { ...given(now, v), ...more } as All }
+  keep("sessionStorage", GIVEN, JSON.stringify(all))
+  set({ given: all })
+}
+/** What comes next for the version they are at. */
+export const next = (of = now): Todo | null => { const v = current(of.idea); return of.idea && v ? todo(of.idea, v, (id) => given(of, id), of.step, readPrefs().auto) : null }
+/** The AI is at it, and does one thing at a time. What it makes a new version of takes no more answers. */
+export const waits = ({ does }: Todo, { job, idea } = now) => !!job && (isAI(does) || grows(job.what) && job.idea.id === idea?.id)
+/** On to that: what only they can say opens on the card, all else the AI does. */
+export function forward() {
+  const { idea, step } = now, v = current(), to = next()
+  if (!idea || !v || !to || waits(to)) return
+  // What is open and has no answer they went past.
+  if (step && step !== FOUND && step !== WORK && !given()[step]) give({ [step]: { how: "skip" } })
+  if (to.does === "use") give({ [FOUND]: { how: "right" } }, news(idea, v, (id) => given(now, id))?.id)
+  set({ card: null, part: null, wrong: null, news: null, held: null, step: to.does === "answer" ? to.q! : to.does === "found" ? FOUND : null })
+  if (to.does === "hear") set({ tab: "heard" })
+  if (to.does === "build") void build()
+  if (!isAI(to.does)) return
+  if (to.does !== "work") return void run(to.does as Work)
+  const all = answers(v, given())
+  void run("answer", { answers: all }).then((went) => {
+    // Nothing of it was for the AI to work in now, so it is the same version still: they are done with that.
+    if (went && now.idea?.id === idea.id && now.idea.current === v.id) give(Object.fromEntries([...all.map(({ q }) => q), ASKED].map((q) => [q, { how: "skip" }])))
+  })
+}
+let came = -1000
+/** What is open came by itself a moment ago: whoever presses Space as they answered means what was there before. */
+export const justCame = () => performance.now() - came < 900
+/** They answered what is open: on to the next thing to answer, and to work it all in after the last. */
+export function onward() {
+  came = performance.now()
+  const to = next()
+  if (to && !waits(to) && (readPrefs().auto || to.does === "answer" || to.does === "work")) forward()
+  else set({ step: now.job && now.job.idea.id === now.idea?.id ? WORK : null })
+}
+/** Closes the step: it does not come back by itself. */
+export const leaveStep = () => { play("down"); set({ step: null, held: at() }) }
+/** Whether it goes on by itself where the person is: they are at nothing else, and did not close it here. */
+export const goesOn = ({ card, part, tab, building, wrong, held, step, idea } = now) => !card && !part && !tab && !building && !wrong && (!step || step === FOUND) && held !== at(idea?.current, idea)
+/** The questions there are for them, or has the AI ask. */
+export function ask() {
+  const all = current()?.questions
+  if (all?.length) set({ card: null, part: null, wrong: null, step: (all.find(({ q }) => !given()[q]) ?? all[0]).q }); else void run("ask")
 }
 
 /** An idea as it came back, unless that was overtaken: by a new version, or by the next click. */
@@ -214,7 +281,7 @@ export async function translate(v: number, out: string[], compared?: number, sig
 export function failed(e: Error) { set({ wrong: { why: e.message } }) }
 
 /** Hands the version the person is at over to nomiss: where to is known before it is asked. */
-export const build = () => { const on = now.idea; if (on) call<Spot>("/api/projects?id=" + on.id).then((building) => { if (now.idea?.id === on.id) set({ building }) }, failed) }
+export const build = async () => { const on = now.idea; if (on) await call<Spot>("/api/projects?id=" + on.id).then((building) => { if (now.idea?.id === on.id) set({ building }) }, failed) }
 /** The folder they pick in the computer's own window, with where this idea would be in it: an empty one when they close it, null where there is no such window. */
 export const choose = (signal: AbortSignal, id?: string) => call<Spot | null>("/api/projects", { do: "choose", id }, signal)
 export const install = () => call<void>("/api/projects", { do: "install" })
@@ -234,10 +301,10 @@ export async function openNomiss(): Promise<boolean> {
 }
 
 const AGAIN = 3000
-let next: ReturnType<typeof setTimeout> | undefined
+let soon: ReturnType<typeof setTimeout> | undefined
 /** Who may see this idea and what they said of it: as it opens, and from then on for as long as someone is let in. */
 export async function look(): Promise<void> {
-  clearTimeout(next)
+  clearTimeout(soon)
   const on = now.idea, had = now.share
   if (GUEST || !on) return
   const share = await call<Around>("/api/share?id=" + on.id).catch(() => null)
@@ -248,8 +315,8 @@ export async function look(): Promise<void> {
     set({ share, ...(JSON.stringify(share.heard) !== JSON.stringify(on.heard ?? []) && { idea: { ...on, heard: share.heard } }) })
     if (news?.length) tell("asks", on.name, `${[...new Set(news.map((h) => h.by))].join(", ")} said something about it`)
   }
-  clearTimeout(next)
-  if (share?.link) next = setTimeout(() => void look(), AGAIN)
+  clearTimeout(soon)
+  if (share?.link) soon = setTimeout(() => void look(), AGAIN)
 }
 const sharing = <T = null>(what: "invite" | "allow" | "remove", more: object) => call<T>("/api/share", { id: now.idea!.id, do: what, ...more }).finally(look)
 /** The link to this idea, for whoever has it: they say themselves who they are. */
@@ -259,10 +326,6 @@ export const allow = (answers: boolean, name?: string) => sharing("allow", { ans
 export const remove = (name?: string) => sharing("remove", { name })
 /** Takes in what the others said: which guesses are right is known at once, and their words are worked in like an answer. */
 export const hear = () => now.idea?.heard?.some((h) => h.said) ? run("hear") : quick("hear").then(() => set({ tab: null }), failed)
-
-/** What a browser keeps for this page. A guest's may not let it. */
-const kept = (where: "localStorage" | "sessionStorage", key: string) => { try { return window[where].getItem(key) } catch { return null } }
-const keep = (where: "localStorage" | "sessionStorage", key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value) } catch { /* it is there until the page goes */ } }
 
 const link = /[#?&]i=([0-9a-f]{32})\b/.exec(location.href)?.[1] ?? "", MINE = "noguess-in-" + link
 /** A guest's own, once they said who they are. */
@@ -288,13 +351,13 @@ function seen(visit?: Visit) {
   if (now.idea && moved && [...document.querySelectorAll("textarea")].some((t) => t.value.trim())) return
   tag = visit.tag
   document.title = idea.name
-  set({ idea, me, door: null, ...(moved && { scene: now.scene + 1, part: null, card: null }) })
+  set({ idea, me, door: null, ...(moved && { scene: now.scene + 1, part: null, card: null, step: null }) })
 }
 /** The idea as it is now, and again after a while, for as long as the page is looked at. */
 export async function visit(): Promise<void> {
-  clearTimeout(next)
+  clearTimeout(soon)
   if (!document.hidden) await knock<Visit>("/data?tag=" + tag).then(seen, () => {})
-  if (now.door !== "name" && now.door !== "over") next = setTimeout(() => void visit(), AGAIN)
+  if (now.door !== "name" && now.door !== "over") soon = setTimeout(() => void visit(), AGAIN)
 }
 if (GUEST) document.addEventListener("visibilitychange", () => { if (!document.hidden) void visit() })
 /** A guest says who they are, and is let in. */
@@ -309,7 +372,7 @@ export const takeBack = (at: string) => knock<Visit>("/answer", { drop: at }).th
 export function go(id: number, ahead: number[] = []) {
   if (!now.idea || id === now.idea.current) return
   play(id > now.idea.current ? "up" : "down")
-  set({ idea: { ...now.idea, current: id }, card: null, part: null, ahead, fresh: null })
+  set({ idea: { ...now.idea, current: id }, card: null, part: null, step: null, held: null, ahead, fresh: null })
   void quick("go", {}, id).catch(failed)
 }
 export const setState = (state: State) => void quick("state", { state }).catch(failed)

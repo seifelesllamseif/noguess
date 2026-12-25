@@ -4,6 +4,13 @@ What changed in each release, newest first. Each release on GitHub carries its s
 
 ## 0.1.2
 
+- **One thing at a time.** The bar has one button for whatever comes next, always in the same place, and Space presses it from anywhere. Each guess and each question stands on the card by itself: press 1, 2 or 3 to answer, and it goes on to the next. After the last one your answers are worked in, the web is searched, and **Build it** lights up only when nothing is left to do before that. **Ask me**, **Directions** and **Web** are under the three dots.
+- **Auto.** Turn it on and the AI goes on by itself, one thing after the other. It stops where only you know the answer, and never hands over to nomiss by itself. **I don't know** is an answer: the AI takes the likeliest one as a guess and looks for it.
+- **Nod.** The dot under the flower has a face and two hands. He reads, searches and writes while the AI does, points to where it goes on, moves to where you see him when something opens, and can be petted, carried off and thrown. Settings can send him away.
+- **What matters stands out.** The few words that say the most are lit in the text of an idea, each belongs to a petal, and a long text ends where you know what it is about, with **Read all** below it.
+- **Always in the middle, at the right size.** A new version, a guess or a long idea comes to the middle of what is free, as large as fits there, also in a small window.
+- **That's right is easy to see.** It is a button, and once pressed it says **Take it back**.
+- **Quick hands, quiet sounds.** One sound ends the one before it, and many in a row get softer.
 - **Found means that the page says it.** After a search noguess opens the pages itself and looks there for the words each find stands on. They stand beside it now, with how old the page is. What it cannot see there says "not checked", and a line that rests on that is a guess, as is every line that only says something is not known. So is what an earlier version called found by its link alone, until a new search reads the page.
 - **A search takes back nothing you said.** Only your own new words replace a line that is yours. What was found stands beside it.
 - **What was left out is there to read.** After Work it in, Web begins with the finds your idea does not use, those that speak against it first.

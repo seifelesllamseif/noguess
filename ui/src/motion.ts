@@ -60,6 +60,8 @@ function words(el: HTMLElement): Word[] {
     return { word: m[0], x: (r.x - at.x) / k - card.clientLeft, y: (r.y - at.y) / k - card.clientTop, h: r.height / k }
   })
 }
+/** A text that is higher than that is cut (version.tsx), in px. */
+export const LONG = 320
 let sent: { field: HTMLTextAreaElement; from: Word[] } | undefined
 /** What is written in a field on a card is sent: `lands` has the words fly from there. */
 export function sends(field: HTMLTextAreaElement) {
@@ -74,7 +76,7 @@ export function sends(field: HTMLTextAreaElement) {
 }
 /** For the `ref` of the text that was just sent: each word flies to its place, and what stands around it waits for that. */
 export const lands = (el: HTMLElement | null) => {
-  const was = sent, to = el && was ? words(el) : []
+  const was = sent, to = el && was && el.offsetHeight <= LONG ? words(el) : []
   sent = undefined
   if (!el || !was || still() || to.length !== was.from.length || to.some((w, i) => w.word !== was.from[i].word)) return
   const [dx, dy] = (["x", "y"] as const).map((k) => to.reduce((n, w, i) => n + w[k] - was.from[i][k], 0) / to.length)
@@ -93,7 +95,8 @@ export const lands = (el: HTMLElement | null) => {
   })
   el.closest(".node")!.append(flock)
   was.field.style.color = "transparent"
-  for (const e of el.parentElement!.children) if (e !== el) e.animate({ opacity: [0, 1] }, { duration: 260, delay: 320 + wave / 2, easing: "ease-out", fill: "backwards" })
+  const own = el.closest(".cut")!
+  for (const e of own.parentElement!.children) if (e !== own) e.animate({ opacity: [0, 1] }, { duration: 260, delay: 320 + wave / 2, easing: "ease-out", fill: "backwards" })
   el.animate({ opacity: [0, 0] }, { duration: 480 + wave }).onfinish = () => flock.remove()
 }
 
@@ -159,17 +162,17 @@ export const follows = (el: HTMLElement | null) => {
   return () => { more.disconnect(); el.removeEventListener("wheel", read); el.removeEventListener("touchmove", read) }
 }
 
-/** What someone calls right: the sign on its button jumps, and at the height of that short rays fly off all around the button. After Pin UI's Chat Reactions (THIRD-PARTY.md). */
-export function pops(sign: Element) {
+/** What someone calls right: the sign for it jumps, and at the height of that short rays fly off all around `on`. After Pin UI's Chat Reactions (THIRD-PARTY.md). */
+export function pops(sign: Element, on = sign) {
   if (still()) return
   sign.animate({ scale: ["1", "1.3", "1"], rotate: ["0deg", "-16deg", "0deg"] }, { duration: 420, easing: "ease-in-out" })
   const rays = document.createElement("span")
   rays.className = "rays"
   rays.ariaHidden = "true"
   // Where on its edge each one starts, and which way it flies.
-  for (const [x, y, turn] of [...[3, 27, 50, 73, 97].flatMap((x) => [[x, 0, (x - 50) * 0.9], [x, 100, 180 - (x - 50) * 0.9]]), [0, 50, -90], [100, 50, 90]])
+  for (const [x, y, turn] of [...[3, 27, 50, 73, 97].flatMap((x) => [[x, 0, (x - 50) * 0.9], [x, 100, 180 - (x - 50) * 0.9]]), [0, 50, -90], [100, 50, 90]].filter((_, i) => on.clientWidth > 60 || i % 4 < 2 || i > 9))
     rays.append(Object.assign(document.createElement("i"), { style: `left: ${x}%; top: ${y}%; rotate: ${turn}deg` }))
-  sign.closest("button")!.append(rays) // on it: they go along where it moves
+  on.append(rays) // they go along where it moves
   const at = (out: number, long: number) => `translateY(${-out}px) scaleY(${long})`
   for (const ray of rays.children) ray.animate({ opacity: [0, 1, 1, 0], transform: [at(1, 0.2), at(6, 1), at(9, 0.8), at(12, 0.2)] }, { duration: 460, delay: 110, easing: SOFT, fill: "both" }).onfinish = () => rays.remove()
 }

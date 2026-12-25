@@ -1,0 +1,134 @@
+import { useEffect, useRef, useState } from "react"
+import { Check, ChevronLeft } from "lucide-react"
+import { cn } from "cn"
+import { PARTS, fills, research, type Idea, type Version } from "@/idea"
+import { Field, Rolling, Seconds } from "@/ask"
+import { Flower, Petal } from "@/flower"
+import { CircleHelp, Globe, RefreshCw } from "@/icons"
+import { mascot } from "@/mascot"
+import { follows, pops } from "@/motion"
+import { FOUND, WORK, asks, finds, news, some, type Ask, type Given } from "@/next"
+import { Button } from "@/parts/button"
+import { Fold } from "@/settings"
+import { play } from "@/sound"
+import { doing, failed, forward, give, given, onward, quick, run, set, useNow, type Job } from "@/store"
+import { Swap } from "@/swap"
+import { Steps } from "@/timeline"
+import { Tip, taken } from "@/tip"
+import { KEYS, Source } from "@/version"
+
+// What the card shows in place of the text, one thing at a time: a guess, a question, what was found, or what the AI is at.
+
+const BIG = "mt-2 mb-3 text-[19px] leading-7 font-medium text-pretty wrap-anywhere"
+const Head = ({ sign, name, children }: { sign: React.ReactNode; name: React.ReactNode; children?: React.ReactNode }) => (
+  <div className="flex h-7 items-center gap-2 text-[13px] text-muted-foreground"><span className="grid w-5 shrink-0 place-items-center [&_svg]:size-4">{sign}</span><span className="min-w-0 flex-1 truncate">{name}</span>{children}</div>
+)
+
+export function Step({ idea, v, step, job }: { idea: Idea; v: Version; step: string; job: Job | null }) {
+  useNow()
+  if (step === WORK) return job && <Working job={job} />
+  if (step === FOUND) return <Found idea={idea} v={v} />
+  const all = asks(v, given()), one = all.find(({ q }) => q === step)!
+  return <Asked v={v} ask={one} all={all.filter((a) => !a.point === !one.point)} />
+}
+
+interface Answer { says: string; /** It is theirs. */ on?: boolean; does: () => void; /** What opens below it. */ opens?: React.ReactNode; open?: boolean }
+const MARK = "grid size-6 shrink-0 place-items-center rounded-md border text-xs text-muted-foreground pointer-coarse:[&_[data-n]]:opacity-0 tabular-nums transition-colors group-aria-pressed/row:border-primary group-aria-pressed/row:bg-primary group-aria-pressed/row:text-primary-foreground [&_svg]:size-3.5"
+
+/** Ways to answer, by pointer or by the number they show. Enter is the first one, where that is a yes. */
+function Answers({ all, yes }: { all: Answer[]; yes?: boolean }) {
+  // One press can start work: the second click of a double one, or a key held down, is no answer to what has just come up.
+  const [since] = useState(() => performance.now()), pick = (one?: Answer) => { if (one && performance.now() - since > 250) one.does() }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || taken(e)) return
+      if (/^[1-9]$/.test(e.key)) { e.preventDefault(); pick(all[Number(e.key) - 1]) } // or it is written in the field that opens
+      else if (yes && e.key === "Enter" && !(e.target as Element).closest?.("button, a")) pick(all[0])
+    }
+    addEventListener("keydown", key)
+    return () => removeEventListener("keydown", key)
+  })
+  return (
+    <ul onKeyDown={(e) => { if (e.repeat && e.key === "Enter") e.preventDefault() }} className="-mx-2 grid grid-cols-1">
+      {all.map((one, i) => (
+        <li key={one.says}>
+          <button type="button" data-hit aria-pressed={!!one.on} aria-expanded={one.opens ? !!one.open : undefined} onClick={(e) => e.detail < 2 && pick(one)}
+            className="group/row relative flex min-h-10 w-full items-start gap-3 rounded-lg p-2 text-start text-[15px] leading-6 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            <span aria-hidden data-mark className={MARK}><Swap on={!!one.on} from={<span data-n>{i + 1}</span>} to={<Check />} /></span>
+            <span dir="auto" className="min-w-0 flex-1 wrap-anywhere first-letter:uppercase">{one.says}</span>
+          </button>
+          {one.opens && <Fold open={!!one.open}>{one.opens}</Fold>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A guess to call right, or a question. What they write counts as it is written: going on takes it along. */
+function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask; all: Ask[] }) {
+  const mine = given()[q], own = mine?.said !== undefined && !options.includes(mine.said), at = all.findIndex((a) => a.q === q), { job } = useNow()
+  const [writes, setWrites] = useState(own), [text, setText] = useState(own ? mine!.said! : ""), here = useRef<HTMLDivElement>(null), going = useRef(0)
+  useEffect(() => () => clearTimeout(going.current), [])
+  useEffect(() => { if (writes) here.current!.querySelector("textarea")!.focus({ preventScroll: true }) }, [writes])
+  const right = (on: boolean) => quick("confirm", { n, text: point!.text, on }).catch((e: Error) => { give({ [q]: undefined }); failed(e) })
+  /** Long enough to see what was picked. */
+  const answer = (as: Given, ms = 320) => {
+    if (going.current) return
+    if (mine?.how === "right") void right(false)
+    give({ [q]: as })
+    going.current = window.setTimeout(onward, ms)
+  }
+  const yes = () => {
+    if (going.current) return
+    if (mine?.how !== "right") { play("right"); pops(here.current!.querySelector("[data-mark]")!); mascot.does("clap"); void right(true) }
+    give({ [q]: { how: "right" } })
+    going.current = window.setTimeout(onward, 520)
+  }
+  const writing: Answer = {
+    says: point ? "Not quite" : "Something else", on: own, open: writes, does: () => setWrites(!writes),
+    opens: <div className="pb-1"><Field label={point ? "What is it then?" : "In your own words"} action="Next" focus={false} value={text} onAway={() => { setWrites(false); here.current!.querySelector<HTMLElement>("[aria-expanded]")!.focus({ preventScroll: true }) }}
+      onChange={(said) => { setText(said); if (mine?.how === "right") void right(false); give({ [q]: said.trim() ? { said } : undefined }) }} onSend={() => answer({ said: text }, 0)} /></div>,
+  }
+  const unsure: Answer = { says: "I don’t know", on: mine?.how === "unsure", does: () => { mascot.does("think", "I’ll find out"); answer({ how: "unsure" }) } }
+  return (
+    <div ref={here} role="group" aria-label={point ? "A guess" : "A question"} aria-live="polite">
+      <Head sign={point ? <Petal i={KEYS.indexOf(point.part)} fill={fills(v.sheet)[KEYS.indexOf(point.part)]} /> : <CircleHelp />} name={point ? PARTS[point.part] : "A question for you"}>
+        {!point && !job && <Tip label="Ask me something else" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Ask me something else" onClick={() => { set({ step: null }); void run("ask") }}><RefreshCw /></Button></Tip>}
+        {at > 0 && <Tip label="The one before" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="The one before" onClick={() => { play("down"); set({ step: all[at - 1].q }) }}><ChevronLeft className="rtl:-scale-x-100" /></Button></Tip>}
+        <span className="flex shrink-0 tabular-nums"><Rolling n={at + 1} />&nbsp;of {all.length}</span>
+      </Head>
+      <h2 dir="auto" className={BIG}>{point?.text ?? q}</h2>
+      {point?.url && <div className="-mt-1 mb-3"><Source url={point.url} /></div>}
+      <Answers yes={!!point} all={point ? [{ says: "That’s right", on: mine?.how === "right", does: yes }, writing, unsure]
+        : [...options.map((said): Answer => ({ says: said, on: mine?.said === said, does: () => { play("pick", options.indexOf(said)); answer({ said }) } })), writing, unsure]} />
+    </div>
+  )
+}
+
+/** What a search brought back, in a few words. */
+function Found({ idea, v }: { idea: Idea; v: Version }) {
+  const web = research(idea, v), n = finds(web)
+  if (!web || !n) return <div role="group" aria-label="Found on the web" aria-live="polite"><Head sign={<Globe />} name="On the web" /><h2 className={BIG}>Nothing found</h2></div>
+  const kinds: [number, string, string][] = [[web.against.length, "speak against it", web.against[0]?.text], [web.answers.length, "for what you asked", ""], [web.others.length, "close to it already", web.others.map((o) => o.name).join(", ")], [web.support.length, "speak for it", web.support[0]?.text]]
+  return (
+    <div role="group" aria-label="Found on the web" aria-live="polite">
+      <Head sign={<Globe />} name="On the web" />
+      <h2 className={BIG}>Found {some(n, "thing")}</h2>
+      <dl className="mb-4 grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5 gap-y-2.5 text-sm leading-5">{kinds.map(([n, what, first]) => n > 0 && (
+        <div key={what} className="contents"><dt className="font-semibold tabular-nums">{n}</dt><dd className="min-w-0">{what}{first && <span dir="auto" className="block truncate text-[13px] text-muted-foreground">{first}</span>}</dd></div>
+      ))}</dl>
+      <Answers yes all={[
+        { says: "Work it in", does: forward }, { says: "Read it first", does: () => set({ tab: "web" }) },
+        { says: "Leave it out", does: () => { give({ [FOUND]: { how: "skip" } }, news(idea, v, (id) => given(undefined, id))?.id); onward() } },
+      ]} />
+    </div>
+  )
+}
+
+/** What the AI is at, for as long as nobody is at something else. */
+const Working = ({ job }: { job: Job }) => (
+  <div role="group" aria-label={doing(job.what)}>
+    <Head sign={<Flower fills={[0, 0, 0, 0, 0, 0]} working />} name={<span role="status" className="shimmer text-sm">{doing(job.what)}</span>}><Seconds since={job.since} /></Head>
+    <div ref={follows} className={cn("goes-on mt-3 h-72 overflow-y-auto overscroll-contain pb-2")}><Steps what={job.what} /></div>
+  </div>
+)

@@ -1,0 +1,22 @@
+/* Nod (mascot.ts): black by day and by night, with a white line around him, and what he says the other way round. noguess and nomiss have this same file. */
+.over { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.over > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.over[data-held] { pointer-events: auto; cursor: grabbing; touch-action: none; }
+/* A finger that takes him moves no page: what counts as inline, as all in a drawing does, has no say in that. */
+.mascot { --ink: #0a0a0a; --rim: #fff; display: block; pointer-events: auto; cursor: grab; touch-action: none; }
+.mascot [data-skin] { fill: var(--ink); }
+.mascot [data-whole] > [data-skin], .mascot [data-chew] { fill: var(--ink); stroke: var(--rim); stroke-width: 0.07; }
+.mascot [data-hand] path { stroke-linecap: round; stroke-linejoin: round; stroke-width: 0.19; }
+.mascot [data-hand] [data-skin] { stroke: var(--ink); }
+.mascot [data-hand] [data-rim] { fill: var(--rim); stroke: var(--rim); stroke-width: 0.33; }
+.mascot [data-eye] path, .mascot [data-mouth] path { fill: var(--rim); stroke: var(--rim); stroke-width: 0.075; stroke-linejoin: round; }
+.mascot [data-mouth] [data-tongue] { fill: #ff7a6b; stroke: none; }
+.mascot [data-blush] { fill: #ff6f91; }
+.mascot [data-shade] { fill: #000; opacity: 0.12; }
+.mascot [data-touch] { fill: transparent; }
+.mascot [data-layer] { stroke: var(--ink); stroke-width: 0.06; stroke-linecap: round; stroke-linejoin: round; }
+.mascot .thing { transform-box: fill-box; transform-origin: center; }
+.says { position: absolute; left: 0; top: 0; }
+.says > span { position: absolute; bottom: 0; padding: 6px 12px; border-radius: 16px; background: #fff; color: #0a0a0a; box-shadow: 0 0 0 1.5px #0a0a0a; font-size: 13px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.says[data-side="left"] > span { right: 0; border-bottom-right-radius: 4px; transform-origin: 100% 100%; }
+.says[data-side="right"] > span { left: 0; border-bottom-left-radius: 4px; transform-origin: 0 100%; }

@@ -6,6 +6,7 @@ import { Button } from "@/parts/button"
 import { setPref, usePrefs, type Prefs } from "@/prefs"
 import { setTheme, useTheme, type Mode } from "@/theme"
 import { Pill } from "@/pill"
+import { NAME } from "@/mascot"
 import { play } from "@/sound"
 import { Tip } from "@/tip"
 import { cn } from "cn"
@@ -123,6 +124,8 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
         <div className="grid">
           <Line name="Corners"><Segmented label="Corners" value={prefs.corners} onChange={pref("corners")} options={[["round", "Round"], ["sharp", "Sharp"]]} /></Line>
           <Line name="Background"><Segmented label="Background" value={prefs.background} onChange={pref("background")} options={[["dots", "Dots"], ["noise", "Grain"], ["none", "Plain"]]} /></Line>
+          <Line name={NAME}><Switch label={NAME} on={prefs.mascot} onChange={pref("mascot")} /></Line>
+          <Line name="Highlighter"><Switch label="Highlighter" on={prefs.marks} onChange={pref("marks")} /></Line>
           <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
           <Fold open={prefs.glass}><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></Fold>
           <Heard />

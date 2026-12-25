@@ -16,7 +16,7 @@ import { Segmented } from "@/settings"
 import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useKept, useNow, type Tab } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
-import { KEYS, Marked, Points, Remark, Source, guesses, side } from "@/version"
+import { KEYS, Marked, Points, Remark, Said, Source, guesses, side } from "@/version"
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (at: string) => { const d = new Date(at); return `${String(d.getFullYear()).slice(2)} ${MONTH[d.getMonth()]} ${d.getDate()}` }
@@ -37,7 +37,7 @@ function useTabs(idea: Idea, v: Version) {
   const out = web && !GUEST ? left(web, v) : []
   const next = v.sheet?.next ?? [], heard = idea.heard ?? []
   const tabs: { tab: Tab; label: string; icon: Icon; n?: number; there: boolean; body: () => ReactNode; action?: ReactNode }[] = [
-    { tab: "idea", label: "Idea", icon: FileText, there: true, body: () => <p dir="auto" className={TEXT}>{v.text}</p>, action: <CopyIt text={`${idea.name}\n\n${v.text}`} /> },
+    { tab: "idea", label: "Idea", icon: FileText, there: true, body: () => <Said v={v} className={TEXT} />, action: <CopyIt text={`${idea.name}\n\n${v.text}`} /> },
     { tab: "compare", label: "Compare", icon: History, there: idea.versions.length > 1, body: () => <Compare key={v.id} idea={idea} v={v} /> },
     { tab: "parts", label: "Guesses", icon: ({ className }) => <Petal fill={0} className={className} />, n: guesses(v), there: !!v.sheet, body: () => KEYS.map((part, i) => <Row key={part} title={<><Petal i={i} fill={fills(v.sheet)[i]} />{PARTS[part]}</>}><div className="ps-7.5"><Points v={v} part={part} /></div></Row>) },
     { tab: "next", label: "To find out", icon: ListChecks, n: next.length + idea.open.length, there: next.length + idea.open.length > 0, body: () => <>

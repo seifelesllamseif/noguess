@@ -9,10 +9,10 @@ export const viewport = {
   world: null as HTMLElement | null,
   /** What the panels cover. */
   inset: { left: 0, top: 0, right: 0, bottom: 0 },
-  /** Every card there is, those the person is at, and those before and after them. */
+  /** Every card there is, those the person is at, and the one that grew out of. */
   all: [] as Box[],
   here: [] as Box[],
-  near: [] as Box[],
+  before: undefined as Box | undefined,
   /** The view goes along with those, until it is moved by hand. */
   follow: true,
   /** There is no room for the version before: it is out of the way as long as the view follows. */
@@ -60,27 +60,27 @@ function scrolled() {
   void world!.offsetWidth // a move from here starts here
 }
 
-/** All of it, or what can still be read of it from its top. */
-function fit(boxes: Box[], anim: boolean, least = 0, near: Box[] = []) {
+/** All of it in the middle, or what can still be read of it from its top: no smaller than `least`, and no larger than `most`. */
+function fit(boxes: Box[], anim: boolean, least = 0, most = 1, keeps = false) {
   if (!viewport.canvas || !boxes.length) return
   scrolled()
-  // With a least it goes along with what changes: in steps, so that one line more in a card does not move everything.
-  const a = area(), r = union(boxes), most = least ? Math.floor(whole(r) * 10) / 10 : whole(r), z = clamp(Math.max(Math.min(most, 1), Math.min((a.w - 2 * pad()) / r.w, least)))
-  const all = union([...boxes, ...near]), fits = all.w * z <= a.w - 2 * pad(), from = near.find((b) => b.x < r.x)
-  const more = fits ? all : union([...boxes, ...near.filter((b) => b !== from)]), side = Math.max((a.w - r.w * z) / 2 - pad(), 0)
+  const a = area(), r = union(boxes), all = whole(r), { before: from, z: was } = viewport
+  let z = clamp(Math.max(Math.min(least ? Math.floor(all * 20) / 20 : all, most), Math.min((a.w - 2 * pad()) / r.w, least)))
+  // It goes along with what changes, but one line more or less in a card moves nothing nearer or further away.
+  if (keeps && was <= all && was <= most && was > z / 1.13) z = was
   viewport.z = z
-  viewport.x = a.x + (a.w - r.w * z) / 2 - r.x * z + Math.max(-side, Math.min(side, (r.x + r.w / 2 - more.x - more.w / 2) * z))
-  // Where what it grew out of has no room, only its line shows: half a name is no name.
-  viewport.alone = !!from && !fits
+  viewport.x = a.x + (a.w - r.w * z) / 2 - r.x * z
   viewport.y = a.y + Math.max((a.h - r.h * z) / 2, low()) - r.y * z
+  // Where what it grew out of has no room beside it, only its line shows: half a name is no name.
+  viewport.alone = !!from && from.x * z + viewport.x < a.x + 8
   apply(anim)
 }
 export const fitAll = () => { viewport.follow = false; fit(viewport.all, true) }
-/** What it grew out of and what grew out of it show as far as there is room beside it. */
-export const goHere = (anim = true) => { viewport.follow = true; fit(viewport.here, anim, innerWidth < 640 ? 1 : 0.8, viewport.near) }
+/** As large as there is room for, on a large screen more than life-size. */
+export const goHere = (anim = true, keeps = false) => { const phone = innerWidth < 640; viewport.follow = true; fit(viewport.here, anim, phone ? 1 : 0.7, phone ? 1 : 1.25, keeps) }
 export const goTo = (boxes: Box[]) => { viewport.follow = false; fit(boxes, true, 1) }
 /** What the person is at changed its size, or the room it has. */
-export const stay = (anim = true) => { if (viewport.follow) goHere(anim); else apply(anim) }
+export const stay = (anim = true) => { if (viewport.follow) goHere(anim, true); else apply(anim) }
 
 function isHere() {
   const { canvas, here: [b], x, y, z } = viewport

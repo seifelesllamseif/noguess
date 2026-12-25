@@ -10,7 +10,7 @@ import { SHIFT, Tip } from "@/tip"
 
 /** In a row: its room opens and closes with it. */
 export const Slide = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
-  <span inert={!on} className={cn("grid transition-[grid-template-columns,margin,opacity] duration-220 ease-spring motion-reduce:transition-none", on ? "grid-cols-[1fr]" : "-ms-1 grid-cols-[0fr] opacity-0")}><span className="min-w-0 overflow-clip [overflow-clip-margin:4px]">{children}</span></span>
+  <span inert={!on} className={cn("grid transition-[grid-template-columns,margin,opacity,visibility] duration-220 ease-spring motion-reduce:transition-none", on ? "grid-cols-[1fr]" : "invisible -ms-1 grid-cols-[0fr] opacity-0")}><span className="min-w-0 overflow-clip [overflow-clip-margin:4px]">{children}</span></span>
 )
 
 /** Back to the version the person is at. There already, it is a lit icon, as in a maps app. */
@@ -18,7 +18,7 @@ export function GoButton({ label }: { label: string }) {
   const here = useHere()
   return (
     <Tip label={here ? "You are here" : label} keys={[SHIFT, "2"]}>
-      <Button variant="ghost" aria-label={label} aria-current={here ? "location" : undefined} onClick={() => goHere()} className={cn("gap-0 px-2", !here && "text-muted-foreground")}><Target /><Slide on={!here}><span className="ps-2 pe-1 max-sm:hidden">{label}</span></Slide></Button>
+      <Button variant="ghost" aria-label={label} aria-current={here ? "location" : undefined} onClick={() => goHere()} className={cn("gap-0 px-2", here ? "max-sm:hidden" : "text-muted-foreground")}><Target /><Slide on={!here}><span className="ps-2 pe-1 max-sm:hidden">{label}</span></Slide></Button>
     </Tip>
   )
 }

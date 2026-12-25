@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChevronDown } from "lucide-react"
 import { cn } from "cn"
 import { PARTS } from "@/idea"
 import { Rolling, Seconds } from "@/ask"
 import { Flower } from "@/flower"
 import { CircleAlert, CircleHelp, Done, ListChecks, Path, Reading, Route, Search as Looking, Thinking, Writing } from "@/icons"
 import { follows, smooth } from "@/motion"
-import { Fold } from "@/settings"
-import { doing, grows, useKept, useLive, usePart, type Job, type Search, type Work } from "@/store"
+import { WORK } from "@/next"
+import { doing, grows, set, useLive, usePart, type Job, type Search, type Work } from "@/store"
 
 // How the AI's work shows while it goes on, after Pin UI's Thinking Timeline and Code Stream (THIRD-PARTY.md). Nothing in it is
 // made up: a search and its pages are there once they are, and a step once that part of the answer is being written.
@@ -97,17 +96,15 @@ export function Stream({ text }: { text: string }) {
   return <p ref={follows} dir="auto" tabIndex={-1} className="goes-on col-span-2 col-start-2 mt-1 h-30 touch-pan-y overflow-y-auto overscroll-contain text-[13px] leading-5 text-pretty whitespace-pre-line wrap-anywhere text-foreground outline-none">{words.map((w, i) => <span key={i} className="word">{w}</span>)}</p>
 }
 
-/** On the toolbar while something is looked for whose place is not on the map, or out of view there. Its first line folds the rest away, and it stays that way. */
+/** On the toolbar, on one line: that something is being done whose place is not on the map or not in view, for a person who is at something else. Pressed, the card shows it. */
 export function Strip({ job, elsewhere }: { job: Job; elsewhere: boolean }) {
-  const [open, setOpen] = useKept("steps", true), says = `${doing(job.what)}${elsewhere ? `, for ${job.idea.name}` : ""}`, step = useStep(job.what), pages = useLive().searched.reduce((n, s) => n + (s.pages?.length ?? 0), 0)
-  const line = <><Flower fills={[0, 0, 0, 0, 0, 0]} working /><span className="shimmer min-w-0 flex-1 truncate">{says}</span>{pages > 0 && <span className="flex text-xs leading-5 text-muted-foreground max-sm:hidden"><Rolling n={pages} />&nbsp;{pages === 1 ? "page" : "pages"}</span>}<Seconds since={job.since} /></>, ROW = "flex min-h-9 w-full items-center gap-2.5 px-3 py-1.5 text-start text-sm"
+  const says = `${doing(job.what)}${elsewhere ? `, for ${job.idea.name}` : ""}`, step = useStep(job.what), pages = useLive().searched.reduce((n, s) => n + (s.pages?.length ?? 0), 0)
+  const line = <><Flower fills={[0, 0, 0, 0, 0, 0]} working /><span className="shimmer min-w-0 truncate">{says}</span>{pages > 0 && <span className="flex text-xs leading-5 text-muted-foreground max-sm:hidden"><Rolling n={pages} />&nbsp;{pages === 1 ? "page" : "pages"}</span>}<Seconds since={job.since} /></>, ROW = "flex min-h-9 w-full items-center gap-2.5 px-3 py-1.5 text-start text-sm"
   return (
-    <div ref={smooth} className={cn("card-in mb-2 max-w-(--room) self-center overflow-clip rounded-xl border bg-popover shadow-md", elsewhere ? "w-max" : "w-[min(26rem,var(--room))]")}>
+    <div ref={smooth} className="card-in mb-2 w-max max-w-(--room) self-center overflow-clip rounded-xl border bg-popover shadow-md">
       <span role="status" className="sr-only">{says}{!elsewhere && `: ${step}`}</span>
-      {elsewhere ? <div aria-hidden className={ROW}>{line}</div> : <>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(ROW, "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}>{line}<ChevronDown className={cn("size-3.5 text-muted-foreground transition-[rotate] duration-200 ease-soft motion-reduce:transition-none", !open && "-rotate-90")} /></button>
-        <Fold open={open}><div ref={follows} className={cn("goes-on overflow-y-auto overscroll-contain px-2.5 pt-1 pb-3", job.what === "look" ? "h-60" : grows(job.what) ? "h-52" : "h-32")}><Steps what={job.what} /></div></Fold>
-      </>}
+      {elsewhere ? <div aria-hidden className={ROW}>{line}</div>
+        : <button type="button" onClick={() => set({ step: WORK, part: null })} className={cn(ROW, "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}>{line}<span className="sr-only">, show how far it is</span></button>}
     </div>
   )
 }

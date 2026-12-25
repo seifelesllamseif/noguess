@@ -35,18 +35,30 @@ why they would switch and what must be true. A petal is an outline while its par
 guess, and full once it is known. Press one to read its lines, each with where it comes
 from. **That's right** settles a guess; **Not quite** lets you say what is true instead.
 
-The dot under the flower shows what the AI is doing. It thinks in violet, searches in blue,
-reads in teal and writes in pink. In amber it has a question for you, and in red something
-went wrong. It smiles when an answer is there or more of the idea is known, and says nothing
-about the idea by that. It can be poked and pulled, too.
+Nod, the dot under the flower, does what the AI does: he thinks, searches, reads and writes.
+He is glad when there is an answer or a new version, and says nothing about the idea by that.
+Pet him, carry him off or throw him; Settings can send him away.
 
-Then go on from the bar below, in any order and as often as you like:
+Then press **Space**, or the button it stands on, for whatever comes next. noguess goes from
+one thing to the next: each guess, each question, your answers worked in, a web search, what
+it found. The card shows one at a time.
+
+- **1**, **2** and **3** pick an answer, and Enter calls a guess right.
+- **I don't know** is an answer too: the AI takes the likeliest one as a guess and looks for
+  it with the next web search.
+- Space goes past what you leave open. A guess you pass by stays one.
+- Escape closes what is open, and it stays closed until you press Space again.
+
+Turn on **Auto** and the AI goes on by itself, and waits where only you can answer. It asks
+twice and searches twice at most, and never hands over to nomiss by itself. **Stop** ends what
+it is doing and turns Auto off.
+
+You can also go your own way, in any order and as often as you like. **Change it** is on the
+bar, and the others are under its three dots:
 
 - **Change it.** Say what you would change, and it is worked into the idea.
 - **Ask me.** The few questions whose answers would change the idea most, starting from its
-  guesses. Pick an answer or write your own. **I don't know** is an answer too: have the
-  likeliest one suggested and marked as a guess, have it looked up with the next web
-  search, or keep the question for later.
+  guesses. Pick an answer or write your own.
 - **Directions.** Three other ways it could go, one of them bold, each with what it would
   cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
 - **Web.** What does this already, what speaks for the idea, what speaks against it and

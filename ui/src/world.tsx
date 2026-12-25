@@ -4,17 +4,18 @@ import { X } from "lucide-react"
 import { PARTS, fills, type Direction, type Part, type Version } from "@/idea"
 import { Seconds } from "@/ask"
 import { goHere, goTo, see, stay, viewport } from "@/canvas"
-import type { Mood } from "@/dot"
-import { Dot, Flower, Petal } from "@/flower"
+import { Flower, Petal } from "@/flower"
 import { Go } from "@/go"
 import { Info, Route, Scale } from "@/icons"
 import { fades, leave, sized, still, whenSized } from "@/motion"
+import { asks } from "@/next"
 import { place, type Box } from "@/place.ts"
+import { usePrefs } from "@/prefs"
 import { play } from "@/sound"
-import { doing, go, grows, run, set, tie, tied, useLive, useNow, usePart, type Job } from "@/store"
+import { doing, given, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/store"
 import { ties, type Ends } from "@/ties"
 import { Steps } from "@/timeline"
-import { HIGH, KEYS, Names, Opened, SPOT, face, side, type Room } from "@/version"
+import { HIGH, KEYS, Names, Opened, SPOT, face, side, stepOf, type Room } from "@/version"
 
 const SMALL = 256, MAKING = 320, BELOW = 44, GAP = 16
 /** As long as a card takes to open: page.css has it too. */
@@ -60,22 +61,11 @@ const Making = ({ job, size }: { job: Job; size: string }) => (
   </div>
 )
 
-/** What the dot is at: what the AI does here just now, else what waits for the person. It is glad when more of the idea is known, when someone says something to it and when the AI is done. */
-function Alive({ job, known }: { job: Job | null; known: number }) {
-  const { idea, wrong, card, fresh } = useNow(), { searched, at, text, names } = useLive(), told = useRef({ joy: fresh === idea?.current ? 1 : 0, much: -1, job, idea })
-  const mood: Mood = !job ? wrong ? "oops" : card === "questions" ? "ask" : "rest"
-    : at || text || names.length ? job.what === "read" ? "read" : "write"
-    : !searched.length ? "think" : searched.every((s) => s.pages) ? "read" : "search"
-  const was = told.current, much = known + (idea ? 1 + (idea.heard?.length ?? 0) : 0)
-  if (was.much !== much || was.job !== job) told.current = { joy: was.joy + +(was.much >= 0 && much > was.much || !!was.job && !job && mood === "rest" && was.idea !== idea), much, job, idea }
-  return <Dot mood={mood} joy={told.current.joy} />
-}
-
 const NEW: Version = { id: 1, parent: null, at: "", title: "", change: "", text: "", words: [] }
 
 /** The versions of an idea as they grew out of each other: the one the person is at is open, with the ways it could go under it. */
 export function World({ room }: { room: Room }) {
-  const { idea, job, part, card } = useNow()
+  const now = useNow(), { idea, job, part } = now, { mascot } = usePrefs()
   const world = useRef<HTMLDivElement>(null), wires = useRef<ReturnType<typeof ties>>(undefined)
   const [ground] = useState(() => (e: HTMLDivElement | null) => { world.current = e; return fades(e) })
   const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(":scope > .node")].map(box), kept: tied, keep: tie, play }); return wires.current.stop })
@@ -91,7 +81,9 @@ export function World({ room }: { room: Room }) {
   const reading = usePart(mine?.what === "read" && mine.v === at)
   // On a phone the toolbar says what is looked for, and a card does not need the room of what hangs under it.
   const phone = innerWidth < 640, turning = mine?.what === "turn" && mine.v === at, looking = turning && !phone
-  const ways = turning || mine?.what === "take" || card === "questions" && !phone ? [] : here.directions ?? []
+  /** One thing at a time: the ways it could go are there again after it. */
+  const step = idea && !part ? stepOf(now, here) : null
+  const ways = turning || mine?.what === "take" || step && !phone ? [] : here.directions ?? []
   const under = looking ? ["ways"] : ways.map((_, i) => `way${i}`)
 
   // Where everything stands.
@@ -118,7 +110,7 @@ export function World({ room }: { room: Room }) {
     return whenSized(read)
   })
 
-  const was = useRef<Map<string, Box>>(new Map()), stood = useRef(at), ready = Object.keys(tall).length > 0, sign = JSON.stringify([at, ...boxes])
+  const was = useRef<Map<string, Box>>(new Map()), stood = useRef(at), seen = useRef(""), ready = Object.keys(tall).length > 0, sign = JSON.stringify([at, step, ...boxes])
   useLayoutEffect(() => {
     viewport.canvas = world.current!.closest("main")
     if (!ready) return
@@ -142,12 +134,16 @@ export function World({ room }: { room: Room }) {
     viewport.world = world.current
     viewport.all = [...boxes.values()]
     const hang = under.map((key) => boxes.get(key)!)
-    viewport.here = phone ? [mid] : [mid, ...(making && mine!.v === at ? [boxes.get(String(making))!] : []), ...hang]
-    viewport.near = cards.filter((c) => c.parent === at || c.id === here.parent).map((c) => boxes.get(String(c.id))!)
-    if (first || stood.current !== at || phone && before.has("way0") && !ways.length) { goHere(!first); if (first) void world.current!.offsetWidth } // where it begins is not a move
-    else if (phone && !before.has("way0") && ways.length) goTo(hang) // what was found is below what one sees
+    // What is being made is where it will open.
+    viewport.here = making && mine!.v === at ? [boxes.get(String(making))!] : phone ? [mid] : [mid, ...hang]
+    viewport.before = boxes.get(String(here.parent))
+    // Another version, one more on its way, another thing to do: it comes to the middle, wherever the map was moved to.
+    const about = [at, making, step].join("\n"), other = seen.current !== about
+    if (phone && !before.has("way0") && ways.length && !first && stood.current === at) goTo(hang) // what was found is below what one sees
+    else if (other || phone && before.has("way0") && !ways.length) { goHere(!first, !first); if (first) void world.current!.offsetWidth } // where it begins is not a move
     else if (tag && over.length) see(tag) // turned back, the view goes back too
     else stay()
+    seen.current = about
     stood.current = at
     turned.current = undefined
     wires.current!.draw(TIME + 60)
@@ -156,9 +152,9 @@ export function World({ room }: { room: Room }) {
   // What had the focus was the small card, which is open now.
   useEffect(() => { if (document.activeElement?.matches("[data-small]") && document.activeElement.closest(`[id='n:${at}']`)) el(String(at)).focus({ preventScroll: true }) }, [at])
 
-  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, lit = part ? [KEYS.indexOf(part)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
+  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, asked = step && asks(here, given()).find(({ q }) => q === step)?.point?.part, shown = part ?? asked, lit = shown ? [KEYS.indexOf(shown)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
   // In the middle beside a long text: it stays where it is on the screen when the text does not.
-  const spot = SPOT(room), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
+  const small = room.stacked && !!step, spot = SPOT(room, small), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (
     <div ref={ground} data-first="" className="world absolute top-0 left-0 size-px origin-top-left">
       <svg aria-hidden className="pointer-events-none absolute top-0 left-0 size-px overflow-visible fill-none stroke-muted-foreground/45 stroke-[1.5]">
@@ -170,7 +166,7 @@ export function World({ room }: { room: Room }) {
         const v = versions.find((v) => v.id === id), open = id === at
         const sheet = v ? v.sheet : versions.find((v) => v.id === mine!.v)?.sheet
         return (
-          <div key={id} id={`n:${id}`} data-making={!v || undefined} data-before={id === here.parent || undefined} tabIndex={open ? -1 : undefined} role={open ? "group" : undefined} aria-label={open && idea ? `Version ${id}, ${v!.title}` : undefined}
+          <div key={id} id={`n:${id}`} data-needs={open || undefined} data-making={!v || undefined} data-edge={v ? undefined : ""} data-before={id === here.parent || undefined} tabIndex={open ? -1 : undefined} role={open ? "group" : undefined} aria-label={open && idea ? `Version ${id}, ${v!.title}` : undefined}
             className={cn("node absolute overflow-clip border bg-card text-card-foreground outline-none has-[[data-small]:focus-visible]:border-ring has-[[data-small]:focus-visible]:ring-3 has-[[data-small]:focus-visible]:ring-ring/50",
               open ? "z-2 rounded-2xl shadow-xl" : v ? "z-1 rounded-lg shadow-xs hover:border-ring hover:shadow-md data-hover:border-ring" : cn("rounded-lg border-dashed", mine!.what === "take" ? "z-3" : "z-0"))}>
             {v ? (
@@ -180,10 +176,10 @@ export function World({ room }: { room: Room }) {
               </button>
             ) : <Making job={mine!} size={String(id)} />}
             <div className="bloom pointer-events-none absolute top-0 left-0 origin-top-left" style={{ width: spot.size, height: spot.size, transform: open ? `translate(${spot.x}px, ${spot.y + down}px)` : `translate(12px, 10px) scale(${20 / spot.size})` }}>
-              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && <Alive job={mine} known={fills(sheet).reduce<number>((sum, f) => sum + (f ?? 0), 0)} />} />
-              {open && <Names v={v!} room={room} lit={lit} pointed={pointed} onPick={v!.sheet && pick} />}
+              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && mascot} />
+              {open && !small && <Names v={v!} room={room} lit={lit} pointed={pointed} onPick={v!.sheet && pick} />}
             </div>
-            {open && <Opened v={v!} room={room} job={mine} />}
+            {open && <Opened v={v!} room={room} spot={spot} step={step} job={mine} pointed={pointed} onPoint={point} onPick={pick} />}
           </div>
         )
       })}
