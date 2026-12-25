@@ -21,6 +21,15 @@
 .mascot [data-shade] { fill: #000; opacity: 0.12; }
 .mascot [data-touch] { fill: transparent; }
 .mascot [data-layer] { stroke: var(--line); stroke-width: 0.07; stroke-linecap: round; stroke-linejoin: round; }
+/* The dot he may be instead: his mouth, his cheeks and his hands. What he has is outlined in black by night too. */
+.mascot[data-looks="dot"] [data-layer] { stroke: #0a0a0a; stroke-width: 0.06; }
+.mascot [data-chew] { fill: var(--ink); stroke: var(--line); stroke-width: 0.07; }
+.mascot [data-blush] { fill: #ff6f91; }
+.mascot [data-mouth] path { fill: var(--line); stroke: var(--line); stroke-width: 0.075; }
+.mascot [data-mouth] [data-tongue] { fill: #ff7a6b; stroke: none; }
+.mascot [data-hand] path { stroke-linecap: round; stroke-linejoin: round; stroke-width: 0.19; }
+.mascot [data-hand] [data-skin] { stroke: var(--ink); }
+.mascot [data-hand] [data-rim] { fill: var(--line); stroke-width: 0.33; }
 .mascot .thing { transform-box: fill-box; transform-origin: center; }
 .says { position: absolute; left: 0; top: 0; }
 .says > span { position: absolute; bottom: 0; padding: 6px 12px; border-radius: 16px; background: #fff; color: #0a0a0a; box-shadow: 0 0 0 1.5px #0a0a0a; font-size: 13px; font-weight: 600; line-height: 16px; white-space: nowrap; }

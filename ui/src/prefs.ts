@@ -13,8 +13,8 @@ export interface Prefs {
   auto: boolean
   /** The words to see first stand out in a text. */
   marks: boolean
-  /** Nod keeps the person company (mascot.ts). */
-  mascot: boolean
+  /** What the dot under the flower is: Nod as a cat, Nod as a dot with a face, or only a dot (mascot.ts). */
+  mascot: "cat" | "dot" | "off"
   /** What the hand does can be heard. */
   hand: boolean
   /** How the person hears that work is done, asks them or stopped. */
@@ -26,9 +26,11 @@ export interface Prefs {
 }
 
 const KEY = "noguess-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, auto: false, marks: true, mascot: true, hand: location.pathname !== "/idea" /* a guest has no switch for it */, alerts: "none", sounds: "classic", legend: true }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", glass: true, solid: 30, auto: false, marks: true, mascot: "cat", hand: location.pathname !== "/idea" /* a guest has no switch for it */, alerts: "none", sounds: "classic", legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } } catch { return DEFAULTS } })()
+// It was a switch.
+if (typeof prefs.mascot === "boolean") prefs.mascot = prefs.mascot ? "cat" : "off"
 const shape = () => {
   const root = document.documentElement
   root.dataset.corners = prefs.corners

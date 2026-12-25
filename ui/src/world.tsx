@@ -176,7 +176,7 @@ export function World({ room }: { room: Room }) {
               </button>
             ) : <Making job={mine!} size={String(id)} />}
             <div className="bloom pointer-events-none absolute top-0 left-0 origin-top-left" style={{ width: spot.size, height: spot.size, transform: open ? `translate(${spot.x}px, ${spot.y + down}px)` : `translate(12px, 10px) scale(${20 / spot.size})` }}>
-              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && mascot} />
+              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && mascot !== "off"} />
               {open && !small && <Names v={v!} room={room} lit={lit} pointed={pointed} onPick={v!.sheet && pick} />}
             </div>
             {open && <Opened v={v!} room={room} spot={spot} step={step} job={mine} pointed={pointed} onPoint={point} onPick={pick} />}

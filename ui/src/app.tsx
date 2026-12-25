@@ -176,7 +176,7 @@ function Page() {
         </div></Quiet>
       </section>
 
-      {mascot && <Company />}
+      {mascot !== "off" && <Company />}
       <Details />
       <Build />
       <ExportDialog idea={idea} v={v} open={exporting} onClose={() => setExporting(false)} onReady={(kind) => { setExporting(false); setTimeout(() => send(kind), 200) }} />

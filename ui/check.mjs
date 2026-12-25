@@ -1038,18 +1038,28 @@ async function showing() {
   }));
 }
 
-/** Nod lives under the flower: he looks where the hand is, does what the AI does, and can be petted and carried off. Nothing of him runs while nothing happens. */
-async function living() {
-  const calmly = { ...{ viewport: { width: 1440, height: 900 } } }, page = await fresh("living", calmly), nod = page.locator(".mascot");
-  // What he thinks of by himself is up to chance: here he thinks of nothing.
-  await page.addInitScript(() => { Math.random = () => 0.9; localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met"); });
-  await page.addInitScript((key) => localStorage.setItem("noguess-key", key), key);
-  idea("living");
-  await page.goto(`${address}#living`);
+/** A page with Nod on it, who thinks of nothing by himself: that is up to chance. And a way to wait until he does something. */
+async function withNod(id) {
+  const page = await fresh(id);
+  await page.addInitScript((key) => { Math.random = () => 0.9; localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met"); localStorage.setItem("noguess-key", key); }, key);
+  idea(id);
+  await page.goto(`${address}#${id}`);
   const is = async (does, on = page) => { await on.locator(`.mascot[data-does="${does}"]`).waitFor(); assert.doesNotMatch(await on.locator(".mascot").innerHTML(), /NaN|undefined/, does); };
   await is("hello");
   await is("");
   await button(page, "The problem").click(); // where someone is at something he shows nobody the way on
+  return [page, is];
+}
+/** The longest time in which nothing of the page was drawn anew, out of `ms`. */
+const rests = async (on, ms) => on.evaluate((ms) => new Promise((ok) => {
+  const real = window.requestAnimationFrame, from = performance.now(), at = [from];
+  window.requestAnimationFrame = (f) => { at.push(performance.now()); return real(f); };
+  setTimeout(() => { window.requestAnimationFrame = real; at.push(performance.now()); ok(Math.max(...at.slice(1).map((t, i) => t - at[i]))); }, ms);
+}), ms);
+
+/** Nod lives under the flower: he looks where the hand is, and can be petted, carried off and thrown. Nothing of him runs while nothing happens. */
+async function living() {
+  const [page, is] = await withNod("living"), nod = page.locator(".mascot");
   const box = () => nod.locator("[data-whole]").boundingBox(), hand = async (x, y) => { const b = await box(); await page.mouse.move(b.x + b.width / 2 + x, b.y + b.height / 2 + y, { steps: 4 }); };
   /** How far to the right his eyes are, and how far down. */
   const eyes = () => nod.evaluate((g) => ["1", "2"].map((n) => [...g.querySelectorAll("[data-eye]")].reduce((sum, e) => sum + +/\((\S+) (\S+)\)/.exec(e.getAttribute("transform"))[n], 0) / 2));
@@ -1059,12 +1069,6 @@ async function living() {
     for (let i = 0; i < 20 && !ok(at); i++) { await hand(x + (i % 2), y); await sleep(150); at = await eyes(); } // he looks after a hand only while it moves
     assert.ok(ok(at), `he does not look ${where}, where the hand is: ${at}`);
   }
-  /** The longest time in which nothing of the page was drawn anew, out of `ms`. */
-  const rests = async (on, ms) => on.evaluate((ms) => new Promise((ok) => {
-    const real = window.requestAnimationFrame, from = performance.now(), at = [from];
-    window.requestAnimationFrame = (f) => { at.push(performance.now()); return real(f); };
-    setTimeout(() => { window.requestAnimationFrame = real; at.push(performance.now()); ok(Math.max(...at.slice(1).map((t, i) => t - at[i]))); }, ms);
-  }), ms);
   assert.ok(await rests(page, 4000) > 700, "he never comes to rest");
   // A poke, and carried off: the map stays where it is, and he comes back to his flower.
   const map = () => page.locator(".world").evaluate((e) => e.style.transform), stood = await map(), home = await box();
@@ -1075,9 +1079,23 @@ async function living() {
   await sleep(300);
   assert.ok((await box()).x > home.x + 100, "he does not come along");
   assert.equal(await map(), stood);
+  // Where the hand is he is, in each frame: quick, resting and trembling.
+  await page.evaluate(() => {
+    const whole = document.querySelector(".mascot [data-whole]"), at = [NaN, NaN];
+    addEventListener("pointermove", (e) => { at[0] = e.clientX; at[1] = e.clientY; }, true);
+    window.off = [];
+    // The hand of a frame, and where he is once that frame is drawn.
+    (function each() { requestAnimationFrame(() => { const [x, y] = at; setTimeout(() => { const neck = new DOMPoint(0, -0.9).matrixTransform(whole.getScreenCTM()); if (x) window.off.push(Math.hypot(neck.x - x, neck.y - y)); }); each(); }); })();
+  });
+  for (let i = 0; i < 50; i++) { await page.mouse.move(800 + 250 * Math.sin(i / 5), 400 + 60 * Math.sin(i / 3)); await sleep(8); }
+  for (let i = 0; i < 30; i++) { await page.mouse.move(800 + i % 2, 400); await sleep(8); }
+  await sleep(300);
+  const off = await page.evaluate(() => window.off);
+  assert.ok(off.length > 30 && Math.max(...off) < 1.5, `he does not keep still in the hand, ${Math.max(...off)} px off it: ${off.map((n) => n.toFixed(1))}`);
+  // Put down anywhere, he soon goes home.
   await page.mouse.up();
-  const back = () => page.locator(".bloom .mascot, .flower .mascot, .node .mascot").waitFor({ timeout: 25000 });
-  await back();
+  const back = () => page.locator(".flower .mascot").waitFor({ timeout: 9000 });
+  await is("falls"); await back();
   // Thrown against the side of the window he is a ball, bounces off it, and none of him is ever far outside.
   await hand(0, 0); await page.mouse.down(); await hand(60, -120); await is("held");
   for (let x = 700; x < 1400; x += 70) { await page.mouse.move(x, 500); await sleep(12); }
@@ -1091,11 +1109,13 @@ async function living() {
   await page.keyboard.down("ControlOrMeta"); for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120); await page.keyboard.up("ControlOrMeta");
   await sleep(1200);
   assert.ok((await box()).height < 60, `he grows with the map: ${(await box()).height}`);
-  await page.keyboard.press("Shift+Digit1");
-  await still(page);
+}
+
+/** What the AI does Nod does, and an idea the AI is at is not handed over. Who wants nothing to move has him as still as a picture. */
+async function helping() {
+  const [page, is] = await withNod("helping");
   await button(page, "Close").click();
-  // What the AI does.
-  await rewrite(page, "living", (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
+  await rewrite(page, "helping", (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
   const hands = button(page, "Build it"), stands = button(page, /^Not settled|^Shaping|mark it as something else$/), listed = async (what) => { await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill(what); await sleep(200); const n = await page.getByRole("option", { name: new RegExp("^" + what) }).count(); await page.keyboard.press("Escape"); return n; };
   assert.ok(await hands.isEnabled() && await stands.isEnabled() && await listed("Build it") && await listed("Mark as"));
   await more(page, "Directions"); await is("write");
@@ -1109,13 +1129,50 @@ async function living() {
   await button(page, "Stop").evaluate((e) => dispatchEvent(new CustomEvent("mascot", { detail: ["points", "", e] })));
   await is("points"); await is("search");
   await button(page, "Stop").click(); await is("");
-  await rewrite(page, "living", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
+  await rewrite(page, "helping", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
   await more(page, "Directions"); await is("oops");
   // Who wants nothing to move sees the same in his face, and nothing runs.
   const calm = await open("calm", { reducedMotion: "reduce" });
   await is("", calm); await sleep(2500); await is("", calm);
   assert.ok(await calm.locator(".mascot [data-eye]").first().evaluate((e) => e.getBBox().height) > 0.3, "his eyes are shut");
   assert.ok(await rests(calm, 1000) > 900, "he moves for who wants nothing to move");
+}
+
+/** Settings have him as a cat, as a dot with a face and as no more than a dot. He stands on their edge as one chooses, and does the same as either. */
+async function choosing() {
+  for (const [had, has] of [[true, 1], [false, 0]]) { // it was a switch once
+    const page = await fresh("an old choice");
+    await page.addInitScript(([key, mascot]) => { localStorage.setItem("noguess-key", key); localStorage.setItem("noguess-prefs", JSON.stringify({ mascot })); }, [key, had]);
+    idea("choosing-had"); await page.goto(`${address}#choosing-had`); await page.locator(".bloom .petal").first().waitFor(); await sleep(300);
+    assert.deepEqual([await page.locator(".mascot").count(), await page.locator("[data-needs] .bloom .dot").count()], [has, 1 - has], `${had} was stored`);
+  }
+  await Promise.all(Object.entries(LOOKS).map(async ([name, options]) => {
+    const page = await open(`choosing-${name}`, options), nod = page.locator(".mascot"), panel = page.getByRole("dialog", { name: "Settings" });
+    const choose = async (what) => { await panel.getByRole("radio", { name: what, exact: true }).click(); await still(page); };
+    // A phone remembers whether the sidebar was open.
+    const settings = async () => { if (await button(page, "Show the sidebar").count()) await button(page, "Show the sidebar").click(); await button(page, "Settings").click(); await still(page); };
+    await settings();
+    // He is a dot once nothing of the cat is left, and the other way round.
+    const looks = () => nod.evaluate((g) => ["[data-mouth]", "[data-hand]"].map((q) => g.querySelector(q).style.display !== "none").concat(+/scale\((\S+)/.exec(g.querySelector("[data-whiskers]").getAttribute("transform"))[1] < -0.5));
+    const turns = async (to) => { for (let i = 0; i < 60 && String(await looks()) !== String(to); i++) await sleep(50); assert.deepEqual(await looks(), to); };
+    await turns([false, false, true]);
+    // On its upper edge one sees him, however little room there is.
+    const stands = async () => { const [him, it] = [await nod.locator("[data-whole]").boundingBox(), await panel.boundingBox()]; return him.y < it.y - 10 && Math.abs(him.y + him.height - it.y) < 12 && him.x > it.x && him.x + him.width < it.x + it.width; };
+    for (let i = 0; i < 60 && !await stands(); i++) await sleep(50);
+    assert.ok(await stands(), "he does not stand on the edge of the settings");
+    await choose("Dot with a face"); await turns([true, true, false]);
+    if (process.env.SHOTS) { await sleep(500); await page.screenshot({ path: join(process.env.SHOTS, `${name}-choosing.png`) }); }
+    for (const what of ["think", "search", "read", "write", "ask", "glad", "oops"]) {
+      await page.evaluate((what) => dispatchEvent(new CustomEvent("mascot", { detail: [what] })), what);
+      await page.locator(`.mascot[data-does="${what}"]`).waitFor(); await sleep(150);
+      assert.doesNotMatch(await nod.innerHTML(), /NaN|undefined/, what);
+    }
+    await choose("Plain dot"); await nod.waitFor({ state: "detached" });
+    await page.reload(); await page.locator("[data-needs] .bloom .dot").waitFor(); await sleep(400);
+    assert.equal(await nod.count(), 0, "he is there again");
+    await settings();
+    await choose("Cat"); await nod.waitFor(); await turns([false, false, true]);
+  }));
 }
 
 /** What the browser does for paper is no change of the theme. */
@@ -1601,6 +1658,14 @@ async function sounding() {
   const [run, goes] = await heard(() => handle.click(), 2);
   assert.ok(run.length > 20 && goes?.length, "a click does not pull it");
   await page.getByRole("group", { name: /^Version 5/ }).waitFor();
+  // He holds up a paw: who hits it hears that, and he is glad. Another press on him is a note.
+  const does = (what) => page.locator(`.mascot[data-does="${what}"]`).waitFor(), pressed = async (part) => { const { x, y, width, height } = await page.locator(`.mascot ${part} >> visible=true`).last().boundingBox(); await page.mouse.click(x + width / 2, y + height / 2); };
+  await page.evaluate(() => dispatchEvent(new CustomEvent("mascot", { detail: ["five"] })));
+  await does("five"); await sleep(400);
+  const slap = await once("a high five", () => pressed("[data-skin=leg]"));
+  await does("glad");
+  const poke = await once("a poke", () => pressed("[data-skin=body]"));
+  assert.ok(slap.length > 6 && poke.length < 3, `a high five sounds like any press: ${slap} and ${poke}`);
   // Which sounds, and none.
   await button(page, "Settings").click();
   const dialog = page.getByRole("dialog"), listen = async () => { const all = []; for (const name of ["Done", "Asks you", "Error"]) all.push(await once(name, () => dialog.getByRole("button", { name }).click())); return all; };
@@ -1649,7 +1714,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, showing, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

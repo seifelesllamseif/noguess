@@ -1,5 +1,7 @@
+import type { Shape } from "@/dots"
+
 /**
- * All the mascot does (mascot.ts), each thing as a small play: for every moment `t`, in seconds since it began, what he has turned
+ * All the mascot does (mascot.ts) as the cat he is; dots.ts has the same for the dot he may be instead. Each thing as a small play: for every moment `t`, in seconds since it began, what he has turned
  * into, where his paws and his tail are and what his face does. What a play does not say is as it is at rest. Everything goes there
  * on springs, so a play may begin or stop at any moment. All is around the middle of him, half of his width is 1, and he stands on 1.
  * noguess and nomiss have this same file.
@@ -20,6 +22,13 @@ export interface Stage {
   /** The left paw is 0. The arm to it begins at the shoulder `sx`, `sy`. */
   paw(i: 0 | 1, x: number, y: number, size?: number, sx?: number, sy?: number): void
   paws(x: number, y: number, size?: number, sx?: number, sy?: number): void
+  /** The dot has a mouth, bent up or down, open wide, or round, something in his cheeks, and they get red. */
+  smile: number; wide: number; round: number; chew: number; blush: number
+  /** And hands: the left one is 0. Its fingers point up, and `a` degrees to the right of that. What it has is so far from it. */
+  hand(i: 0 | 1, x: number, y: number, a?: number, how?: Shape, size?: number): void
+  both(x: number, y: number, a?: number, how?: Shape, size?: number): void
+  held(i: 0 | 1, n: number, x?: number, y?: number, a?: number, size?: number): void
+  at(i: 0 | 1): [x: number, y: number]
   /** The nth thing of the play stands there. */
   put(n: number, x: number, y: number, a?: number, size?: number, light?: number): void
   /** The line of the nth thing goes this way. */
@@ -43,13 +52,14 @@ export interface Act {
   says?: string[]
 }
 
-const TAU = Math.PI * 2, { sin, cos, abs, min, max, floor } = Math
+const { sin, cos, abs, min, max, floor } = Math
+export const TAU = Math.PI * 2
 /** 0 until `a`, 1 from `b` on, and smooth between. */
-const goes = (t: number, a: number, b: number) => { const x = min(1, max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
-const between = (a: number, b: number, much: number) => a + (b - a) * much
+export const goes = (t: number, a: number, b: number) => { const x = min(1, max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
+export const between = (a: number, b: number, much: number) => a + (b - a) * much
 /** The height of what is thrown up and comes down again, `much` of its way done. */
-const arc = (much: number) => 4 * much * (1 - much)
-const wave = (t: number, often: number) => sin(t * TAU * often)
+export const arc = (much: number) => 4 * much * (1 - much)
+export const wave = (t: number, often: number) => sin(t * TAU * often)
 
 /** One look: its outline, begun at the top and drawn to the right. Then the middle of the face, its size, how far the eyes are apart, and how much of a cat's face it is. Then the tail: where it begins, which way, how much it curls and how long it is. And whether it has paws. */
 type Look = [outline: string, face: [x: number, y: number, size: number, gap: number, cat: number], tail: [x: number, y: number, way: number, curl: number, long: number], paws?: 1]
@@ -76,23 +86,24 @@ export const LOOKS = {
 export type Kind = keyof typeof LOOKS
 
 /** What he is made of, and the line on it. What is his is of the same. */
-const INK = "var(--ink)", LINE = "var(--line)"
-const g = (inside: string, where = "") => `<g ${where}>${inside}</g>`
-const line = (d: string, color = LINE, wide = 0.07) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wide}"/>`
-const flat = (d: string, color: string) => `<path d="${d}" fill="${color}" stroke="none"/>`
-const shape = (d: string, color = INK) => `<path d="${d}" fill="${color}"/>`
-const ball = (r: number, color = INK, more = "") => `<circle r="${r}" fill="${color}" ${more}/>`
-const RED = "#ef5350", BLUE = "#4a90f0", VIOLET = "#8b6cf6", PINK = "#f26fb0", GREEN = "#3bb273", ORANGE = "#f59e2f", GREY = "#a6a19a"
+export const INK = "var(--ink)", LINE = "var(--line)"
+export const g = (inside: string, where = "") => `<g ${where}>${inside}</g>`
+export const line = (d: string, color = LINE, wide = 0.07) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wide}"/>`
+export const flat = (d: string, color: string) => `<path d="${d}" fill="${color}" stroke="none"/>`
+export const shape = (d: string, color = INK) => `<path d="${d}" fill="${color}"/>`
+export const ball = (r: number, color = INK, more = "") => `<circle r="${r}" fill="${color}" ${more}/>`
+export const RED = "#ef5350", BLUE = "#4a90f0", VIOLET = "#8b6cf6", PINK = "#f26fb0", GREEN = "#3bb273", ORANGE = "#f59e2f", GREY = "#a6a19a"
 
-const HEART = shape("M0 .26C-.34 0-.3-.26-.12-.26Q-.02-.26 0-.14Q.02-.26 .12-.26C.3-.26 .34 0 0 .26Z", RED)
-const STAR = shape("M0-.24L.07-.08L.24-.07L.11 .05L.15 .22L0 .13L-.15 .22L-.11 .05L-.24-.07L-.07-.08Z", "#ffd84d")
-const DROP = shape("M0-.17Q.15 .03 .1 .12A.12 .12 0 0 1-.1 .12Q-.15 .03 0-.17Z", "#7cc7f5")
-const Z = flat("M-.16-.18H.16V-.08L-.04 .09H.17V.19H-.17V.09L.03-.08H-.16Z", GREY)
+export const HEART = shape("M0 .26C-.34 0-.3-.26-.12-.26Q-.02-.26 0-.14Q.02-.26 .12-.26C.3-.26 .34 0 0 .26Z", RED)
+export const STAR = shape("M0-.24L.07-.08L.24-.07L.11 .05L.15 .22L0 .13L-.15 .22L-.11 .05L-.24-.07L-.07-.08Z", "#ffd84d")
+export const DROP = shape("M0-.17Q.15 .03 .1 .12A.12 .12 0 0 1-.1 .12Q-.15 .03 0-.17Z", "#7cc7f5")
+export const Z = flat("M-.16-.18H.16V-.08L-.04 .09H.17V.19H-.17V.09L.03-.08H-.16Z", GREY)
 const ASKS = line("M-.17-.17A.18 .18 0 1 1 .09 .01Q0 .07 0 .17", INK, 0.13) + `<circle cy=".38" r=".085" fill="${INK}" stroke="none"/>`
-const LEAF = "M0 0C-.24-.16-.18-.44 0-.57C.18-.44 .24-.16 0 0Z"
-export const BITS = { STAR, petal: (i: number) => flat(LEAF, [VIOLET, PINK, BLUE, ORANGE, GREEN, RED][i % 6]) }
+export const LEAF = "M0 0C-.24-.16-.18-.44 0-.57C.18-.44 .24-.16 0 0Z", petal = (i: number) => flat(LEAF, [VIOLET, PINK, BLUE, ORANGE, GREEN, RED][i % 6])
+/** Each so often a small question mark flies off, over there. */
+export const asks = (t: number, s: Stage, each: number, x: number) => { if (s.now(floor(t / each) * each + 0.35)) s.flies(ASKS, x, -1.15, x * 0.4, -0.75, 1900, 1, x * 12) }
 /** Short lines around where something was hit. */
-const SPARKS = (s: Stage, x: number, y: number) => { for (const a of [-60, 0, 60]) s.flies(line("M0-.1V.1", ORANGE, 0.09), x + sin((a * TAU) / 360) * 0.3, y - cos((a * TAU) / 360) * 0.3, sin((a * TAU) / 360) * 0.4, -cos((a * TAU) / 360) * 0.4, 320, 1, a) }
+export const SPARKS = (s: Stage, x: number, y: number) => { for (const a of [-60, 0, 60]) s.flies(line("M0-.1V.1", ORANGE, 0.09), x + sin((a * TAU) / 360) * 0.3, y - cos((a * TAU) / 360) * 0.3, sin((a * TAU) / 360) * 0.4, -cos((a * TAU) / 360) * 0.4, 320, 1, a) }
 
 /** What he does all by himself, one thing after the other. */
 export const ACTS: Record<string, Act> = {
@@ -264,7 +275,7 @@ export const DOES: Record<"think" | "search" | "read" | "write" | "ask", Act> = 
     run(t, s) {
       const each = 2.8, side = floor(t / each) % 2 ? -1 : 1
       Object.assign(s, { tilt: 11 * side, left: 0.12 * side, top: -0.15, open: 1.15, wag: 7 })
-      if (s.now(floor(t / each) * each + 0.35)) s.flies(ASKS, 0.55 * side + 0.35, -1.15, 0.25 * side, -0.75, 1900, 1, 8 * side)
+      asks(t, s, each, 0.55 * side + 0.35)
     },
   },
 }
@@ -291,7 +302,7 @@ export const REACTS: Record<"hello" | "points" | "pull" | "push" | "glad" | "cla
   glad: {
     long: 2.6,
     run(t, s) {
-      if (s.now(0.12)) { s.hop(7.4); for (let i = 0; i < 9; i++) s.flies(BITS.petal(i), 0, -0.6, sin((i - 4) * 0.36) * 2.1, -cos((i - 4) * 0.36) * 1.9 - (i % 2) * 0.35, 950, 0.7, (i - 4) * 40) }
+      if (s.now(0.12)) { s.hop(7.4); for (let i = 0; i < 9; i++) s.flies(petal(i), 0, -0.6, sin((i - 4) * 0.36) * 2.1, -cos((i - 4) * 0.36) * 1.9 - (i % 2) * 0.35, 950, 0.7, (i - 4) * 40) }
       const heart = t > 0.9 && t < 2.2
       if (heart) s.is("heart"); else if (t < 0.9) s.paws(1.4 + 0.08 * wave(t, 5), -0.24, 1, 0.96, 0.36)
       if (t < 0.9) Object.assign(s, { way: 14, curl: -30 })
@@ -369,13 +380,13 @@ export const REACTS: Record<"hello" | "points" | "pull" | "push" | "glad" | "cla
       Object.assign(s, { open: 1.12, left: -0.4, top: -0.2, tilt: 6, wag: 14 })
     },
   },
-  // By the neck a cat is long.
+  // By the neck a cat is long, and keeps still.
   held: {
     long: Infinity,
     run(t, s) {
       s.is("long")
-      s.paws(0.52, 0.72 + 0.05 * wave(t, 1.6), 1, 0.6, 0.12)
-      Object.assign(s, { open: 1.1, top: -0.2, wag: 12 })
+      s.paws(0.52, 0.72, 1, 0.6, 0.12)
+      Object.assign(s, { open: t % 3.4 > 3.3 ? 0.06 : 1.1, top: -0.2, wag: 3 })
     },
   },
   falls: {

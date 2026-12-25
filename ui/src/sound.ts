@@ -21,7 +21,7 @@ interface Layer {
   /** The way its height takes, in half tones from the note, and when it is there. */
   slides?: [half: number, at: number][]
 }
-type Struck = "note" | "tick" | "up" | "down" | "pop"
+type Struck = "note" | "tick" | "up" | "down" | "pop" | "slap"
 
 const slides = (of: OscillatorType, loud: number): Pick<Record<Struck, Layer[]>, "up" | "down" | "pop"> => ({
   up: [{ of, loud, in: 0.002, out: 0.13, slides: [[-10, 0], [0, 0.1]] }],
@@ -33,21 +33,26 @@ const KITS: Record<Sounds, Record<Struck, Layer[]>> = {
   classic: {
     note: [{ of: "sine", loud: 0.14, out: 0.6, shakes: [4, 0.08] }, { of: "sine", loud: 0.04, in: 0.002, out: 0.38, x: 2 }],
     tick: [{ of: "air", loud: 0.4, out: 0.011, through: ["bandpass", 5, 1.6] }, { of: "sine", loud: 0.05, out: 0.03, x: 2 }],
+    // Two hands: the snap of the skin, the air between them, and the weight behind it.
+    slap: [{ of: "air", loud: 1.1, out: 0.13, through: ["bandpass", 2.8, 0.8] }, { of: "air", loud: 0.35, out: 0.02, through: ["highpass", 8] }, { of: "sine", loud: 0.3, out: 0.08, x: 0.42, slides: [[0, 0], [-12, 0.05]] }],
     ...slides("sine", 0.15),
   },
   soft: {
     note: [{ of: "triangle", loud: 0.17, in: 0.005, out: 0.55, x: 0.75, shakes: [1.5, 0.04], through: ["lowpass", 2] }],
     tick: [{ of: "air", loud: 0.3, in: 0.002, out: 0.02, through: ["bandpass", 2.6, 1] }, { of: "triangle", loud: 0.05, out: 0.035 }],
+    slap: [{ of: "air", loud: 1, in: 0.002, out: 0.12, through: ["bandpass", 1.6, 0.8] }, { of: "sine", loud: 0.3, out: 0.1, x: 0.33, slides: [[0, 0], [-10, 0.06]] }],
     ...slides("sine", 0.13),
   },
   retro: {
     note: [{ of: "square", loud: 0.1, out: 0.24, through: ["lowpass", 5] }],
     tick: [{ of: "square", loud: 0.1, out: 0.016, x: 1.5 }],
+    slap: [{ of: "air", loud: 0.6, out: 0.09, through: ["bandpass", 4, 0.5] }, { of: "square", loud: 0.12, out: 0.05, x: 0.5, slides: [[0, 0], [-14, 0.05]] }],
     ...slides("square", 0.08),
   },
   wood: {
     note: [{ of: "triangle", loud: 0.24, out: 0.2, through: ["lowpass", 3] }, { of: "sine", loud: 0.05, out: 0.07, x: 4 }],
     tick: [{ of: "air", loud: 0.12, out: 0.01, through: ["bandpass", 4, 1.2] }, { of: "triangle", loud: 0.1, out: 0.03, x: 1.3, through: ["lowpass", 2.6] }],
+    slap: [{ of: "air", loud: 0.85, out: 0.06, through: ["bandpass", 2.3, 1.4] }, { of: "triangle", loud: 0.35, out: 0.07, x: 0.9, through: ["lowpass", 3] }],
     ...slides("triangle", 0.17),
   },
 }
@@ -61,6 +66,8 @@ const SOUNDS = {
   tick: (n) => [["tick", n]],
   /** Something is touched on the way past. */
   pluck: (n) => [["note", climb(n), 0, 0.35, 0.6]],
+  /** A high five: two hands that do not meet quite at once, and he is glad. */
+  five: () => [["slap", 0, 0, 0.45], ["slap", 1, 0.012], ["note", climb(3), 0.11, 0.45, 0.5], ["note", climb(5), 0.18, 0.55, 0.8]],
   tap: () => [["tick", 0, 0, 0.5], ["note", climb(-2), 0, 0.75, 0.35]],
   up: () => [["up", 7]],
   down: () => [["down", 7]],

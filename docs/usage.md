@@ -38,7 +38,8 @@ from. **That's right** settles a guess; **Not quite** lets you say what is true 
 Nod, the cat under the flower, does what the AI does: he thinks, searches, reads and writes. A
 mouse with his name on it shows you where it goes on.
 He is glad when there is an answer or a new version, and says nothing about the idea by that.
-Pet him, carry him off or throw him; Settings can send him away.
+Pet him, give him a high five when he holds up a paw, carry him off or throw him: he goes back to
+his flower. In Settings he is a cat, a dot with a face, or only a dot that stays still.
 
 Then press **Space**, or the button it stands on, for whatever comes next. noguess goes from
 one thing to the next: each guess, each question, your answers worked in, a web search, what

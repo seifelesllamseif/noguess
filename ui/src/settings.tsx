@@ -7,6 +7,7 @@ import { setPref, usePrefs, type Prefs } from "@/prefs"
 import { setTheme, useTheme, type Mode } from "@/theme"
 import { Pill } from "@/pill"
 import { NAME } from "@/mascot"
+import { Cat, Dot, Plain } from "@/nod"
 import { play } from "@/sound"
 import { Tip } from "@/tip"
 import { cn } from "cn"
@@ -116,7 +117,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     // The button that opened it closes it by itself.
     <Popover open={open} onOpenChange={(o, { event }) => !o && !(event.target as Element | null)?.closest?.("#settings") && onClose()}>
-      <PopoverContent {...beside()} aria-label="Settings" finalFocus={back} className="w-96 max-w-[calc(100vw-1.5rem)] gap-4 rounded-xl p-4">
+      <PopoverContent {...beside()} data-edge="" aria-label="Settings" finalFocus={back} className="w-96 max-w-[calc(100vw-1.5rem)] gap-4 rounded-xl p-4">
         <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
           ["light", "Light", <Mini key="l" />], ["dark", "Dark", <Mini key="d" dark />],
           ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
@@ -124,7 +125,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
         <div className="grid">
           <Line name="Corners"><Segmented label="Corners" value={prefs.corners} onChange={pref("corners")} options={[["round", "Round"], ["sharp", "Sharp"]]} /></Line>
           <Line name="Background"><Segmented label="Background" value={prefs.background} onChange={pref("background")} options={[["dots", "Dots"], ["noise", "Grain"], ["none", "Plain"]]} /></Line>
-          <Line name={NAME}><Switch label={NAME} on={prefs.mascot} onChange={pref("mascot")} /></Line>
+          <Line name={NAME}><Segmented label={NAME} value={prefs.mascot} onChange={pref("mascot")} options={[["cat", "Cat", Cat], ["dot", "Dot with a face", Dot], ["off", "Plain dot", Plain]]} /></Line>
           <Line name="Highlighter"><Switch label="Highlighter" on={prefs.marks} onChange={pref("marks")} /></Line>
           <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
           <Fold open={prefs.glass}><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></Fold>
