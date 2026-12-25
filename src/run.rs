@@ -2,6 +2,7 @@
 //! waits for it, also when noguess itself ends.
 use crate::helpers::{cut, held, list, parse, tell, text};
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::env;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -143,10 +144,11 @@ pub struct Seen {
     pub searched: Vec<Value>,
     pub wrote: Value,
 }
-/// What says that nobody waits for it any more, and who is told how far it is.
+/// What says that nobody waits for it any more, who is told how far it is, and what it cost so far, in dollars, as Claude Code counts it.
 pub struct On<'a> {
     pub gone: &'a AtomicBool,
     pub seen: Option<&'a dyn Fn(&Seen)>,
+    pub spent: &'a Cell<f64>,
 }
 
 /// Asks the Claude Code CLI you are logged into. It gets web search or no tools at all, and none of your own settings: what it reads on the
@@ -162,6 +164,7 @@ pub fn ask(system: &str, prompt: &str, on: &On, web: bool) -> Result<(Value, Has
     let out = run(&claude, &args, prompt, Duration::from_secs(if web { 420 } else { 180 }), on.gone, &mut watch)?;
     let said: Vec<Value> = events(&out).collect();
     let end = said.iter().find(|e| e["type"] == "result").ok_or("claude ended without an answer")?;
+    on.spent.set(on.spent.get() + end["total_cost_usd"].as_f64().unwrap_or(0.0));
     if end["is_error"] == true { return Err(reason(&Said { out, code: Some(1), ..Said::default() }, "claude")) }
     // What a tool gave back comes as the user's turn; the model's own words do not count.
     let found: String = said.iter().filter(|e| e["type"] == "user").map(|e| e["message"]["content"].to_string()).collect();

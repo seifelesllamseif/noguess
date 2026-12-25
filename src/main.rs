@@ -13,6 +13,7 @@ mod share;
 mod store;
 mod think;
 mod tunnel;
+mod web;
 
 use std::fs::{File, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, Write, stdout};

@@ -19,9 +19,10 @@ fn lending(ours: &Ours) -> String {
         v["text"] = "Neighbours lend each other tools.\n\n## Not a heading: one building first.".into();
         v["sheet"] = json!({ "next": ["Ask five neighbours"], "points": [
             { "part": "problem", "text": "Tools stand unused", "basis": "said" }, { "part": "who", "text": "Neighbours in one building (up to 40 flats)", "basis": "guess" },
-            { "part": "instead", "text": "They ask in a group chat", "basis": "found", "url": "https://a.example/x_(y)" }, { "part": "risk", "text": "They trust each other with a drill", "basis": "guess" }] });
-        v["research"] = json!({ "at": "2026-12-20T09:00:00.000Z", "gap": "Nobody does one building", "others": [{ "name": "Peerby: near you", "text": "Lends", "url": "https://p.example" }],
-            "support": [{ "text": "Many ask", "url": "https://s.example" }], "against": [{ "text": "Few lend", "url": "https://g.example" }], "answers": [{ "q": "What does it cost?", "text": "Nothing", "url": "https://c.example" }] });
+            { "part": "instead", "text": "They ask in a group chat", "basis": "found", "url": "https://a.example/x_(y)", "date": "2020-02-16", "quote": "we \"just\" ask in the group (every week)" },
+            { "part": "risk", "text": "They trust each other with a drill", "basis": "guess", "url": "https://t.example", "quote": "trust between neighbours" }] });
+        v["research"] = json!({ "at": "2026-12-20T09:00:00.000Z", "gap": "Nobody does one building", "others": [{ "name": "Peerby: near you", "text": "Lends", "url": "https://p.example", "quote": "borrow from … your street" }],
+            "support": [{ "text": "Many ask", "url": "https://s.example" }], "against": [{ "text": "Few lend", "url": "https://g.example", "date": "2024-09-28" }, { "q": "May they?", "text": "Not in a rented flat", "url": "https://r.example", "date": "2024-11-17", "quote": "it is not allowed" }], "answers": [{ "q": "What does it cost?", "text": "Nothing", "url": "https://c.example" }] });
     });
     id
 }
@@ -107,6 +108,25 @@ fn there_and_back_nothing_is_lost_and_no_guess_becomes_a_fact() {
     let mut found = was_v["research"].clone();
     found["at"] = "2026-12-20T12:00:00.000Z".into();
     assert_eq!(is["research"], found);
+    assert!(read(&at, "01-idea/existing-alternatives.md").contains("\n- Found on the web: They ask in a group chat (https://a.example/x_(y)) from 2020-02-16: \"we \"just\" ask in the group (every week)\"\n"));
+    assert!(read(&at, "01-idea/assumptions.md").contains("\n- A guess from what was found on the web: They trust each other with a drill (https://t.example)"));
+}
+
+#[test]
+fn a_line_an_earlier_noguess_wrote_down_as_found_comes_back_as_a_guess_with_its_link() {
+    let ours = Ours::new("earlier-map");
+    let old = step("in-progress", "## Decision\n\n- They ask in a group chat\n\n## Notes\n\n- Found on the web, not checked: They ask in a group chat (https://a.example/x_(y))\n");
+    let at = project(&ours, "project", &[("MAP.md", MAP), ("01-idea/existing-alternatives.md", &old), ("02-discovery/market-research.md", &step("in-progress", "## Decision\n\nA web search was made on 2026-12-20; what it found is under Notes.\n\n## Notes\n\n- Does this already, \"Peerby\": Lends (https://p.example)\n"))]);
+    let v = bring(&ours, &at).unwrap()["versions"][0].take();
+    assert_eq!(v["sheet"]["points"], json!([{ "part": "instead", "text": "They ask in a group chat", "basis": "guess", "url": "https://a.example/x_(y)" }]));
+    assert_eq!(v["research"]["others"], json!([{ "name": "Peerby", "text": "Lends", "url": "https://p.example" }]));
+    // The idea it was handed over from has the same line, so its map says nothing new.
+    let id = ours.create("Lend");
+    let from = ours.at.join("theirs");
+    ours.change(&id, |idea| idea["versions"][0]["sheet"] = json!({ "next": [], "points": [{ "part": "instead", "text": "They ask in a group chat", "basis": "found", "url": "https://a.example/x_(y)" }] }));
+    hand(&ours, &id, 1, &from).unwrap();
+    fs::write(from.join("map/01-idea/existing-alternatives.md"), &old).unwrap();
+    assert_eq!(bring(&ours, &from).unwrap()["versions"].as_array().unwrap().len(), 1);
 }
 
 #[test]
@@ -116,6 +136,8 @@ fn a_map_is_the_same_idea_again_only_when_it_is_that_ideas_and_a_new_version_onl
     hand(&ours, &id, 1, &at).unwrap();
     let same = bring(&ours, &at).unwrap();
     assert_eq!((&same["id"], same["versions"].as_array().unwrap().len()), (&json!(id), 1));
+    ours.change(&id, |idea| for (n, words) in [(1, "Neighbours"), (2, "each other tools")] { idea["versions"][0]["sheet"]["points"][n]["mark"] = words.into() });
+    fs::write(at.join("map/MAP.md"), read(&at, "MAP.md").replace("Neighbours lend each other tools.", "Neighbours lend each other drills.")).unwrap();
     fs::write(at.join("map").join(PROBLEM), read(&at, PROBLEM).replace("Tools stand unused", "Tools are dear")).unwrap();
     let next = bring(&ours, &at).unwrap();
     let v = &next["versions"][1];
@@ -123,6 +145,7 @@ fn a_map_is_the_same_idea_again_only_when_it_is_that_ideas_and_a_new_version_onl
     let points = v["sheet"]["points"].as_array().unwrap();
     assert_eq!(points[0], json!({ "part": "problem", "text": "Tools are dear", "basis": "said", "from": "map" }));
     assert_eq!(points.iter().find(|p| p["part"] == "instead").unwrap()["basis"], "found");
+    assert_eq!((v["text"].as_str().unwrap().contains("other drills"), all(&v["sheet"]["points"], "mark")), (true, vec!["", "Neighbours", "", ""]), "what the map says now has other words");
     assert_eq!(v["words"].as_array().unwrap().last().unwrap()["said"], "Tools are dear");
     let other = project(&ours, "other", &[("MAP.md", "---\nstage: 1\n---\n# Other\n\nSomething else.\n")]);
     assert_ne!(bring(&ours, &other).unwrap()["id"], json!(id));

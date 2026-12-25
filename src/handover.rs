@@ -1,7 +1,7 @@
 //! Hands an idea over to nomiss as the map of its project, and reads such a map back as an idea. A guess goes in as something to confirm,
 //! never as decided, and nothing in a map that is there is written over.
-use crate::helpers::{flat, link, list, plain, secret, text};
-use crate::idea::{Since, points, research, roots, since, version};
+use crate::helpers::{flat, list, plain, push, secret, text};
+use crate::idea::{self, Since, finds, points, research, roots, since, version};
 use crate::local::{place, short};
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -23,7 +23,10 @@ const MARKET: &str = "02-discovery/market-research";
 // What is written here is what `bring` reads again: a line and its pattern belong together.
 const ONLY: &str = "Only an idea so far: nothing is built, and ==what is marked to confirm is a guess==.";
 const SURE: &str = "Confirm with the user: ";
-const FOUND: &str = "Found on the web, not checked: ";
+const FOUND: &str = "Found on the web: ";
+const MADE: &str = "A guess from what was found on the web: ";
+/// What an earlier noguess wrote, which looked on no page.
+const EARLIER: &str = "Found on the web, not checked: ";
 const ASK: &str = "Ask the user: ";
 const FIND: &str = "Find out: ";
 const GAP: &str = "What nobody seems to do yet, by a web search on";
@@ -47,27 +50,35 @@ fn unknowns(idea: &Value, v: &Value) -> Vec<String> {
     list(&idea["open"]).iter().map(|o| format!("{ASK}{}", text(&o["q"]))).chain(list(&v["sheet"]["next"]).iter().map(|n| format!("{FIND}{}", text(n)))).collect()
 }
 
-fn finds(found: &Value) -> Vec<String> {
-    let lines = |kind: &str, how: fn(&Value) -> String| list(&found[kind]).iter().map(|f| format!("{}: {} ({})", how(f), text(&f["text"]), text(&f["url"]))).collect::<Vec<_>>();
-    [
-        lines("others", |f| format!("Does this already, \"{}\"", text(&f["name"]))), lines("support", |_| "For it".into()),
-        lines("against", |_| "Against it".into()), lines("answers", |f| format!("Looked up, \"{}\"", text(&f["q"]))),
-    ].concat()
+/// The page of a find, the day that is from, and its own words: none where nobody looked for them, or they only say that something is not known.
+fn source(f: &Value) -> String {
+    let date = Some(text(&f["date"])).filter(|date| !date.is_empty()).map_or(String::new(), |date| format!(" from {date}"));
+    let quote = Some(text(&f["quote"])).filter(|quote| !quote.is_empty() && f["unknown"] != true).map_or(String::new(), |quote| format!(": \"{quote}\""));
+    format!("({}){date}{quote}", text(&f["url"]))
 }
 
-/// Where a point comes from, for the notes of its step: nothing where that is the person.
+/// The same read again: what the line says before that, and the find.
+fn sourced(line: &str) -> Option<(&str, Value)> {
+    let at = re!(r#"(?i)^(.+?) \((https?://\S+)\)(?: from (\d{4}-\d\d-\d\d))?(?:: "(.+)")?$"#).captures(line)?;
+    let mut find = json!({ "url": at[2] });
+    for (key, n) in [("date", 3), ("quote", 4)] { if let Some(is) = at.get(n) { find[key] = is.as_str().into() } }
+    Some((at.get(1)?.as_str(), find))
+}
+
+fn noted((kind, f): (&str, &Value)) -> String {
+    format!("{} {}", idea::line(kind, f), source(f))
+}
+
+/// Where a point comes from, for the notes of its step: nothing where that is the person, or nobody.
 fn shown(p: &Value) -> Option<String> {
-    let says = text(&p["text"]);
-    match (text(&p["url"]), text(&p["by"])) {
-        ("", "") => None,
-        ("", by) => Some(format!("{by} said so: {says}")),
-        (url, _) => Some(format!("{FOUND}{says} ({url})")),
+    let (says, by) = (text(&p["text"]), text(&p["by"]));
+    match text(&p["basis"]) {
+        "said" if by.is_empty() => None,
+        "said" => Some(format!("{by} said so: {says}")),
+        "found" => Some(format!("{FOUND}{says} {}", source(p))),
+        _ if p["url"].is_null() => None,
+        _ => Some(format!("{MADE}{says} {}", source(p))),
     }
-}
-
-/// The link a line ends with, in brackets.
-fn linked(line: &str) -> &str {
-    re!(r" \((\S+)\)$").captures(line).and_then(|at| at.get(1)).map_or("", |at| at.as_str())
 }
 
 fn day(at: &Value) -> &str {
@@ -104,7 +115,7 @@ auto: true   # agents decide in place of asking and list what they decided for y
     if let Some(found) = research(idea, v) {
         let (gap, at) = (text(&found["gap"]), day(&found["at"]));
         let decision = if gap.is_empty() { format!("A web search was made on {at}; what it found is under Notes.") } else { format!("{GAP} {at}: {gap}") };
-        files.push((MARKET.into(), step(&[decision], &["Confirm with the user: they agree with what the search found.".into(), "Use the closest of these by hand: nobody has yet.".into()], &finds(found), 1)));
+        files.push((MARKET.into(), step(&[decision], &["Confirm with the user: they agree with what the search found.".into(), "Use the closest of these by hand: nobody has yet.".into()], &finds(found).map(noted).collect::<Vec<_>>(), 1)));
     }
     for (path, _) in &mut files[1..] { path.push_str(".md") }
     Ok(files)
@@ -277,13 +288,15 @@ pub fn bring(folder: &str) -> Result<Brought, String> {
         let none = !file.says("For now").is_empty() || confirms.iter().any(|t| !lines.iter().any(|line| t.strip_prefix(SURE) == Some(line))) || part == "risk" && file.has("by") != "noguess";
         let notes = file.says("Notes");
         for line in &lines {
-            let url = notes.iter().find_map(|n| n.text.strip_prefix(FOUND)?.strip_prefix(line.as_str())?.strip_prefix(" (")?.strip_suffix(')')).map_or("", link);
-            let guess = maybe.contains(line) || !sure.contains(line) && (none || confirmed(line));
-            all.push(match url {
-                _ if guess => json!({ "part": part, "text": line, "basis": "guess" }),
-                "" => json!({ "part": part, "text": line, "basis": "said", "from": "map" }),
-                url => json!({ "part": part, "text": line, "basis": "found", "url": url }),
-            });
+            let from = |start: &str| notes.iter().find_map(|n| sourced(n.text.strip_prefix(start)?).filter(|(says, _)| says == line)).map(|(_, find)| find);
+            let find = from(FOUND).or(from(EARLIER));
+            // What nobody looked for on its page is a guess, whatever it was called when it was written down.
+            let guess = maybe.contains(line) || !sure.contains(line) && (none || confirmed(line)) || find.as_ref().is_some_and(|find| find["quote"].is_null());
+            let basis = if guess { "guess" } else if find.is_some() { "found" } else { "said" };
+            let mut point = if guess { find.or(from(MADE)) } else { find }.unwrap_or(json!({}));
+            (point["part"], point["text"], point["basis"]) = (part.into(), line.as_str().into(), basis.into());
+            if basis == "said" { point["from"] = "map".into() }
+            all.push(point);
         }
     }
     if says.is_empty() {
@@ -304,16 +317,13 @@ fn seen(file: &File) -> Option<Value> {
     let mut found = json!({ "at": "", "others": [], "support": [], "against": [], "gap": "", "answers": [] });
     let mut some = false;
     for said in file.says("Notes") {
-        let (url, Some(is)) = (link(linked(&said.text)), re!(r#"^(Does this already|For it|Against it|Looked up)(?:, "(.+?)")?: (.+) \(\S+\)$"#).captures(&said.text)) else { continue };
-        if url.is_empty() { continue }
-        let (name, says) = (is.get(2).map_or("", |name| name.as_str()), &is[3]);
-        let (kind, find) = match &is[1] {
-            "For it" => ("support", json!({ "text": says, "url": url })),
-            "Against it" => ("against", json!({ "text": says, "url": url })),
-            "Looked up" => ("answers", json!({ "q": name, "text": says, "url": url })),
-            _ => ("others", json!({ "name": name, "text": says, "url": url })),
-        };
-        crate::helpers::push(&mut found[kind], find);
+        let Some((says, mut find)) = sourced(&said.text) else { continue };
+        let Some(is) = re!(r#"^(Does this already|For it|Against it|Looked up)(?:, "(.+?)")?: (.+)$"#).captures(says) else { continue };
+        let kind = match &is[1] { "For it" => "support", "Against it" => "against", "Looked up" => "answers", _ => "others" };
+        find["text"] = is[3].into();
+        // One against it can be the answer to a question.
+        match (kind, is.get(2).map_or("", |name| name.as_str())) { ("others", name) => find["name"] = name.into(), ("support", _) | ("against", "") => {}, (_, q) => find["q"] = q.into() }
+        push(&mut found[kind], find);
         some = true;
     }
     let decision = file.says("Decision").into_iter().next()?.text;
@@ -384,7 +394,7 @@ fn tell(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Resul
             match step_ {
                 UNKNOWN => tasks = unknowns(idea, v).into_iter().filter(|s| !asked.contains(&bare(s))).collect(),
                 MARKET => {
-                    notes = found.map(finds).unwrap_or_default().into_iter().filter(|f| !there.contains(linked(f))).collect();
+                    notes = found.into_iter().flat_map(finds).filter(|(_, f)| !there.contains(text(&f["url"]))).map(noted).collect();
                     if !notes.is_empty() { tasks.push("Go over what the last web search found, under Notes.".into()) }
                 }
                 _ => {

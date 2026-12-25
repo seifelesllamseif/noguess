@@ -76,7 +76,9 @@ fn lending(ours: &Ours) -> String {
         idea["versions"][0]["text"] = "THE FIRST TEXT".into();
         idea["versions"].as_array_mut().unwrap().push(json!({ "id": 2, "parent": 1, "at": "2026-12-20T09:00:00.000Z", "title": "Drills only", "change": "WHY IT CHANGED", "text": "Neighbours lend each other drills.",
             "words": [{ "said": "MY OTHER WORDS" }, { "said": "BEFORE", "by": "Mia" }], "directions": [{ "title": "A DIRECTION", "change": "", "text": "", "cost": "" }],
-            "sheet": { "next": ["Count the drills"], "points": [{ "part": "who", "text": "Neighbours", "basis": "guess" }, { "part": "why", "text": "It is free", "basis": "guess" }, { "part": "what", "text": "Drills only", "basis": "said", "from": "map" }, { "part": "risk", "text": "They come back", "basis": "said", "by": "Omar" }] } }));
+            "sheet": { "next": ["Count the drills"], "points": [{ "part": "who", "text": "Neighbours", "basis": "guess", "mark": "Neighbours" }, { "part": "why", "text": "It is free", "basis": "guess" }, { "part": "what", "text": "Drills only", "basis": "said", "from": "map" }, { "part": "risk", "text": "They come back", "basis": "said", "by": "Omar" },
+                { "part": "problem", "text": "Drills stand unused", "basis": "said", "quote": "MY OWN WORDS" }, { "part": "instead", "text": "They ask around", "basis": "found", "url": "https://a.example/", "date": "2020-02-16", "quote": "we ask around" }] },
+            "cost": 0.31, "research": { "at": "2026-12-20T09:00:00.000Z", "others": [], "support": [], "against": [{ "text": "Few lend", "url": "https://g.example", "quote": "few do" }], "answers": [], "gap": "", "searches": 9, "cost": 0.28 } }));
     });
     id
 }
@@ -90,7 +92,10 @@ fn a_guest_gets_the_idea_as_it_is_now_and_nothing_else_there_is() {
     let seen = got.json()["data"].take();
     assert_eq!((got.code, &seen["me"], &seen["idea"]["name"], all(&seen["idea"]["versions"], "title")), (200, &json!({ "name": "Sara", "answers": true }), &json!("Lend tools"), vec!["Drills only"]));
     assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][3], json!({ "part": "risk", "text": "They come back", "basis": "said" }), "who said it is not theirs to know");
-    for secret in ["MY OWN", "MY OTHER", "FIRST TEXT", "WHY IT", "TOLD", "OMAR", "Omar", "BEFORE", "Mia", "secret", "map", "DIRECTION", "parked", "look up", "ANOTHER"] { assert!(!got.text().contains(secret), "{secret}: {}", got.text()) }
+    assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][5], json!({ "part": "instead", "text": "They ask around", "basis": "found", "url": "https://a.example/", "date": "2020-02-16", "quote": "we ask around" }), "the words of a page are anyone's to read");
+    assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][0]["mark"], "Neighbours", "it is in the text they have");
+    assert_eq!(seen["idea"]["versions"][0]["research"]["against"][0]["quote"], "few do");
+    for secret in ["cost", "searches", "MY OWN", "MY OTHER", "FIRST TEXT", "WHY IT", "TOLD", "OMAR", "Omar", "BEFORE", "Mia", "secret", "map", "DIRECTION", "parked", "look up", "ANOTHER"] { assert!(!got.text().contains(secret), "{secret}: {}", got.text()) }
     assert_eq!((got.header("Strict-Transport-Security"), got.header("X-Robots-Tag"), got.header("Server")), ("max-age=31536000", "noindex", ""));
     let tag = seen["tag"].as_str().unwrap();
     assert_eq!(door(&ours, &format!("GET /data?tag={tag}"), &sara, Value::Null).code, 204, "what they have is not sent again");

@@ -1,7 +1,7 @@
 //! The ideas: a file each, in a folder of the person's own, changed one at a time.
 use crate::handover::{Brought, bare};
 use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
-use crate::idea::{MAPPED, fills, grow, points, version};
+use crate::idea::{MAPPED, earlier, fills, grow, mark, points, version};
 use serde_json::{Map, Value, json};
 use std::cmp::Reverse;
 use std::fs::{self, File};
@@ -60,7 +60,8 @@ pub fn get(id: &str) -> Result<Value, String> {
     let file = file(id)?;
     let broken = |why: &str| wrong(&file, &format!("read: {why}"));
     let said = fs::read_to_string(&file).map_err(|e| if e.kind() == ErrorKind::NotFound { "No such idea".into() } else { broken(&e.to_string()) })?;
-    let idea = parse(&said).map_err(|e| broken(&e.to_string()))?;
+    let mut idea = parse(&said).map_err(|e| broken(&e.to_string()))?;
+    earlier(&mut idea);
     if list(&idea["versions"]).iter().any(Value::is_object) { Ok(idea) } else { Err(broken("there is no idea in it")) }
 }
 
@@ -113,7 +114,7 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
         let own: Vec<&str> = points.iter().filter(|p| p["from"] == "map").map(|p| text(&p["text"])).collect();
         if own.is_empty() { vec![] } else { vec![json!({ "asked": MAPPED, "said": own.join("\n") })] }
     };
-    let made = |points: Vec<Value>, words: Vec<Value>| json!({ "title": "From its map", "change": "What the map of the project says.", "text": says, "words": words, "sheet": { "points": points, "next": next } });
+    let made = |points: Vec<Value>, words: Vec<Value>| json!({ "title": "From its map", "change": "What the map of the project says.", "text": says, "words": words, "sheet": mark(json!({ "points": points, "next": next }), &says) });
     let Some(had) = ideas().into_iter().find(|idea| idea["map"]["folder"] == folder.as_str()) else {
         let mut idea = json!({ "id": &secret()[..8], "name": name, "state": "shaping", "current": 1, "open": open, "map": { "folder": folder, "v": 1 }, "versions": [{ "id": 1, "parent": null, "at": now() }] });
         let words = said(&all);

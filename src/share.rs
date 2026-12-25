@@ -242,13 +242,19 @@ fn view(idea: &Value, guest: &Guest) -> Result<Value, String> {
     let v = version(idea, idea["current"].as_i64().unwrap_or(0))?;
     let shown = |p: &Value| {
         let mut point = json!({});
-        for key in ["part", "text", "basis", "url"] { if !p[key].is_null() { point[key] = p[key].clone() } }
+        for key in ["part", "text", "basis", "url", "date", "mark"] { if !p[key].is_null() { point[key] = p[key].clone() } }
+        // The words of a page are anyone's to read, those of the person are not.
+        if !p["url"].is_null() && !p["quote"].is_null() { point["quote"] = p["quote"].clone() }
         if p["by"] == guest.name { point["by"] = p["by"].clone() }
         point
     };
     let mut now = json!({ "id": v["id"], "parent": null, "at": v["at"], "title": v["title"], "change": "", "text": v["text"], "words": [] });
     if v["sheet"].is_object() { now["sheet"] = json!({ "next": v["sheet"]["next"], "points": points(v).iter().map(shown).collect::<Vec<_>>() }) }
-    if let Some(found) = research(idea, v) { now["research"] = found.clone() }
+    if let Some(mut found) = research(idea, v).cloned() {
+        // What it cost is between the person and their plan.
+        if let Some(found) = found.as_object_mut() { for key in ["searches", "cost"] { found.shift_remove(key); } }
+        now["research"] = found;
+    }
     let open: Vec<Value> = list(&idea["open"]).iter().map(|o| json!({ "q": o["q"], "how": "later" })).collect();
     let mut seen = json!({ "id": idea["id"], "name": idea["name"], "current": idea["current"], "state": "shaping", "open": open, "heard": list(&idea["heard"]).iter().filter(|h| is_theirs(h, guest)).collect::<Vec<_>>(), "versions": [now] });
     if !idea["lang"].is_null() { seen["lang"] = idea["lang"].clone() }

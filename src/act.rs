@@ -1,13 +1,13 @@
 //! Everything that happens to an idea, as the page asks for it.
 use crate::handover::{beside, hand, spot};
 use crate::helpers::{list, push, text};
-use crate::idea::{STATES, add, agree, confirm, grow, research, version, version_mut};
+use crate::idea::{STATES, add, agree, confirm, finds, grow, research, version, version_mut};
 use crate::local::{choose, install, nomiss, place, short};
 use crate::run::{On, Seen};
 use crate::think::{self, Made};
 use crate::{store, store::change};
 use serde_json::{Value, json};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::sync::atomic::AtomicBool;
 use std::thread;
@@ -19,7 +19,10 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         let now = think::live(now);
         if *last.borrow() != now { say(now.clone()); last.replace(now); }
     };
-    let on = On { gone, seen: Some(&seen) };
+    let spent = Cell::default();
+    let on = On { gone, seen: Some(&seen), spent: &spent };
+    // It goes with the version it was for. Where Claude Code names no price there is none.
+    let paid = |v: &mut Value| { let cost = v["cost"].as_f64().unwrap_or(0.0) + spent.get(); if cost > 0.0 { v["cost"] = cost.into() } };
     let (idea, n) = (store::get(id)?, body["v"].as_i64().unwrap_or(0));
     let (v, words) = (version(&idea, n)?, |key: &str| text(&body[key]));
     let (found, open) = (research(&idea, v), list(&idea["open"]));
@@ -27,6 +30,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
     let grown = |from: &Value, news: &str, said: Vec<Value>, title: &str, also: &dyn Fn(&mut Value)| {
         let Made { name, lang, mut it } = think::fold(from, news, said, found, &on)?;
         if !title.is_empty() { it["title"] = title.into() }
+        paid(&mut it);
         change(id, |idea| {
             also(idea);
             if let Some(lang) = lang { idea["lang"] = lang.into() }
@@ -38,7 +42,9 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         "read" => {
             let Made { name, lang, it } = think::read(v, found, &on)?;
             change(id, |idea| {
-                version_mut(idea, n)?["sheet"] = it;
+                let v = version_mut(idea, n)?;
+                v["sheet"] = it;
+                paid(v);
                 if !name.is_empty() { idea["name"] = name.into() }
                 if let Some(lang) = lang { idea["lang"] = lang.into() }
                 Ok(())
@@ -51,7 +57,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }
         "ask" => {
             let asked = think::questions(v, found, open, &on)?;
-            change(id, |idea| { version_mut(idea, n)?["questions"] = asked; Ok(()) })
+            change(id, |idea| { let v = version_mut(idea, n)?; v["questions"] = asked; paid(v); Ok(()) })
         }
         "answer" => {
             let given: Vec<(&str, &str, &str)> = list(&body["answers"]).iter().map(|a| (text(&a["q"]), text(&a["said"]), text(&a["how"]))).filter(|(q, said, how)| !q.is_empty() && !(said.is_empty() && how.is_empty())).collect();
@@ -94,7 +100,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }),
         "turn" => {
             let ways = think::directions(v, found, &on)?;
-            change(id, |idea| { version_mut(idea, n)?["directions"] = ways; Ok(()) })
+            change(id, |idea| { let v = version_mut(idea, n)?; v["directions"] = ways; paid(v); Ok(()) })
         }
         "take" => {
             let way = body["n"].as_u64().and_then(|n| list(&v["directions"]).get(n as usize)).ok_or("That direction is gone")?;
@@ -104,15 +110,17 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         "look" => {
             let seen = think::look(v, open, &on)?;
             change(id, |idea| {
-                if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !list(&seen["answers"]).iter().any(|a| a["q"] == o["q"])) }
+                if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !finds(&seen).any(|(_, f)| f["q"] == o["q"])) }
                 let all = add(research(idea, version(idea, n)?), seen);
-                version_mut(idea, n)?["research"] = all;
+                let v = version_mut(idea, n)?;
+                v["research"] = all;
+                paid(v);
                 Ok(())
             })
         }
         "use" => {
             if found.is_none() { return Err("Nothing was found yet".into()) }
-            grown(v, "Work in what the research found: correct what it shows to be wrong, and say how the idea differs from what exists.", vec![], "", nothing)
+            grown(v, "Work in what RESEARCH found, first what speaks against the idea: each find that matters is a point, by its number, and takes the place of the guess it shows to be wrong. Say how the idea differs from what exists.", vec![], "", nothing)
         }
         "confirm" => change(id, |idea| confirm(version_mut(idea, n)?, body["n"].as_u64().unwrap_or(u64::MAX) as usize, body["text"].as_str().unwrap_or(""), body["on"] != false)),
         "go" => change(id, |idea| { idea["current"] = n.into(); Ok(()) }),

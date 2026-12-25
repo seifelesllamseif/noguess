@@ -185,6 +185,20 @@ fn an_id_leads_nowhere_else_and_a_broken_file_hides_no_other() {
 }
 
 #[test]
+fn an_idea_an_earlier_noguess_saved_opens_and_what_it_called_found_by_a_link_alone_is_a_guess() {
+    let ours = Ours::new("earlier-idea");
+    let old = json!({ "id": "old", "name": "Lend", "state": "shaping", "current": 1, "open": [], "versions": [{ "id": 1, "parent": null, "at": "2026-12-20T09:00:00.000Z", "title": "First thought", "change": "", "text": "Lend tools", "words": [{ "said": "Lend tools" }],
+        "sheet": { "next": [], "points": [{ "part": "who", "text": "Neighbours", "basis": "said" }, { "part": "risk", "text": "Free users must be able to use it, which is unconfirmed", "basis": "found", "url": "https://a.example/" }] },
+        "research": { "at": "2026-12-20T09:00:00.000Z", "others": [{ "name": "Peerby", "text": "Lends", "url": "https://a.example/" }], "support": [], "against": [], "gap": "", "answers": [] } }], "of a later one": true });
+    fs::write(ours.at.join("ideas/old.json"), old.to_string()).unwrap();
+    let mut is = old.clone();
+    is["versions"][0]["sheet"]["points"][1]["basis"] = "guess".into();
+    assert_eq!(ours.get("old"), is, "its link is still there, and so is all else");
+    assert_eq!(ours.ask("GET /api/ideas", None).unwrap()[0]["fills"], json!([null, 1.0, null, null, null, 0.0]));
+    assert_eq!(ours.act("old", json!({ "do": "confirm", "v": 1, "n": 1, "text": old["versions"][0]["sheet"]["points"][1]["text"], "on": true })).unwrap()["versions"][0]["sheet"]["points"][1]["basis"], "said");
+}
+
+#[test]
 fn what_is_too_long_says_so() {
     let ours = Ours::new("long");
     assert_eq!(ours.ask("POST /api/ideas", Some(json!({ "said": "x".repeat(3 << 20) }))).unwrap_err(), "That is too long");
