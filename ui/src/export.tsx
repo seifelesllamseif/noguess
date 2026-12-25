@@ -3,7 +3,7 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { Check } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, fills, research, roots, since, version, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
+import { PARTS, compare, fills, research, roots, since, version, type Find, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
 import { called, into, missing, own, type Label } from "@/words"
 import { Seconds, Wrong } from "@/ask"
 import { bloom } from "@/bloom"
@@ -37,6 +37,9 @@ export const ready = (idea: Idea, v: Version, kind: Kind = "pdf", base: Version 
 
 /** A day as what stands around the idea says it, and as it is said where the person lives. The digits are those of all other numbers here. A browser does not know every way Arabic is spoken. */
 const when = (at: string, { lang = "en", rtl }: Pick<Tongue, "lang" | "rtl">) => new Date(at).toLocaleDateString([navigator.languages.find((l) => l.split("-")[0] === lang) ?? lang, rtl && lang !== "en" ? "ar" : "en"].filter(called).map((l) => `${l}-u-nu-latn`), { day: "numeric", month: "long", year: "numeric" })
+/** Beside the link of a find: how old its page is, and that nobody found it there. */
+const notes = (f: Find, on: Tongue) => [f.date && when(`${f.date}T12:00`, on), !f.quote && on.t("not checked")].filter(Boolean)
+const listed = (all: unknown[], { rtl }: Tongue) => all.join(rtl ? "، " : ", ")
 const nameOf = (idea: Idea, v: Version, [on] = tongues(idea, v)) => `${on.say(idea.name)}${on.rtl ? "،" : ","} ${on.t("version")} ${v.id}`
 /** Two versions, the older first. */
 const order = (v: Version, base: Version | null): [Version, Version] => (!base ? [v, v] : base.id < v.id ? [base, v] : [v, base])
@@ -177,7 +180,7 @@ export function picture(idea: Idea, v: Version, base: Version | null, dark = fal
         if (list.some((p) => p.basis !== "guess")) key("Known", 1)
         if (list.some((p) => p.basis === "guess")) key("A guess", 0)
         if (known.includes(null)) key("Nothing said yet", null)
-        if (linked) key("Found on the web, not checked", site(linked.url!))
+        if (linked) key("Found on the web", site(linked.url!))
         if (base) { key("New", undefined, "new"); key("Gone", undefined, "gone") }
         return [svg, y + 18]
       })
@@ -208,15 +211,17 @@ async function savePng(svg: string, name: string) {
 }
 
 export function markdown(idea: Idea, v: Version, says = tongues(idea, v)) {
-  return says.map(({ t, say, ...on }) => {
-    const web = research(idea, v), out = [`# ${say(idea.name)}`, say(v.text)], find = (list: { name?: string; text: string; url: string }[]) => list.map((f) => `- ${f.name ? `**${say(f.name)}**: ` : ""}${say(f.text)} (${f.url})`).join("\n")
+  return says.map((on) => {
+    const { t, say } = on, web = research(idea, v), out = [`# ${say(idea.name)}`, say(v.text)]
+    // The link comes last: a day after it would stand on its other side where one reads from the right.
+    const find = (list: Find[]) => list.map((f) => { const name = f.name ?? f.q; return `- ${name ? `**${say(name)}**: ` : ""}${say(f.text)} (${listed([...notes(f, on), f.url], on)})` }).join("\n")
     const add = (title: Label, body: string, level = "##") => { if (body) out.push(`${level} ${t(title)}`, body) }
     if (v.sheet) out.push(`## ${t("What is known and what is a guess")}`)
     for (const part of KEYS) add(PARTS[part], said(v).filter((p) => p.part === part).map((p) => `- ${say(p.text)}${p.basis === "guess" ? ` (${t("A guess")})` : ""}${p.url ? ` (${p.url})` : ""}`).join("\n"), "###")
     add("Still to find out", [...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q)].map((q) => `- ${say(q)}`).join("\n"))
     if (web) {
-      out.push(`## ${t("What the web says")}`, `${when(web.at, on)}${on.rtl ? "،" : ","} ${t("not checked")}`)
-      add("What was asked", find(web.answers.map((f) => ({ ...f, name: f.q }))), "###")
+      out.push(`## ${t("What the web says")}`, when(web.at, on))
+      add("What was asked", find(web.answers), "###")
       add("There already", find(web.others), "###")
       add("What nobody seems to do yet", say(web.gap), "###")
       add("For it", find(web.support), "###")
@@ -242,8 +247,8 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
     <Tag className={cn("row", className)} data-more={more || undefined}>{says.map((on, i) => <div key={i} lang={on.lang} dir={on.rtl ? "rtl" : "ltr"}>{children(on)}</div>)}</Tag>
   )
   const Title = ({ of, also }: { of: Label; also?: (on: Tongue) => ReactNode }) => <Row className="head">{(on) => <h2><bdi>{on.t(of)}</bdi>{also?.(on)}</h2>}</Row>
-  const Finds = ({ title, list }: { title: Label; list: { name?: string; text: string; url: string }[] }) => list.map((f, i) => (
-    <Row key={i} className="part" more={i > 0}>{({ t, say, dir }) => <><h4>{!i && <bdi>{t(title)}</bdi>}</h4><p dir={dir(f.text)}>{f.name && <b><bdi>{say(f.name)}</bdi>{/[.?!…؟。]$/.test(say(f.name)) ? "" : "."} </b>}{say(f.text)} <Link url={f.url} /></p></>}</Row>
+  const Finds = ({ title, list }: { title: Label; list: Find[] }) => list.map((f, i) => (
+    <Row key={i} className="part" more={i > 0}>{(on) => { const { t, say, dir } = on, name = say(f.name ?? f.q ?? ""); return <><h4>{!i && <bdi>{t(title)}</bdi>}</h4><p dir={dir(f.text)}>{name && <b><bdi>{name}</bdi>{/[.?!…؟。]$/.test(name) ? "" : "."} </b>}{say(f.text)} <Link url={f.url} /> <bdi className="quiet">{listed(notes(f, on), on)}</bdi></p></> }}</Row>
   ))
   return (
     <article className={cn("paper", says.length > 1 && "two")} dir={says[0].rtl ? "rtl" : "ltr"}>
@@ -285,8 +290,8 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
         {next.length > 0 && <section className="whole"><Title of="Still to find out" /><ul className="asks">{next.map((q) => <Row as="li" key={q}>{({ say, dir }) => <p dir={dir(q)}>{say(q)}</p>}</Row>)}</ul></section>}
         {web && (
           <section>
-            <Title of="What the web says" also={({ t, ...on }) => <span><bdi>{when(web.at, on)}</bdi> <bdi>{t("not checked")}</bdi></span>} />
-            <Finds title="What was asked" list={web.answers.map((f) => ({ ...f, name: f.q }))} />
+            <Title of="What the web says" also={(on) => <span><bdi>{when(web.at, on)}</bdi></span>} />
+            <Finds title="What was asked" list={web.answers} />
             <Finds title="There already" list={web.others} />
             {web.gap && <Row className="part">{({ t, say, dir }) => <><h4><bdi>{t("What nobody seems to do yet")}</bdi></h4><p dir={dir(web.gap)}>{say(web.gap)}</p></>}</Row>}
             <Finds title="For it" list={web.support} />

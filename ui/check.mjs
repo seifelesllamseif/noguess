@@ -50,17 +50,18 @@ for (const [name, does] of Object.entries({
 const said = "Neighbours in one building lend each other the things they use once a year, like a drill or a ladder.";
 /** An idea with something in every place there is. */
 function idea(id, name = "Lending in one building") {
-  const point = (part, basis, text, url) => ({ part, basis, text, ...(url && { url }) }), url = "https://one.example/a", at = new Date().toISOString();
+  const point = (part, basis, text, more) => ({ part, basis, text, ...more }), url = "https://one.example/a", at = new Date().toISOString();
+  const asks = { text: "They ask in the chat of the building.", url, quote: "we just ask in the group, every week", date: "2020-02-16" };
   const sheet = { next: ["Ask five neighbours what they last borrowed."], points: [
-    point("problem", "said", "People buy a drill and use it once a year."), point("what", "said", "An app where neighbours lend each other things."),
-    point("instead", "found", "They ask in the chat of the building.", url), point("why", "guess", "Asking is quicker, and less awkward."), point("why", "said", "It is free.")] };
+    point("problem", "said", "People buy a drill and use it once a year.", { quote: "the things they use once a year", mark: "use once a year" }), point("what", "said", "An app where neighbours lend each other things."),
+    { part: "instead", basis: "found", ...asks }, point("why", "guess", "Asking is quicker, and less awkward."), point("why", "said", "It is free.")] };
   const grown = (id, parent, title) => ({ id, parent, at, title, change: "It starts with tools only.", text: `${said} It starts with tools only.`, words: [{ said: "only tools" }], sheet });
   writeFileSync(join(temp, `${id}.json`), JSON.stringify({ id, name, state: "shaping", current: 1, open: [{ q: "Who pays when it breaks?", how: "look up" }, { q: "What does it earn?", how: "later" }], versions: [
-    { id: 1, parent: null, at, title: "First thought", change: "", text: said, words: [{ said }, { asked: "Is this right?", said: "It is free." }], sheet,
+    { id: 1, parent: null, at, cost: 0.31, title: "First thought", change: "", text: said, words: [{ said }, { asked: "Is this right?", said: "It is free." }], sheet,
       questions: [{ q: "Who holds the list?", options: ["The landlord", "A neighbour"] }, { q: "What may it cost?", options: ["Nothing", "A little"] }],
       directions: [...["A cupboard for the building", "Ask, never list"].map((title) => ({ title, change: "The building owns the tools, and lends them.", cost: "Somebody has to look after them.", text: `${said} The building buys them once, and everyone who lives there can take one out with a code. Nobody has to remember who has what.`, parts: ["what", "risk"] })),
         { title: "The card covers damage", change: "Whoever breaks a thing pays for it with their card.", cost: "Nobody without a card can take part.", text: "What breaks is paid for." }],
-      research: { at, others: [{ name: "Lendly", text: "Lends tools between neighbours.", url }], support: [{ text: "Most drills run for minutes.", url }], against: [{ text: "Few come back clean.", url }], gap: "Nobody does it for one building.", answers: [] } },
+      research: { at, searches: 12, cost: 0.24, others: [{ name: "Lendly", text: "Lends tools between neighbours.", url, quote: "lends tools between neighbours" }], support: [asks, { text: "Most drills run for minutes.", url }], against: [{ text: "Few come back clean.", url, quote: "few of them come back clean", date: "2024-09-28" }], gap: "Nobody does it for one building.", answers: [] } },
     grown(2, 1, "Only tools"), grown(3, 2, "With a deposit"), grown(4, 1, "The landlord runs it")] }));
 }
 
@@ -781,6 +782,24 @@ async function quiet() {
   assert.equal(await tips(), 0, "a tooltip lies over what was found");
 }
 
+/** What was found stands beside its page's own words and age, or says that nobody checked it. What the idea leaves out comes first, and first of that what speaks against it. */
+async function proving() {
+  const page = await open("proving"), dialog = page.getByRole("dialog"), web = async () => { await button(page, "Open").click(); await dialog.getByRole("tab", { name: /^Web/ }).click(); await still(page); };
+  const rows = () => dialog.locator("[role=tabpanel] h3").evaluateAll((all) => all.map((h3) => h3.innerText.replace(/\s+/g, " ").trim())), finds = () => dialog.locator("[role=tabpanel] li").evaluateAll((all) => all.map((li) => [...li.children].map((e) => e.innerText.replace(/\s+/g, " ").trim())));
+  await web();
+  assert.deepEqual(await rows(), ["Speaks against it not worked in", "What there is already not worked in", "Speaks for it not worked in", "Speaks for it", "What nobody seems to do yet"]);
+  assert.deepEqual(await finds(), [["Few come back clean.", "few of them come back clean", "one.example Sep 2024"], ["Lendly", "Lends tools between neighbours.", "lends tools between neighbours", "one.example"],
+    ["Most drills run for minutes.", "one.example not checked"], ["They ask in the chat of the building.", "we just ask in the group, every week", "one.example Feb 2020"]]);
+  await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, 12 searches, \$0\.24$/).waitFor();
+  await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, cost \$0\.31$/).waitFor();
+  // One that an earlier noguess saved, which looked on no page: it opens, and says no more than it knows.
+  await rewrite(page, "proving", (v) => { delete v.cost; for (const p of v.sheet.points) { delete p.quote; delete p.date; } if (v.research) { delete v.research.searches; delete v.research.cost; for (const f of ["others", "support", "against"].flatMap((kind) => v.research[kind])) { delete f.quote; delete f.date; } } });
+  await web();
+  assert.deepEqual(await rows(), ["Speaks against it", "What there is already", "Speaks for it", "What nobody seems to do yet"]);
+  assert.deepEqual((await finds()).map((find) => find.at(-1)), Array(4).fill("one.example not checked"));
+  assert.equal(await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+$/).count(), 2);
+}
+
 const SIX = ["The problem", "Who it is for", "What it is", "What they use today", "Why they would switch", "What must be true"];
 /** The ways out of a page: each gives what came of it. */
 async function ways(page) {
@@ -813,12 +832,12 @@ async function exporting() {
   await pick("Save as PDF");
   const { title, text, dir } = await paper();
   assert.deepEqual([title, dir], [name, "ltr"], "an idea in English is not asked about");
-  for (const part of ["Lending in one building", said, ...SIX, "Partly known", "Nothing said yet", "1 / 5", "Who pays when it breaks?", "Lendly", "not checked", "one.example", "A cupboard for the building"]) assert.ok(text.includes(part), `not on the paper: ${part}`);
+  for (const part of ["Lending in one building", said, ...SIX, "Partly known", "Nothing said yet", "1 / 5", "Who pays when it breaks?", "Lendly", "September 28, 2024", "not checked", "one.example", "A cupboard for the building"]) assert.ok(text.includes(part), `not on the paper: ${part}`);
   assert.doesNotMatch(text, OURS);
   assert.doesNotMatch(text, FOREIGN);
   const svg = await file(() => pick("Download as SVG")), { words } = drawn(svg.data.toString());
   assert.equal(svg.name, `${name}.svg`);
-  for (const part of ["Lending in one building", said, ...SIX, "Asking is quicker, and less awkward.", "Found on the web, not checked"]) assert.ok(words.includes(part), `not in the picture: ${part}`);
+  for (const part of ["Lending in one building", said, ...SIX, "Asking is quicker, and less awkward.", "Found on the web"]) assert.ok(words.includes(part), `not in the picture: ${part}`);
   assert.doesNotMatch(words, OURS);
   const png = await file(() => pick("Download as PNG"));
   assert.deepEqual([png.name, png.data.toString("latin1", 1, 4), png.data.readUInt32BE(16)], [`${name}.png`, "PNG", 2 * +/width="(\d+)"/.exec(svg.data)[1]]);
@@ -828,6 +847,7 @@ async function exporting() {
   assert.deepEqual(copied.match(/^.*\(A guess\)$/gm), ["- Asking is quicker, and less awkward. (A guess)"]);
   assert.match(copied, /^# Lending in one building\n\n.*\n\n## What is known and what is a guess\n\n### The problem\n\n- People buy a drill/);
   assert.match(copied, /^- \*\*Lendly\*\*: Lends tools between neighbours\. \(https:\/\/one\.example\/a\)$/m);
+  for (const [text, says] of [["Few come back clean.", "September 28, 2024"], ["Most drills run for minutes.", "not checked"]]) assert.ok(copied.includes(`\n- ${text} (${says}, https://one.example/a)\n`), `not in the copy: ${says}`);
   assert.doesNotMatch(copied, OURS);
   assert.doesNotMatch(copied, FOREIGN);
   // More of it: another version, what changed since one, and without what the signs mean.
@@ -839,7 +859,7 @@ async function exporting() {
   assert.match((await shown()).words, /It starts with tools only\. /);
   await dialog.getByRole("switch", { name: "Legend" }).click();
   const bare = await shown();
-  assert.ok(bare.high < whole.high && !bare.words.includes("Found on the web, not checked"), "what the signs mean is still there");
+  assert.ok(bare.high < whole.high && !bare.words.includes("Found on the web"), "what the signs mean is still there");
   await choose("Compare with", "1");
   assert.match((await shown()).svg, /text-decoration="underline"[^>]*>[^<]*It starts with tools only\./);
   await dialog.getByRole("button", { name: "Save as PDF" }).click();
@@ -1433,7 +1453,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, fading, kept, going, halves, quiet, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

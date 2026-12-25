@@ -11,9 +11,23 @@ export const PARTS = {
 } as const
 export type Part = keyof typeof PARTS
 
-/** Where a statement comes from: the person's own words, a page found on the web, or nobody yet. */
+/** Where a statement comes from: the person's own words, a page on the web that says it, or nobody yet. */
 export type Basis = "said" | "found" | "guess"
-export type Point = { part: Part; text: string; basis: Basis; url?: string; /** Said by the map of its project, not by the person here. */ from?: "map"; /** Said by someone they showed the idea to. */ by?: string }
+export type Point = {
+  part: Part; text: string; basis: Basis
+  /** The words that show it: those of the page at `url`, or the person's own where there is none. An earlier noguess kept none. */
+  quote?: string
+  /** The page it comes from: a guess can come from one too. */
+  url?: string
+  /** The last day that page says it was written or changed: 2020-02-16. */
+  date?: string
+  /** The words of the version's `text` that say it, exactly as they stand there. */
+  mark?: string
+  /** Said by the map of its project, not by the person here. */
+  from?: "map"
+  /** Said by someone they showed the idea to. */
+  by?: string
+}
 export type Sheet = { points: Point[]; next: string[] }
 
 /** What the person said, and what they were asked when they said it. */
@@ -21,8 +35,13 @@ export type Word = { asked?: string; said: string; /** Who, where that is someon
 export type Question = { q: string; options: string[] }
 /** `title` is the change in a few words, for wherever there is only room for a line. */
 export type Direction = { title: string; change: string; text: string; cost: string; /** What it changes. */ parts?: Part[] }
-export type Find = { text: string; url: string }
-export type Research = { at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[] }
+/** What one page shows. Without a `quote`, the words it is seen by there, nobody found it on that page. */
+export type Find = { text: string; url: string; quote?: string; /** The last day the page says it was written or changed. */ date?: string; name?: string; q?: string }
+export type Research = {
+  at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[]
+  /** How many searches the last run made, and its price in dollars, where Claude Code names one. */
+  searches?: number; cost?: number
+}
 
 export type Version = {
   id: number
@@ -36,6 +55,8 @@ export type Version = {
   questions?: Question[]
   directions?: Direction[]
   research?: Research
+  /** The price in dollars of all that Claude did for it so far. */
+  cost?: number
 }
 
 export const STATES = { shaping: "Shaping", parked: "Parked", dropped: "Dropped", building: "Building" } as const
@@ -67,7 +88,7 @@ export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: (number | null)
 /** What the AI does right now: what it searched for, and what it wrote so far. */
 export type Live = {
   searched: { words: string; pages: { name: string; url: string }[] | null }[]
-  /** What is being written. */
+  /** What is being written, or `pages` once it looks on those a search found. */
   at: string
   text: string
   /** What is asked, or which ways there are. */
@@ -121,6 +142,17 @@ export function roots(idea: Idea, v: Version): Version[] {
 
 /** The research a version stands on: its own, or that of the nearest version it grew out of. */
 export const research = (idea: Idea, v: Version): Research | undefined => roots(idea, v).find((x) => x.research)?.research
+
+/** What a search found that no line of a version stands on, what speaks against the idea first. Before anything was worked in, nothing is left out. */
+export function left(web: Research, v: Version): Find[] {
+  const on = v.sheet?.points.filter((p) => p.url) ?? []
+  if (v.research === web && !on.length) return []
+  return [...web.against, ...web.answers, ...web.others, ...web.support].filter((f) => !on.some((p) => p.url === f.url && p.quote === f.quote))
+}
+
+/** How old a page is, as short as it can be said: Feb 2020. */
+export const aged = (date: string) => new Date(date).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" })
+export const price = (dollars: number) => (dollars < 0.005 ? "under $0.01" : `$${dollars.toFixed(2)}`)
 
 /** What one version says that another does not: what is new in it, what was a guess and is known now, and what is gone. */
 export function since(was: Version, now: Version) {

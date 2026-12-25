@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, fills, research, type Heard, type Idea, type Version } from "@/idea"
+import { PARTS, aged, compare, fills, left, price, research, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
 import { Field, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { Flower, Logo, Petal } from "@/flower"
@@ -20,6 +20,9 @@ import { KEYS, Marked, Points, Remark, Source, guesses, side } from "@/version"
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (at: string) => { const d = new Date(at); return `${String(d.getFullYear()).slice(2)} ${MONTH[d.getMonth()]} ${d.getDate()}` }
+/** When a search was made, and what it took. */
+const took = ({ at, searches, cost }: Research) => [day(at), searches && `${searches} ${searches === 1 ? "search" : "searches"}`, cost && price(cost)].filter(Boolean).join(", ")
+const KINDS = [["against", "Speaks against it"], ["answers", "What you asked"], ["others", "What there is already"], ["support", "Speaks for it"]] as const
 const TEXT = "max-w-[42rem] py-6 text-[17px] leading-8 text-pretty whitespace-pre-line wrap-anywhere"
 const READ = "text-[15px] leading-7 text-pretty wrap-anywhere"
 
@@ -30,6 +33,8 @@ const Row = ({ title, children }: { title: ReactNode; children: ReactNode }) => 
 /** What the dialog shows of a version, tab by tab: what it holds, how much that is, and what can be done with all of it. A tab with nothing in it is not there. */
 function useTabs(idea: Idea, v: Version) {
   const { job } = useNow(), web = research(idea, v), found = web ? web.others.length + web.support.length + web.against.length + web.answers.length : 0
+  // What a guest is shown nobody works in from here.
+  const out = web && !GUEST ? left(web, v) : []
   const next = v.sheet?.next ?? [], heard = idea.heard ?? []
   const tabs: { tab: Tab; label: string; icon: Icon; n?: number; there: boolean; body: () => ReactNode; action?: ReactNode }[] = [
     { tab: "idea", label: "Idea", icon: FileText, there: true, body: () => <p dir="auto" className={TEXT}>{v.text}</p>, action: <CopyIt text={`${idea.name}\n\n${v.text}`} /> },
@@ -46,12 +51,9 @@ function useTabs(idea: Idea, v: Version) {
         <Go says="Go this way" onGo={() => run("take", { n: i })} room={256} disabled={!!job} className="mt-1 w-fit" />
       </Row>
     )) },
-    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && day(web.at)}, not checked</span>{!GUEST && <Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button>}</>, body: () => web && <>
-      {web.answers.length > 0 && <Row title="What you asked"><Finds list={web.answers.map((f) => ({ ...f, name: f.q }))} /></Row>}
-      {web.others.length > 0 && <Row title="What there is already"><Finds list={web.others} /></Row>}
+    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button>}</>, body: () => web && <>
+      {[true, false].map((not) => KINDS.map(([kind, title]) => { const list = (web[kind] as Find[]).filter((f) => out.includes(f) === not); return list.length > 0 && <Row key={kind + not} title={<span className="flex flex-wrap gap-x-2.5"><span>{title}</span>{not && <span className="text-[13px] font-normal tracking-normal text-muted-foreground">not worked in</span>}</span>}><Finds list={list} /></Row> }))}
       {web.gap && <Row title="What nobody seems to do yet"><p dir="auto" className={cn(READ, "max-w-[42rem]")}>{web.gap}</p></Row>}
-      {web.support.length > 0 && <Row title="Speaks for it"><Finds list={web.support} /></Row>}
-      {web.against.length > 0 && <Row title="Speaks against it"><Finds list={web.against} /></Row>}
     </> },
     { tab: "heard", label: GUEST ? "Your answers" : "Answers", icon: UserRound, n: heard.length, there: heard.length > 0, action: !GUEST && <>{heard.length > 1 && <LetGo heard={heard} />}<Button disabled={!!job} onClick={() => void hear()}>Work them in</Button></>, body: () => heard.map((h) => <Told key={h.by + h.at} h={h} />) },
     { tab: "words", label: v.words.some((w) => w.by) ? "What was said" : "Your words", icon: Speech, there: !GUEST, body: () => v.words.map((w, i) => (
@@ -129,8 +131,16 @@ function LetGo({ heard }: { heard: Heard[] }) {
   return <Button variant="ghost" disabled={!!job} onBlur={not} onMouseLeave={not} onClick={() => sure ? go() : setSure(true)} className="text-muted-foreground max-sm:order-last"><span key={String(sure)} ref={swaps}>{sure ? `Let all ${heard.length} go?` : "Let them go"}</span></Button>
 }
 
-const Finds = ({ list }: { list: { text: string; url: string; name?: string }[] }) => (
-  <ul className="grid max-w-[42rem] gap-5">{list.map((f, i) => <li key={i} className="grid gap-1">{f.name && <p dir="auto" className="text-[15px] leading-6 font-medium text-pretty">{f.name}</p>}<p dir="auto" className="text-[15px] leading-6 text-pretty wrap-anywhere text-foreground/90">{f.text}</p><Source url={f.url} /></li>)}</ul>
+/** What pages show, each with its own words for it and how old it is. */
+const Finds = ({ list }: { list: Find[] }) => (
+  <ul className="grid max-w-[42rem] gap-5">{list.map((f, i) => (
+    <li key={i} className="grid gap-1">
+      {(f.name ?? f.q) && <p dir="auto" className="text-[15px] leading-6 font-medium text-pretty">{f.name ?? f.q}</p>}
+      <p dir="auto" className="text-[15px] leading-6 text-pretty wrap-anywhere text-foreground/90">{f.text}</p>
+      {f.quote && <blockquote dir="auto" className="my-1 border-s-2 ps-3 text-[13px] leading-5 text-pretty wrap-anywhere text-muted-foreground">{f.quote}</blockquote>}
+      <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={f.url} /><bdi>{[f.date && aged(f.date), !f.quote && "not checked"].filter(Boolean).join(", ")}</bdi></div>
+    </li>
+  ))}</ul>
 )
 
 const NAV = "flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 after:hidden hover:bg-muted/60 hover:text-foreground data-active:bg-transparent data-active:text-foreground data-active:shadow-none dark:data-active:bg-transparent max-sm:w-auto max-sm:shrink-0 max-sm:py-2 [&_svg]:size-4.5"
@@ -144,7 +154,7 @@ function Frame({ idea, v, asked }: { idea: Idea; v: Version; asked: Tab }) {
         <div ref={grows}>
           <DialogHeader key={v.id} ref={swaps} className="gap-1 px-3">
             <div className="flex items-start gap-2.5"><Flower fills={fills(v.sheet)} className="mt-1" /><DialogTitle className="min-w-0 flex-1 text-lg leading-7 font-semibold text-pretty wrap-anywhere"><bdi>{v.title}</bdi></DialogTitle></div>
-            <DialogDescription className="ps-7.5 leading-6 tabular-nums">{day(v.at)}</DialogDescription>
+            <DialogDescription className="ps-7.5 leading-6 tabular-nums">{day(v.at)}{!!v.cost && `, cost ${price(v.cost)}`}</DialogDescription>
           </DialogHeader>
         </div>
         <TabsList className="relative isolate h-auto w-full flex-[1_0_auto] flex-col items-stretch justify-start gap-1 bg-transparent p-0 max-sm:flex-none max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto">
@@ -155,7 +165,7 @@ function Frame({ idea, v, asked }: { idea: Idea; v: Version; asked: Tab }) {
       <div className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/85 px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
           <h2 key={at.label} ref={swaps} className="text-2xl font-semibold tracking-tight">{at.label}</h2>
-          {at.action && <div key={at.tab} ref={swaps} className="flex items-center gap-3">{at.action}</div>}
+          {at.action && <div key={at.tab} ref={swaps} className="flex flex-wrap items-center gap-x-3 gap-y-2">{at.action}</div>}
         </div>
         <TabsContent key={v.id + at.tab} ref={swaps} value={at.tab} dir={side(v.text)} className="divide-y">{at.body()}</TabsContent>
       </div>

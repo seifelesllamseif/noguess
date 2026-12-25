@@ -34,4 +34,6 @@ test("only what was never said in a language is asked for, what one sees first",
   assert.deepEqual(missing(is, "fr", two, one), { seen: ["Socks vanish at night", "Title 2", "It is free"], rest: [] }, "between two versions only the change is said");
   assert.deepEqual(missing(is, "fr", one), { seen: [], rest: ["Who pays?"] });
   assert.deepEqual(missing(is, "de", one).seen.slice(0, LABELS.length), LABELS, "what stands around it is asked for with it, once");
+  const against = [{ text: "Few pay", url: "https://a.example" }, { q: "Is it allowed?", text: "Not here", url: "https://b.example" }];
+  assert.deepEqual(missing(is, "fr", { ...one, research: { at: "", others: [], support: [], against, gap: "", answers: [] } }).rest, ["Who pays?", "Is it allowed?", "Few pay", "Not here"], "an answer that speaks against it has its question");
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compare, confirmed, fills, lanes, research, type Idea, type Research, type Version } from "../src/idea.ts";
+import { aged, compare, confirmed, fills, lanes, left, price, research, type Idea, type Research, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -10,6 +10,27 @@ test("research counts for what grew out of its version, not for a branch beside 
   const idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null), v(2, 1, { research: found }), v(3, 2), v(4, 1)] };
   assert.equal(research(idea, idea.versions[2]), found);
   assert.equal(research(idea, idea.versions[3]), undefined);
+});
+
+test("what was found and is not in the idea is listed, what speaks against it first", () => {
+  const f = (text: string, quote?: string) => ({ text, url: `https://${text}.example`, quote });
+  const web: Research = { ...found, others: [{ ...f("app", "an app"), name: "App" }], support: [f("many", "so many")], against: [f("fatwa", "it is not allowed"), f("few")], answers: [{ ...f("price"), q: "What does it cost?" }] };
+  const line = (basis: "found" | "guess" | "said", from?: { url: string; quote?: string }) => ({ part: "risk" as const, text: basis, basis, ...from }), sheet = (...points: ReturnType<typeof line>[]) => ({ sheet: { points, next: [] } });
+  const names = (v: Version) => left(web, v).map((f) => f.text);
+  const all = ["fatwa", "few", "price", "app", "many"];
+  assert.deepEqual(names(v(2, 1, sheet(line("found", web.others[0]), line("guess", web.against[1])))), ["fatwa", "price", "many"], "a guess that was made of a find has it worked in too");
+  assert.deepEqual(names(v(2, 1, sheet(line("guess", { url: web.others[0].url })))), all, "a line from before that page was read stands on other words");
+  assert.deepEqual([names(v(2, 1, sheet(line("said")))), names(v(2, 1))], [all, all], "nothing of it was worked in");
+  assert.deepEqual([names(v(1, null, { ...sheet(line("said")), research: web })), names(v(1, null, { research: web }))], [[], []], "it was only just found");
+  assert.deepEqual(names(v(1, null, { ...sheet(line("found", web.support[0])), research: web })), all.slice(0, 4), "a second search");
+  // An earlier noguess kept no words of a page: there the link alone says which find a line is from.
+  const old: Research = { ...found, against: [{ text: "fatwa", url: "https://a.example" }], support: [{ text: "many", url: "https://b.example" }] };
+  assert.deepEqual(left(old, v(2, 1, sheet(line("guess", { url: "https://b.example" })))), old.against);
+});
+
+test("a page says its age in a month, and a price is never nothing", () => {
+  assert.deepEqual(["2020-02-01", "2024-12-31"].map(aged), ["Feb 2020", "Dec 2024"]);
+  assert.deepEqual([0.0004, 0.005, 0.2351, 12].map(price), ["under $0.01", "$0.01", "$0.24", "$12.00"]);
 });
 
 test("compare gives back both texts", () => {

@@ -14,7 +14,7 @@ const ARABIC = {
   "A guess": "تخمين",
   "Partly known": "معروف جزئيًا",
   "Nothing said yet": "لم يُذكر شيء بعد",
-  "Found on the web, not checked": "من الويب، لم يُتحقق منه",
+  "Found on the web": "من الويب",
   "New": "جديد",
   "Gone": "أُزيل",
   "still guesses": "ما زالت تخمينات",
@@ -79,7 +79,7 @@ export function missing(idea: Idea, lang: string, v: Version, base?: Version | n
   const seen = lack([...(lang === "en" ? [] : LABELS), ...(lang === own(idea) ? [] : [idea.name, ...of(v), ...of(base)].filter((line) => !LABELS.includes(line)))])
   const rest = lang === own(idea) || base ? [] : [
     ...roots(idea, v).map((x) => x.title), ...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q), ...(v.directions ?? []).flatMap((d) => [d.title, d.text, d.cost]),
-    ...(web ? [...web.answers.map((f) => f.q), ...[...web.answers, ...web.others, ...web.support, ...web.against].map((f) => f.text), web.gap] : []),
+    ...(web ? [...[...web.answers, ...web.against].flatMap((f) => f.q ?? []), ...[...web.answers, ...web.others, ...web.support, ...web.against].map((f) => f.text), web.gap] : []),
   ].filter((line) => !LABELS.includes(line))
   return { seen, rest: lack(rest).filter((line) => !seen.includes(line)) }
 }
