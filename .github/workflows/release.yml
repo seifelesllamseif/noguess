@@ -117,7 +117,7 @@ jobs:
         with:
           node-version: 24
       # A new version takes a while to reach everyone.
-      - run: for _ in $(seq 40); do rm -rf "$(npm config get cache)/_npx"; npx --yes --prefer-online "noguess@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
+      - run: for _ in $(seq 40); do rm -rf "$(npm config get cache)/_npx"; npx --yes --prefer-online "noguess-cli@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
       # GitHub's Linux on ARM comes without Homebrew.
       - if: matrix.os != 'ubuntu-24.04-arm'
         run: |

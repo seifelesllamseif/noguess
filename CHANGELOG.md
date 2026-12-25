@@ -4,6 +4,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 
 ## 0.1.1
 
+- **On npm it is `noguess-cli`.** `npx noguess-cli` tries it, `npm install -g noguess-cli` installs it, and the command stays `noguess`. npm keeps the bare name back because a package called `no_guess` exists.
 - **The PDF's first page is in the export window.** There was an empty page in its place. The PDF itself was fine.
 - **No stray line in a PDF.** A thin grey one ran down beside the parts of an idea.
 - **A picture shown small keeps its words inside.** In Safari and Firefox the longest lines ran out of it at the right, in the export window too.

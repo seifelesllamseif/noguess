@@ -82,8 +82,8 @@ New installs get the last good version back first, then everyone gets a fix.
 ```sh
 bad=0.1.1 good=0.1.0   # the real versions
 gh release edit "v$good" --latest
-npm login && npm dist-tag add "noguess@$good" latest
-npm deprecate "noguess@$bad" "broken: use $good"
+npm login && npm dist-tag add "noguess-cli@$good" latest
+npm deprecate "noguess-cli@$bad" "broken: use $good"
 git clone git@github.com:seifelesllamseif/homebrew-tap.git && cd homebrew-tap
 git log --oneline -3 -- Formula/noguess.rb     # the bad version is the last of these
 git revert --no-edit "$(git log -1 --format=%h -- Formula/noguess.rb)" && git push

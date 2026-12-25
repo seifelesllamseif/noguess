@@ -6,9 +6,9 @@
 
 <p align="center">
   <a href="https://github.com/seifelesllamseif/noguess/actions/workflows/next.yml"><img alt="CI" src="https://github.com/seifelesllamseif/noguess/actions/workflows/next.yml/badge.svg?branch=next" /></a>
-  <a href="https://www.npmjs.com/package/noguess"><img alt="npm version" src="https://img.shields.io/npm/v/noguess?style=flat-square" /></a>
+  <a href="https://www.npmjs.com/package/noguess-cli"><img alt="npm version" src="https://img.shields.io/npm/v/noguess-cli?style=flat-square" /></a>
   <a href="https://github.com/seifelesllamseif/noguess/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/seifelesllamseif/noguess?style=flat-square" /></a>
-  <a href="https://www.npmjs.com/package/noguess"><img alt="npm downloads a month" src="https://img.shields.io/npm/dm/noguess?style=flat-square" /></a>
+  <a href="https://www.npmjs.com/package/noguess-cli"><img alt="npm downloads a month" src="https://img.shields.io/npm/dm/noguess-cli?style=flat-square" /></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" /></a>
   <br>
   <a href="docs/install.md"><img alt="Works with Claude Code" src="https://img.shields.io/badge/works%20with-Claude%20Code-555?style=flat-square" /></a>
@@ -24,7 +24,7 @@ looked it up. In noguess that line is marked as a guess, and stays one until you
 Try it with the idea you keep thinking about, as roughly as you have it and in any language:
 
 ```bash
-npx noguess
+npx noguess-cli
 ```
 
 It gives you a link to open in your browser, and needs [Claude Code](https://claude.com/claude-code),
@@ -74,7 +74,7 @@ not mind being poked.
    curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/noguess/main/packaging/install.sh | sh
    ```
 
-   Or `npm install -g noguess`. Homebrew and the rest are in [docs/install.md](docs/install.md).
+   Or `npm install -g noguess-cli`. Homebrew and the rest are in [docs/install.md](docs/install.md).
 
 2. **Start it** and open the link it prints:
 
@@ -92,7 +92,7 @@ Paste this into Claude Code or any agent that can run commands:
 
 ```text
 Install noguess (https://github.com/seifelesllamseif/noguess): on macOS run
-`brew install seifelesllamseif/tap/noguess`, on Linux `npm install -g noguess`.
+`brew install seifelesllamseif/tap/noguess`, on Linux `npm install -g noguess-cli`.
 It needs Claude Code: check that `claude --version` answers. Then start `noguess`
 in the background and give me the whole link it prints, with what comes after the #.
 ```
