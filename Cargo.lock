@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "noguess"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "regex-lite",

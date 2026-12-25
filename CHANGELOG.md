@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
-## 0.1.1
+## 0.1.1 (2026-12-25)
 
 - **On npm it is `noguess-cli`.** `npx noguess-cli` tries it, `npm install -g noguess-cli` installs it, and the command stays `noguess`. npm keeps the bare name back because a package called `no_guess` exists.
 - **The PDF's first page is in the export window.** There was an empty page in its place. The PDF itself was fine.

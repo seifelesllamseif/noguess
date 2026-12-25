@@ -1,6 +1,6 @@
 [package]
 name = "noguess"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Think an idea through, version by version, where no guess passes for a fact."
 license = "MIT"
