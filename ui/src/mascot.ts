@@ -287,7 +287,8 @@ function moves(dt: number) {
   if (is === "goes") {
     if (!place!.isConnected) return goes()
     const k = (now - trip.at) / trip.long, end = spotOf(place!), far = end.x - trip.x
-    if (k >= 1) { if (trip.ducks) goesOn(); else s.flat.v += 6; arrives(); return }
+    // What he put away on the way he takes up again, also when he turned back halfway.
+    if (k >= 1) { if (!act) goesOn(); if (!trip.ducks) s.flat.v += 6; arrives(); return }
     if (trip.ducks) return
     at.x = between(trip.x, end.x, k)
     at.y = between(trip.y, end.y, k) - (46 + abs(far) * 0.12) * 4 * k * (1 - k)
@@ -579,7 +580,8 @@ export const mascot = {
   be(next: Mood) {
     if (next === mood) return
     mood = next
-    if (next === "oops") does("oops", "Oops"); else if (is !== "held") goesOn()
+    // What he is glad about he finishes; only sleep would never end by itself.
+    if (next === "oops") does("oops", "Oops"); else if (is !== "held" && !(name in REACTS && name !== "sleep")) goesOn()
     wake()
   },
   does, says,

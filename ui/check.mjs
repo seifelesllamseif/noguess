@@ -1024,7 +1024,7 @@ async function living() {
   for (const [where, x, y, ok] of [["left", -300, 0, (at) => at[0] < -0.2], ["right", 300, 0, (at) => at[0] > 0.2], ["up", 0, -200, (at) => at[1] < -0.2], ["down", 0, 200, (at) => at[1] > 0.05]]) {
     await hand(x, y);
     let at = await eyes();
-    for (let i = 0; i < 20 && !ok(at); i++) { await sleep(150); at = await eyes(); }
+    for (let i = 0; i < 20 && !ok(at); i++) { await hand(x + (i % 2), y); await sleep(150); at = await eyes(); } // he looks after a hand only while it moves
     assert.ok(ok(at), `he does not look ${where}, where the hand is: ${at}`);
   }
   /** The longest time in which nothing of the page was drawn anew, out of `ms`. */
@@ -1049,7 +1049,17 @@ async function living() {
   // What the AI does.
   await rewrite(page, "living", (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
   await more(page, "Directions"); await is("write"); await button(page, "Stop").click(); await is("");
-  await more(page, "Web"); await is("search"); await button(page, "Stop").click(); await is("");
+  await more(page, "Web"); await is("search");
+  // He points at something, and has to be elsewhere meanwhile: there he goes on with what the AI does.
+  await page.evaluate(() => {
+    dispatchEvent(new CustomEvent("mascot", { detail: ["points"] }));
+    const { x, y } = document.querySelector(".mascot [data-whole]").getBoundingClientRect();
+    document.body.append(Object.assign(document.createElement("div"), { id: "near", style: `position: fixed; left: ${x}px; top: ${y + 60}px; width: 150px; height: 20px` }));
+    document.getElementById("near").dataset.edge = "";
+  });
+  await is("search");
+  await page.evaluate(() => document.getElementById("near").remove());
+  await button(page, "Stop").click(); await is("");
   await rewrite(page, "living", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
   await more(page, "Directions"); await is("oops");
   // Who wants nothing to move sees the same in his face, and nothing runs.
@@ -1255,8 +1265,10 @@ async function watching() {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   assert.deepEqual(await page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === "running" && a.effect.target.closest(".signs")).map((a) => "seen" in a.effect.target.closest(".signs > *").dataset))]), [true], "a sign that is not seen moves, or none does");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await still(page); // what is pressed in a card that still grows is scrolled to first, and the map goes along
   await button(page, "2 more").click();
   assert.equal(await chips.count(), 5);
+  await still(page);
   // It goes on above the toolbar for who is at something else, and one press leads back to it.
   await button(page, "The problem").click();
   await strip.getByRole("status").filter({ hasText: "Searching the web: what a shared shed costs" }).waitFor();

@@ -94,8 +94,9 @@ addEventListener("keydown", wake, true)
 /** Plays what goes with something the hand does here, where the person wants that. With `anyway` it is what they asked to hear. */
 export function play(what: Sound, n = 0, anyway = false) {
   if (!anyway && !(readPrefs().hand && navigator.userActivation.hasBeenActive && document.hasFocus())) return
-  // What comes of a press comes right after it.
-  if (!next) setTimeout(() => { const { what, n } = next!; next = undefined; void sound(SOUNDS[what](n)) }, 12)
+  // What comes of a press is there with the next picture, however slow the computer is. A page nobody sees draws none.
+  const now = () => setTimeout(() => { const { what, n } = next!; next = undefined; void sound(SOUNDS[what](n)) }, 12)
+  if (!next) if (document.hidden) now(); else requestAnimationFrame(now)
   if (!next || RANK.indexOf(what) >= RANK.indexOf(next.what)) next = { what, n }
 }
 
