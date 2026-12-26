@@ -361,7 +361,7 @@ async function screens(name, options, which) {
   const real = async ({ page, look, press }) => {
     await press("Numbers"); await page.getByText("A month of lending").waitFor(); await look("the numbers");
     await press(/homes in the building/); await look("another number"); await page.getByRole("group", { name: "Fees" }).getByLabel("How much, homes in the building").fill("48"); await page.keyboard.press("Enter"); await sleep(600); await look("a number that is known");
-    await press("Look them up"); await page.getByText("A month of lending").waitFor(); await press(/of them borrow something/); await page.getByText("In a tool library").waitFor(); await look("a number from the web"); await press("Close");
+    await press("Look them up"); await press(/a page says something of it/); await page.getByText("In a tool library").waitFor(); await look("a number from the web"); await press("Close");
     await press("Try it"); await page.getByText("I’ll try it", { exact: true }).first().waitFor(); await look("what to try");
     await press("Right if: change it"); await page.keyboard.type(" Or two."); await look("what counts as yes"); await page.keyboard.press("Enter"); await press(/^(1 )?I’ll try it/); await page.getByText("Day 1 of 7").first().waitFor(); await sleep(300); await look("a try under way");
     await press(/Find real places$/); await page.getByRole("link", { name: "Tool Library Kent" }).waitFor(); await look("who to go to");
@@ -866,6 +866,8 @@ async function wiring() {
   await page.keyboard.press("Space");
   await page.getByRole("group", { name: "A guess" }).waitFor(); await still(page);
   assert.deepEqual([await all.count(), await middle() < 2], [0, true], "they are there while one answers");
+  // Their wires come with them on a computer that is too busy to draw the first of it at once, too.
+  await page.evaluate(() => new MutationObserver((_, o) => { if (!document.querySelector("nav > .node")) return; o.disconnect(); for (const end = performance.now() + 700; performance.now() < end;); }).observe(document.body, { childList: true, subtree: true }));
   await page.keyboard.press("Escape");
   await button(page, "Build it").waitFor(); await back();
   // Nor do they stay away when they are wanted again before they are gone.
@@ -2052,16 +2054,19 @@ async function counting() {
     assert.deepEqual(sent, [], "it is kept while one pulls it still");
   });
   await until(() => number("homes in the building").every((n) => n.high === 80 && n.low === 30 && n.basis === "guess"), "what was pulled is not kept");
-  assert.equal(sent.length, 1); await right("pulled");
+  await until(() => sent.length === 1, "it is not kept once"); await right("pulled");
   // Where one end runs into the other it takes it along, and then it is one number, which they know.
   await pull(30, 90);
   await until(() => number("homes in the building").every((n) => n.high === 90 && n.low === 90 && n.basis === "said"), "both ends in one place are not one number");
   await row(/homes in the building/).first().getByText("Known: ").waitFor({ state: "attached" });
   assert.deepEqual(now().words.at(-1), { asked: "homes in the building", said: "90", counted: true }); await right("known");
-  // From there both ways lead apart again. Firefox sets what was pulled once more right after the hand let go of it.
-  await page.evaluate(() => addEventListener("pointerup", ({ target }) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(target, 70); target.dispatchEvent(new Event("input", { bubbles: true })); }, { once: true }));
-  await pull(90, 70); await until(() => number("homes in the building").every((n) => n.low === 70 && n.high === 90 && n.basis === "guess"), "it cannot be pulled apart");
+  // From there both ways lead apart again, whatever key is pressed on the way. Firefox sets what was pulled once more right after the hand let go of it.
+  await page.evaluate(() => { window.sets = (e, to) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, to); e.dispatchEvent(new Event("input", { bubbles: true })); }; addEventListener("pointerup", ({ target }) => sets(target, 70), { once: true }); });
+  await pull(90, 70, () => page.keyboard.press("Shift")); await until(() => number("homes in the building").every((n) => n.low === 70 && n.high === 90 && n.basis === "guess"), "it cannot be pulled apart");
   assert.deepEqual(now().words.filter((w) => w.counted).map((w) => w.said), ["70 to 90"], "it is known still"); await right("apart");
+  // Who hears the page changes the end they are at, with no hand and no key.
+  await fees.getByLabel("At most, homes in the building").evaluate((e) => sets(e, 95)); await button(page, /70 to 95 homes in the building/).waitFor();
+  await fees.getByLabel("At most, homes in the building").evaluate((e) => sets(e, 90));
   // With the keys it goes in small steps, and what is written is taken as someone writes it. What is no number changes nothing.
   await fees.getByLabel("At most, homes in the building").focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
@@ -2085,7 +2090,7 @@ async function counting() {
   // Another version has none of its own, and shows those it grew from. Counted again, what they know stays.
   await page.keyboard.press("Escape");
   await more(page, "Numbers"); await button(page, "Count it again").click();
-  await until(() => sent.at(-1).do === "count", "it is not counted again"); await page.getByRole("button", { name: "Stop" }).waitFor({ state: "detached" });
+  await until(() => now().numbers.at !== NUMBERS.at, "it is not counted again");
   await until(() => number("homes in the building").every((n) => n.low === 45 && n.high === 45 && n.basis === "said"), "what they know is gone");
   await right("counted again");
   // Text twice as large keeps its small words whole.

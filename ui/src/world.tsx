@@ -72,7 +72,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
   const now = useNow(), { idea, job, part, card } = now, { mascot } = usePrefs()
   const world = useRef<HTMLDivElement>(null), wires = useRef<ReturnType<typeof ties>>(undefined)
   const [ground] = useState(() => (e: HTMLDivElement | null) => { world.current = e; return fades(e) })
-  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(":scope > .node, :scope > nav > .node")].map(box), kept: tied, keep: tie, play }); return wires.current.stop })
+  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...world.current!.querySelectorAll<HTMLElement>(":scope > .node, :scope > nav > .node")].map(box), moving: () => world.current!.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && (a.effect as KeyframeEffect).target!.matches(".node")), kept: tied, keep: tie, play }); return wires.current.stop })
   const [tall, setTall] = useState<Record<string, number>>({})
   const [pointed, setPointed] = useState<number | null>(null), [about, setAbout] = useState<number[]>([])
   const [over, setOver] = useState<string[]>([]), turned = useRef<string>(undefined)
@@ -159,7 +159,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
     seen.current = about
     stood.current = at
     turned.current = undefined
-    wires.current!.draw(TIME + 60)
+    wires.current!.draw()
   }, [sign, ready, over, card])
 
   // What had the focus was the small card, which is open now.

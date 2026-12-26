@@ -58,11 +58,13 @@ const steps = (line: SVGPathElement, lead: number) => { const long = line.getTot
 const make = <K extends keyof SVGElementTagNameMap>(name: K, is: string, on: Element) => { const el = document.createElementNS("http://www.w3.org/2000/svg", name); el.setAttribute("class", is); on.append(el); return el }
 
 /** Ties the wires beside `layer`: every path there with where it is from and to, and of which kind where not all of one side belong together. */
-export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
+export function ties(layer: SVGGElement, { ends, cards, moving, kept, keep, play }: {
   /** Nothing for a line that is no wire. */
   ends: (line: SVGPathElement) => Ends | undefined
   /** What a tie cannot lie under. */
   cards: () => Block[]
+  /** Whether those are on their way still. The browser knows: by the clock a busy computer has not even begun to move them when they should be there. */
+  moving?: () => boolean
   kept: () => Record<string, Kept>
   keep: (tie: string, as?: Kept) => void
   /** How it sounds: the line across so many wires, and a tie that goes on or comes off (sound.ts). */
@@ -73,7 +75,7 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   const drawn = new Map<string, Wire & { held: string; since: number; from?: P[] }>()
   let hand: { tie: Tie; as: Kept; x: number; y: number; top: boolean; order: number } | undefined, moved = false
   let line: { from: P; wires: (Wire & { steps: P[] })[]; met: (Wire & { at: P })[]; els?: [SVGPathElement, HTMLElement]; press: P } | undefined
-  let held = -1, frame = 0, until = 0, last = 0 // `held`: which finger has hold of it, one at a time
+  let held = -1, frame = 0, last = 0 // `held`: which finger has hold of it, one at a time
 
   const wires = () => [...svg.querySelectorAll<SVGPathElement>("[data-to]")].flatMap((el): Wire[] => {
     const at = ends(el), { from, to, kind = from } = el.dataset
@@ -144,9 +146,9 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   }
   /** What holds it is ahead: the other end hangs back. */
   const lean = (tie: Tie) => tie.late[0] * (hand?.tie === tie && hand.top ? -0.014 : 0.014)
-  const step = (now: number) => { frame = look(now) || now < until ? requestAnimationFrame(step) : 0 }
+  const step = (now: number) => { frame = look(now) || moving?.() ? requestAnimationFrame(step) : 0 }
   /** Draws them now, and for as long as the cards move. */
-  const draw = (ms = 0) => { cancelAnimationFrame(frame); until = Math.max(until, performance.now() + ms); step(performance.now()) }
+  const draw = () => { cancelAnimationFrame(frame); step(performance.now()) }
 
   const where = (e: MouseEvent): P => { const { left, top, width } = svg.getBoundingClientRect(); return [(e.clientX - left) / width, (e.clientY - top) / width] }
   // Not by its target: that is the canvas while something is dragged, and still is for the click after it.

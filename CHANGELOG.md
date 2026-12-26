@@ -37,6 +37,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 - **Windows and panels stay on the screen.** On a phone held sideways the export was cut off at the top, with its close button, and Settings and Help at the bottom. They scroll now. Turning a phone took an open panel off the screen, with large text only a strip of it was there, and in a narrow window the toolbar lay over Help. With large text the toolbar of a phone ended off the screen, and it takes a second row now.
 - **Friends get in with a phone held sideways.** The button under their name lay below the end of the screen.
 - **Names in Persian or Sinhala get in.** Who came by a link with a name written with signs that join letters was asked for another one.
+- **Wires stay on their cards.** A computer that was busy as the cards moved left the wires where they had been before.
 - **Glass stays glass.** While a panel grew, what is behind the new part of it showed through sharp for a moment. It is blurred all the way now.
 
 ## 0.1.1 (2026-12-25)

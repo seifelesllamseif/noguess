@@ -36,8 +36,7 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
         <Tip label="Count it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Count it again" disabled={!!job} onClick={() => void run("count")}><RefreshCw /></Button></Tip>
       </Head>
       <h2 className={BIG}>{sum.title}</h2>
-      {/* Firefox sets what was pulled once more right after the hand let go of it. */}
-      <div className="printer" onPointerUp={() => setTimeout(lets)} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
+      <div className="printer" onPointerUp={() => setTimeout(lets) /* as the knobs do */} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
         <div className="slip">
           {sum.lines.map((row, i) => (
             <div key={i} role="group" aria-label={row.name}>
@@ -84,7 +83,7 @@ function Number({ n, times, matters, open, onOpen, children }: { n: Count; times
 
 /** How much it is, to pull or to write, how much it has to be, and how one could find out. */
 function Pull({ n, was, pays, onPull, onWrite }: { n: Count; was: Count; pays?: [number, string]; onPull: (to: Ends) => void; onWrite: (to: Ends) => void }) {
-  const [first] = useState(() => reach(was)), { top, step } = Math.max(n.high, was.high) > first.top ? reach(was) : first, held = useRef<"low" | "high" | "either">(undefined), notch = useRef(0)
+  const [first] = useState(() => reach(was)), { top, step } = Math.max(n.high, was.high) > first.top ? reach(was) : first, held = useRef<"low" | "high" | "either">(undefined), free = useRef(0), notch = useRef(0)
   const pull = (which: "low" | "high") => (e: React.ChangeEvent<HTMLInputElement>) => {
     const to = +e.target.value
     let end = held.current ?? which
@@ -94,8 +93,10 @@ function Pull({ n, was, pays, onPull, onWrite }: { n: Count; was: Count; pays?: 
     // It takes the other end along where it runs into it.
     onPull(end === "low" ? [to, Math.max(to, n.high)] : [Math.min(Math.max(to, step), n.low), Math.max(to, step)])
   }
+  /** Not at once: Firefox sets it once more right after the hand let go of it. */
+  const lets = () => { free.current = window.setTimeout(() => { held.current = undefined }) }
   const end = (which: "low" | "high", name: string) => <input type="range" min={0} max={top} step={step} value={n[which]} aria-label={`${name}, ${n.name}`} aria-valuetext={much({ low: n[which], high: n[which], percent: n.percent })} onChange={pull(which)}
-    onPointerDown={() => { held.current = n.low === n.high ? "either" : which }} onKeyDown={() => { held.current = undefined }} />
+    onPointerDown={() => { clearTimeout(free.current); held.current = n.low === n.high ? "either" : which }} onPointerUp={lets} onPointerCancel={lets} />
   return (
     <div className="grid gap-2 px-2 pt-1 pb-3">
       <div dir="ltr" className="ends" data-one={n.low === n.high || undefined} style={{ "--a": n.low / top, "--b": n.high / top } as React.CSSProperties}>
