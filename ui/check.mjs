@@ -1255,14 +1255,43 @@ async function living() {
   await page.mouse.up();
   const back = () => page.locator(".flower .mascot").waitFor({ timeout: 9000 });
   await is("falls"); await back();
-  // Thrown against the side of the window he is a ball, bounces off it, and none of him is ever far outside.
-  await hand(0, 0); await page.mouse.down(); await hand(60, -120); await is("held");
-  for (let x = 700; x < 1400; x += 70) { await page.mouse.move(x, 500); await sleep(12); }
-  await page.mouse.up();
-  await is("falls");
+  /** Carried there, then thrown, this far in each of so many moves. */
+  const throws = async (x, y, dx, dy, many) => {
+    await hand(0, 0); await page.mouse.down(); await page.mouse.move(x, y, { steps: 5 }); await is("held");
+    for (let i = 1; i <= many; i++) { await sleep(12); await page.mouse.move(x + i * dx, y + i * dy); }
+    await page.mouse.up(); await is("falls");
+  };
+  // Against the side of the window he is a ball, bounces off it, and none of him is ever far outside.
+  await throws(700, 500, 70, 0, 9);
   const flight = await page.evaluate(() => new Promise((ok) => { const at = [], step = () => { const b = document.querySelector(".mascot [data-whole]").getBoundingClientRect(); at.push(b.x + b.width / 2); at.length < 60 ? requestAnimationFrame(step) : ok(at); }; step(); }));
   assert.ok(Math.max(...flight) < 1440 && Math.max(...flight) - flight.at(-1) > 20, `he does not bounce off the wall: ${flight.map(Math.round)}`);
   await back();
+  // To him the bar and the card on it are solid, from the side, from above and from below, however fast he is: he rolls over none of their buttons.
+  const deep = () => page.evaluate(() => new Promise((ok) => {
+    const solid = [...document.querySelectorAll("#above > section, section[aria-label=Tools]")].map((e) => e.getBoundingClientRect());
+    let most = 0;
+    (function each() {
+      const him = document.querySelector(".mascot"), b = him.querySelector("[data-whole]").getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      if (him.dataset.does !== "falls") return ok(most);
+      most = Math.max(most, ...solid.map((s) => Math.min(x - s.left, s.right - x, y - s.top, s.bottom - y)));
+      requestAnimationFrame(each);
+    })();
+  }));
+  /** On the edge of the card, where he belongs while it is open. */
+  const looks = () => page.waitForFunction(() => { const him = document.querySelector(".over .mascot [data-whole]")?.getBoundingClientRect(), card = document.querySelector("#above > section").getBoundingClientRect(); return him && Math.abs(him.bottom - card.y) < 12 && Math.abs(card.right - 76 - him.x - him.width / 2) < 12; });
+  await button(page, "Change it").click(); await still(page); await looks();
+  const bar = await page.getByRole("region", { name: "Tools" }).boundingBox(), card = await page.locator("#above > section").boundingBox(), ground = bar.y + bar.height - 8;
+  for (const [what, ...way] of [["the bar", bar.x - 240, ground, 40, 0, 4], ["the card", card.x + card.width / 2, 60, 0, 60, Math.floor((card.y - 100) / 60)], ["the card from below", card.x - 160, ground, 45, -5, 3]]) {
+    await throws(...way);
+    const most = await deep();
+    assert.ok(most < 1, `he gets ${Math.round(most)} px into ${what}`);
+    await looks();
+  }
+  await page.keyboard.press("Escape"); await back(); await sleep(1000); // the idea takes the room of the card, and he goes with it
+  // Let go over what one reads or presses he does not lie down there: he goes home at once.
+  await hand(0, 0); await page.mouse.down(); await page.mouse.move(150, 400, { steps: 5 }); await is("held"); await sleep(300); await page.mouse.up();
+  const since = Date.now(); await back();
+  assert.ok(Date.now() - since < 1800, `he is in the way in the sidebar for ${Date.now() - since} ms`);
   // As large as ever, however near one looks.
   await page.mouse.move(900, 300);
   await page.keyboard.down("ControlOrMeta"); for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120); await page.keyboard.up("ControlOrMeta");
@@ -1727,6 +1756,10 @@ async function sharing() {
   await says(omar, "sara");
   await omar.locator(WRONG).getByText("Someone here has that name").waitFor();
   await omar.getByLabel("Your name").fill("Omar");
+  await omar.setViewportSize({ width: 844, height: 390 });
+  await omar.waitForFunction(() => document.querySelector("form button").getBoundingClientRect().bottom < innerHeight); // a phone held sideways has room for the way in
+  if (process.env.SHOTS) await omar.screenshot({ path: join(process.env.SHOTS, "door-sideways.png") });
+  await omar.setViewportSize({ width: 390, height: 800 });
   await omar.keyboard.press("Enter");
   await version(omar, "Version 1, First thought");
   // A yes, a no with words of their own, something about what nobody spoke of, and a thought about all of it.
@@ -1885,6 +1918,37 @@ async function sounding() {
   assert.deepEqual(await heard(async () => { await dialog.getByRole("switch", { name: "Glass" }).click(); await page.keyboard.press("Escape"); await over(); await button(page, "Change it").click(); }), [], "it sounds where the person wants none");
 }
 
+/** On half a laptop's screen nothing lies over the last row of the sidebar. What opens from that row stands beside it or above it, wholly on the screen: pressed while the sidebar still grows, and as the window gets narrow or a phone is turned. */
+async function panels() {
+  const page = await open("panels"), chrome = await page.context().newCDPSession(page);
+  await chrome.send("Page.enable");
+  const names = ["Settings", "Help", /what is new|^Update to/];
+  // Twice the text makes a phone's layout of a small laptop's.
+  for (const [standard, windows] of [[32, [[1024, 600], [390, 844], [320, 640]]], [16, [[683, 700], [844, 390], [390, 844]]]]) {
+    await chrome.send("Page.setFontSizes", { fontSizes: { standard, fixed: 13 } });
+    for (const name of names) {
+      await page.setViewportSize({ width: windows[0][0], height: windows[0][1] });
+      if (await button(page, "Show the sidebar").count()) await button(page, "Show the sidebar").click();
+      await button(page, name).dispatchEvent("click"); // at once
+      for (const [width, height] of windows) {
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction(() => { const e = document.querySelector("[role=dialog]"), [b, row] = [e, document.querySelector("aside footer")].map((e) => e.getBoundingClientRect()); return b.x >= 0 && b.y >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.height > 100 && (b.x >= row.right || b.bottom <= row.top) && ![...e.querySelectorAll(":not(svg *)")].some((x) => x.getBoundingClientRect().right > b.right + 1); });
+      }
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+    }
+  }
+  // On a phone the sidebar covers his bar. The words of a button over both do not call him out onto them.
+  await button(page, "Help").hover();
+  await page.locator("[data-slot=tooltip-content][data-open]", { hasText: "What the marks mean" }).waitFor();
+  await sleep(700);
+  assert.equal(await page.locator(".over .mascot").count(), 0, "Nod lies on the words of a button");
+  await page.setViewportSize({ width: 683, height: 700 });
+  for (const name of names) await button(page, name).click({ trial: true }); // nothing lies over it
+  await page.keyboard.press("c");
+  await page.locator("#above > section").getByRole("button", { name: "The problem" }).click({ trial: true }); // nor the sidebar over a card
+}
+
 /** The program itself: what it says in a terminal, and that its page needs the whole link once. */
 async function starting() {
   const page = await fresh("without the key");
@@ -1906,7 +1970,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

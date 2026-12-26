@@ -33,7 +33,7 @@ export function Share({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
     <Popover open={open} onOpenChange={onOpen}>
       {here.length > 0 && <span ref={fades} className="flex -space-x-1.5 px-1 max-sm:hidden">{here.slice(0, 3).map((p) => <Tip key={p.name} label={`${p.name} is here`} side="bottom"><span className="lands rounded-full ring-2 ring-sidebar"><Face name={p.name} face={p.face} /></span></Tip>)}</span>}
       <PopoverTrigger render={<Button variant="secondary" aria-label="Share" className="ms-1 max-sm:ms-0 max-sm:w-8 max-sm:bg-transparent max-sm:px-0" />}><Invite /><span className="max-sm:sr-only">Share</span></PopoverTrigger>
-      <PopoverContent side="bottom" align="end" sideOffset={8} anchor={() => document.querySelector("main ~ header")} aria-label="Share" className="max-h-(--available-height) w-[21rem] max-w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto overscroll-contain rounded-xl p-2"><Invitation /></PopoverContent>
+      <PopoverContent side="bottom" align="end" sideOffset={8} anchor={() => document.querySelector("main ~ header")} aria-label="Share" className="w-[21rem] gap-0 rounded-xl p-2"><Invitation /></PopoverContent>
     </Popover>
   )
 }

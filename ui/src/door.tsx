@@ -49,7 +49,7 @@ const up = (el: HTMLElement | null) => () => {
   if (el && parent) queueMicrotask(() => { if (!el.isConnected && parent.isConnected) leave(el, parent, { inset: "0", zIndex: "20" }, -innerHeight, 1, 520) })
 }
 
-const WIDE = 300, PAD = 24, FLOWER = 240
+const WIDE = 300, PAD = 24
 const SAYS = {
   key: ["Not the whole link", "Open the one noguess printed"], stopped: ["It is stopped", "Start it again, then reload"],
   over: ["This link is over", "Ask for a new one"], away: ["No answer yet", "Trying again"],
@@ -88,8 +88,9 @@ export function Door() {
             onPointerMove={(e) => { if (from.current !== undefined) hung.current?.hold(e.clientX - from.current, e.clientY) }}
             onPointerUp={() => { from.current = undefined; hung.current?.drop() }} onPointerCancel={() => { from.current = undefined; hung.current?.drop() }}>
             <p className="px-6 text-center text-[13px] leading-5 text-muted-foreground"><bdi className="block truncate">{called || (own ? "noguess" : "An idea")}</bdi></p>
-            <div className="relative mx-auto" style={{ width: FLOWER, height: FLOWER }}>
-              <Bloom name={called} size={FLOWER} want={want} />
+            {/* On a phone held sideways it is as small as the name needs. */}
+            <div className="relative mx-auto size-[clamp(3rem,100dvh-18.5rem,240px)] *:first:size-full!">
+              <Bloom name={called} size={240} want={want} />
               {who && door === "name" && <span key={who.name + who.face} ref={fades} className="lands absolute top-1/2 left-1/2 -mt-5.5 -ml-5.5 rounded-full ring-4 ring-background dark:ring-card"><Face name={who.name} face={who.face} className="size-11 text-base" /></span>}
             </div>
             <div key={door} ref={swaps} className="mt-2">

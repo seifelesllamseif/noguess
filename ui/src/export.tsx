@@ -459,7 +459,7 @@ function Speaks({ idea, asks, going, wrong, listing, onList, onPick }: { idea: I
       <Fold open={asks && !going}><p className="pt-1 pb-3 text-[15px] leading-6 font-medium text-foreground">Which language do you want?</p></Fold>
       <div className="flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="shrink-0">Language</span>
-        <Segmented label="Language" value={listing ? "more" : value} onChange={pick} className="max-w-full flex-wrap rounded-[1.125rem]"
+        <Segmented label="Language" value={listing ? "more" : value} onChange={pick} className="max-w-full flex-wrap"
           options={[...(mine === "en" ? [] : [["as", "As is"] as [string, string]]), [mine, known(mine)], ...(second ? [[second, known(second)], ["both", "Both"]] as [string, string][] : []), ["more", "Other…"]]} />
         {going && <span role="status" className="flex animate-in items-center gap-2 animation-duration-200 fade-in-0"><span className="shimmer">Translating</span><Seconds since={going.since} /></span>}
       </div>

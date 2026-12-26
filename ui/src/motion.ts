@@ -137,22 +137,24 @@ export const comes = (el: HTMLElement | null) => { if (el && !still()) el.animat
 export const grows = (el: HTMLElement | null) => {
   if (!el) return
   const size = () => ({ width: el.offsetWidth, height: el.offsetHeight })
-  let last = size(), grow: Animation | undefined
+  let from = size(), grow: Animation | undefined
   const ghost = (n: Node) => n instanceof Element && n.matches(".leaving")
   const watch = new MutationObserver((changes) => {
     if (changes.every((c) => [...c.addedNodes, ...c.removedNodes].every(ghost))) return
     // There is room for what one writes at once.
-    if (changes.every((c) => c.target instanceof HTMLTextAreaElement)) { grow?.cancel(); last = size(); return }
-    const from = grow?.playState === "running" ? size() : last
+    if (changes.every((c) => c.target instanceof HTMLTextAreaElement)) return grow?.cancel()
     grow?.cancel()
-    last = size()
-    if (still() || (from.width === last.width && from.height === last.height)) return
-    grow = el.animate({ width: [from.width + "px", last.width + "px"], height: [from.height + "px", last.height + "px"] }, { duration: 220, easing: EASE })
+    const to = size()
+    if (still() || (from.width === to.width && from.height === to.height)) return
+    grow = el.animate({ width: [from.width + "px", to.width + "px"], height: [from.height + "px", to.height + "px"] }, { duration: 220, easing: EASE })
     el.dataset.growing = ""
     grow.onfinish = () => { delete el.dataset.growing }
   })
+  // The size it was last seen at, whatever made it so: a window that got narrow, or what opens in it by itself.
+  const seen = new ResizeObserver(() => { from = size() })
   watch.observe(el, { childList: true, subtree: true })
-  return () => watch.disconnect()
+  seen.observe(el, { box: "border-box" })
+  return () => { watch.disconnect(); seen.disconnect() }
 }
 /** The same, for a panel that also comes and goes. */
 export const smooth = (el: HTMLElement | null) => {

@@ -44,7 +44,7 @@ export function Help() {
       <Tip label="What the marks mean, and shortcuts">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent {...beside()} aria-label="Help" className="w-[25rem] max-w-[calc(100vw-1.5rem)] rounded-xl p-3">
+      <PopoverContent {...beside()} aria-label="Help" className="w-[25rem] rounded-xl p-3">
         <Tabs defaultValue="marks" className="gap-3">
           <TabsList className="relative isolate h-9 w-full">
             <TabsTrigger value="marks" className={TAB}>Marks</TabsTrigger>
@@ -52,7 +52,7 @@ export function Help() {
             <TabsIndicator className="rounded-md bg-background shadow-sm dark:bg-input/60" />
           </TabsList>
           {/* Both in one place, so the panel is as high for the one as for the other. */}
-          <div className="stacked grid *:col-start-1 *:row-start-1">
+          <div className="stacked grid grid-cols-1 *:col-start-1 *:row-start-1">
             <TabsContent value="marks" keepMounted className={PANEL}>
               <dl className="grid grid-cols-[auto_auto_1fr] items-start gap-x-3 gap-y-4 text-[13px] leading-5">
                 {MARKS.map(([sign, name, means]) => (
@@ -65,7 +65,7 @@ export function Help() {
                 {KEYS.map(([name, ...combos]) => (
                   <div key={name} className="contents">
                     <dt>{name}</dt>
-                    <dd className="flex items-center gap-1.5 text-muted-foreground">{combos.map((keys, i) => <span key={i} className="contents">{i > 0 && "or"}<KbdGroup>{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</KbdGroup></span>)}</dd>
+                    <dd className="flex flex-wrap items-center gap-1.5 text-muted-foreground">{combos.map((keys, i) => <span key={i} className="contents">{i > 0 && "or"}<KbdGroup>{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</KbdGroup></span>)}</dd>
                   </div>
                 ))}
               </dl>

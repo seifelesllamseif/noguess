@@ -37,7 +37,7 @@ function words(line: string): ReactNode[] {
   let at = 0
   for (const m of line.matchAll(WORDS)) {
     const [is, bold, code, name, to] = m
-    all.push(line.slice(at, m.index), bold ? <b key={m.index} className="font-semibold text-foreground">{bold}</b> : code ? <code key={m.index} className="rounded bg-muted px-1 py-0.5 text-[0.9em]">{code}</code>
+    all.push(line.slice(at, m.index), bold ? <b key={m.index} className="font-semibold text-foreground">{words(bold)}</b> : code ? <code key={m.index} className="rounded bg-muted px-1 py-0.5 text-[0.9em]">{code}</code>
       : <a key={m.index} href={to} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">{name}</a>)
     at = m.index + is.length
   }
@@ -73,19 +73,19 @@ export function Version() {
       <Tip label={newer ? `noguess ${newer} is out` : "What is new"}>
         <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={newer ? `Update to ${newer}` : `v${MINE}, what is new`} className={cn("px-2 text-xs tabular-nums", !newer && "text-muted-foreground")} />}>{newer ? `Update to ${newer}` : `v${MINE}`}</PopoverTrigger>
       </Tip>
-      <PopoverContent {...beside()} initialFocus={head} aria-label="Version" className="flex max-h-[min(34rem,var(--available-height))] w-96 max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-xl p-0">
+      <PopoverContent {...beside()} initialFocus={head} aria-label="Version" className="max-h-[min(34rem,var(--available-height))] w-96 gap-0 overflow-hidden rounded-xl p-0">
         <div className="flex shrink-0 items-baseline justify-between gap-3 px-4 pt-4 pb-3"><p ref={head} tabIndex={-1} aria-live="polite" className="font-semibold outline-none">{title}</p><span className="text-xs text-muted-foreground tabular-nums">{MINE}</span></div>
         {wrong && <p role="alert" className="px-4 pb-3 text-destructive wrap-anywhere">{wrong}</p>}
         {is?.why && <p className="px-4 pb-3 text-pretty text-muted-foreground">{is.why}</p>}
         {!!is?.releases.length && <div tabIndex={0} role="region" aria-label="What changed" className="goes-on grid min-h-0 gap-5 overflow-y-auto overscroll-contain px-4 pb-4 outline-none">
           {is.releases.map((r) => (
             <section key={r.version} className="grid gap-2">
-              <h3 className="flex items-baseline gap-2"><span className="font-semibold tabular-nums">{r.version}</span>{r.date && <span className="text-xs text-muted-foreground">{on(r.date)}</span>}{r.version === MINE && <span className="flex items-center gap-1 self-center text-xs text-muted-foreground"><Check className="size-3.5" />This one</span>}</h3>
+              <h3 className="flex flex-wrap items-baseline gap-x-2"><span className="font-semibold tabular-nums">{r.version}</span>{r.date && <span className="text-xs text-muted-foreground">{on(r.date)}</span>}{r.version === MINE && <span className="flex items-center gap-1 self-center text-xs text-muted-foreground"><Check className="size-3.5" />This one</span>}</h3>
               <Says of={r.says} />
             </section>
           ))}
         </div>}
-        <div className="flex shrink-0 justify-end gap-2 border-t p-3">
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t p-3">
           <Button variant="outline" disabled={busy || at === "ready"} onClick={again}><RefreshCw className={cn(at === "looks" && "animate-spin motion-reduce:animate-none")} />Check now</Button>
           {at === "ready" ? <Button onClick={() => location.reload()}>Open it</Button> : newer && !is?.why && at !== "gone" && <Hold disabled={busy || !!job} onDone={() => void bring()}>Hold to update</Hold>}
         </div>

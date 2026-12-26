@@ -317,15 +317,32 @@ function draw() {
 
 // Where he is.
 const small = () => innerWidth < 640, isHome = (e?: Element) => e instanceof SVGElement
-/** Whether one would see him there: it is on the screen, over the upper end of which he may look with his eyes only, and no panel is over it. What opened is before them all. */
-function isSeen(e: Element) {
-  const { x, y, r } = spotOf(e), over = document.elementFromPoint(x, max(1, y))?.closest("[data-floor]")
-  return e.checkVisibility() && x > r && x < innerWidth - r && y > (isHome(e) ? r : -2 * r) && y < innerHeight - r && (!over || over.contains(e) || e.role === "dialog")
+const PANELS = "[data-floor], [role=dialog], [role=menu]"
+/** Which of these lies over that place, under the words of a button too, him and what it is in itself left out. On an edge he would lie on it: his head counts there. */
+function covers(e: Element, what: string) {
+  const { x, y, r } = spotOf(e), at = (y: number) => document.elementsFromPoint(x, max(1, y)).find((o) => !me.contains(o) && (o.contains(e) || o.closest(what)))?.closest(what)
+  return [at(y), isHome(e) ? undefined : at(y - 0.7 * r)].find((o) => o && !o.contains(e))
 }
+/** Whether one would see him there: it is on the screen, at the upper end of which there is room for his eyes at least, and no panel is over it. A window and Settings (`data-edge`) are before them all. */
+function isSeen(e: Element) {
+  const { x, y, r } = spotOf(e)
+  return e.checkVisibility() && x > r && x < innerWidth - r && y > (isHome(e) ? r : -0.3 * r) && y < innerHeight - r && (e.matches("[role=dialog][data-edge]") || !covers(e, "[data-floor]"))
+}
+/** At home he may be under what opened. What he says would be over it, so he says nothing then. */
+const isUnder = () => is === "there" && isHome(place) && !!covers(place!, PANELS)
 /** The edge he can look over: that of what opened last, itself or, with `data-edge="in"`, the first thing in it. */
 const edge = () => [...document.querySelectorAll("[data-edge]")].map((e) => e.getAttribute("data-edge") === "in" ? [...e.children].find((c) => !c.matches(".leaving") && c.getBoundingClientRect().height > 8) : e).findLast((e) => e && !e.closest("[data-closed], .leaving") && isSeen(e))
 /** What he points at, as long as one sees it and nothing opened before it. Else the edge of what is open, the last home there is, or the one that is not whole without him (`data-needs`). */
-const belongs = () => { const seen = homes.filter(isSeen); pointing &&= isSeen(mark!) && ![...document.querySelectorAll("[role=dialog], [role=menu]")].some((e) => !e.contains(mark!)); return homes.length ? (pointing ? mark : undefined) ?? edge() ?? seen.findLast((h) => h.closest("[data-needs]")) ?? seen.at(-1) ?? document.querySelector("[data-perch]") ?? homes.at(-1) : undefined }
+function belongs() {
+  const seen = homes.filter(isSeen), opened = [...document.querySelectorAll("[role=dialog], [role=menu]")]
+  pointing &&= isSeen(mark!) && !opened.some((e) => !e.contains(mark!))
+  if (!homes.length) return
+  const to = (pointing ? mark : undefined) ?? edge() ?? seen.findLast((h) => h.closest("[data-needs]")) ?? seen.at(-1) ?? [...document.querySelectorAll("[data-perch]")].find(isSeen) ?? homes.at(-1)!
+  // What opened over that place lifts him onto its edge: he lies on nothing one reads or presses. Where a bar is in the way there he is at home, in the page, and lies under it.
+  const { x, y, r } = spotOf(to), k = 0.7 * r
+  const over = opened.findLast((e) => { const b = e.getBoundingClientRect(); return !e.contains(to) && !e.closest("[data-closed]") && x + k > b.left && x - k < b.right && y + k > b.top && y - k < b.bottom })
+  return !over ? to : isSeen(over) ? over : isHome(to) ? to : seen.at(-1) ?? homes.at(-1)
+}
 /** Where that is on the screen, and how large he is there: a home has a circle in it that nobody sees. He is as large everywhere, or as small as his home. */
 function spotOf(e: Element): Spot {
   const b = (isHome(e) ? e.firstElementChild! : e).getBoundingClientRect(), r = small() ? 17 : 20
@@ -381,7 +398,7 @@ function goes() {
   const to = belongs()
   if (is === "held" || is === "falls") return
   if (!to) return vanishes()
-  if (to === place && is !== "lies" && me.isConnected) return
+  if (to === place && is !== "lies" && me.isConnected) return isUnder() ? hush() : undefined
   if (!me.isConnected) return enters(to)
   getsOut()
   clearTimeout(back)
@@ -433,8 +450,16 @@ function arrives() {
 }
 /** An edge moves as what it is of grows. */
 const sized = new ResizeObserver(() => wake())
-/** Where he comes to stand when he falls from there: on the upper edge of a panel (`data-floor`), or on that of the window's end. */
-const floor = () => min(innerHeight - 10, ...[...document.querySelectorAll("[data-floor]")].map((e) => e.getBoundingClientRect()).filter((b) => b.width && at.x > b.left && at.x < b.right && b.top > at.y + at.r - 14).map((b) => b.top)) - at.r
+/** The bars and panels (`data-floor`) and what stands on the toolbar: to him they are solid. */
+const bars = () => [...document.querySelectorAll("[data-floor], #above > *")].map((e) => e.getBoundingClientRect()).filter((b) => b.width)
+/** How far he can go to the left, up, to the right and down: to the ends of the window, or to one of them. */
+function room() {
+  const { x, y, r } = at, all = bars(), beside = all.filter((b) => b.top < y + r - 10 && b.bottom > y - r + 10), across = all.filter((b) => b.left < x && b.right > x)
+  return [
+    max(0, ...beside.map((b) => b.right).filter((end) => end < x)) + r, max(0, ...across.map((b) => b.bottom).filter((end) => end < y)) + r,
+    min(innerWidth, ...beside.map((b) => b.left).filter((end) => end > x)) - r, min(innerHeight - 10, ...across.map((b) => b.top).filter((end) => end > y)) - r,
+  ]
+}
 const near = () => { const to = belongs(), h = to && spotOf(to); return !h || hypot(h.x - at.x, h.y - at.y) < 90 }
 
 /** He is flat against what he hits, `x`, `y` the way to it, for as long as a ball would be, shuts his eyes, and sees stars if it was hard. */
@@ -466,23 +491,24 @@ function follow(dt: number) {
 }
 /** Let go he is a ball: what he hits turns him, and on the ground he rolls until he is on his feet. */
 function falls(dt: number) {
-  const { r } = at, right = innerWidth - r
-  base = floor()
+  // Off a corner he slides, he does not jump.
+  const { r } = at, [left, top, right, down] = room(), out = (deep: number, v: number) => min(deep, (abs(v) + 400) * dt)
+  base = down
   at.vy += PULL * dt
   at.x += at.vx * dt
   at.y += at.vy * dt
   at.turn += at.spin * dt
   const lies = at.y >= base && at.vy < 170
-  for (const [wall, x] of [[right, 1], [r, -1]]) if ((at.x - wall) * x > 0) {
-    at.x = wall
+  for (const [wall, x] of [[right, 1], [left, -1]]) if ((at.x - wall) * x > 0) {
+    at.x -= x * out((at.x - wall) * x, at.vx)
     if (at.vx * x < 90) { at.vx = 0; continue }
     hits(x, 0, at.vx * x)
     at.vx *= -0.66
     at.spin = lies ? rolls(at.vx) : between(at.spin, -x * rolls(at.vy), 0.6)
   }
-  if (at.y < r) { hits(0, -1, -at.vy); at.y = r; at.vy *= -0.55; at.spin = between(at.spin, -rolls(at.vx), 0.6) }
+  if (at.y < top) { hits(0, -1, -at.vy); at.y += out(top - at.y, at.vy); at.vy *= -0.55; at.spin = between(at.spin, -rolls(at.vx), 0.6) }
   if (at.y < base) return
-  at.y = base
+  at.y -= out(at.y - base, at.vy)
   if (!lies) {
     hits(0, 1, at.vy)
     at.vy *= -0.52
@@ -494,7 +520,7 @@ function falls(dt: number) {
   const off = ((at.turn % 360) + 540) % 360 - 180
   at.vy = 0
   at.spin += (-90 * sin((off * TAU) / 360) * (360 / TAU) - at.spin * (abs(at.spin) < 600 ? 7 : 1.6)) * dt
-  at.vx = at.x >= right && at.spin > 0 || at.x <= r && at.spin < 0 ? 0 : at.spin * r * (TAU / 360)
+  at.vx = at.x >= right && at.spin > 0 || at.x <= left && at.spin < 0 ? 0 : at.spin * r * (TAU / 360)
   if (abs(off) < 2 && abs(at.spin) < 24) lands()
 }
 /** Out on the page he follows the edge he is at, is on his way, or is in a hand or in the air. */
@@ -524,15 +550,19 @@ function moves(dt: number) {
   bent[0].to = (at.vx ** 2 - at.vy ** 2) * much
   bent[1].to = 2 * at.vx * at.vy * much
   if (is === "held") follow(dt)
-  if (is === "falls") falls(dt)
+  // In short steps, or he would be through a bar between two frames.
+  if (is === "falls") for (let n = Math.ceil((fast * dt) / 6) || 1, i = n; i-- && is === "falls";) falls(dt / n)
 }
-/** He lies there for a moment, for longer if he sees stars, and goes back to where he belongs. */
+/** Whether he is over what one reads or presses. */
+const inTheWay = () => document.elementsFromPoint(at.x, at.y).some((e) => e.closest(PANELS))
+/** He lies there for a moment, for longer if he sees stars, unless he is in the way there, and goes back to where he belongs. */
 function lands() {
   is = "lies"
   at.turn = at.vx = at.vy = at.spin = 0
+  hardly &&= !inTheWay()
   if (hardly) does("dizzy"); else goesOn()
   clearTimeout(back)
-  back = window.setTimeout(goes, hardly ? 2600 : 900)
+  back = window.setTimeout(goes, hardly ? 2600 : inTheWay() ? 0 : 900)
   hardly = false
 }
 /** Whether he was thrown, and not only let go. */
@@ -567,7 +597,7 @@ function later() {
   timer = window.setTimeout(() => {
     now = performance.now()
     if (document.hidden) return later()
-    if (is === "lies" && at.y < floor() - 3) is = "falls" // what he stood on is gone
+    if (is === "lies" && at.y < room()[3] - 3) is = "falls" // what he stood on is gone
     if (is === "there") goes() // so may be the sight of him: the page was moved
     const quietly = now - stirred
     if (!act && mood === "rest" && now > reading + 4000 && !low()) {
@@ -611,7 +641,7 @@ function hush() {
 }
 /** A mouse has his name on it, with what he says after that, for as long as it is one. */
 function says(words = "", ms = 1300 + words.length * 60) {
-  if (!me.isConnected) return
+  if (!me.isConnected || isUnder()) return
   hush()
   const el = bubble = document.createElement("div"), inside = document.createElement("span")
   el.className = "says"
@@ -735,7 +765,7 @@ const lets = (e: PointerEvent) => {
   hardly = speed > THROWN
   is = "falls"
   starts("falls", his.REACTS.falls)
-  if (calm.matches || !hardly && near()) { is = "lies"; goesOn(); goes() }
+  if (calm.matches || !hardly && (near() || inTheWay())) { is = "lies"; goesOn(); goes() }
   wake()
 }
 /** Stroked, with nothing pressed: there and back again over his head. */
@@ -768,7 +798,8 @@ function first() {
   document.body.append(over)
   // Something opened or closed: he sees to it a moment later, once it is where it will be.
   let due = 0
-  new MutationObserver((all) => { if (all.some(({ target }) => !me.contains(target) && !over.contains(target))) due ||= window.setTimeout(() => { due = 0; if (is !== "lies" || edge()) goes() }, 60) })
+  const moved = () => { due ||= window.setTimeout(() => { due = 0; if (is !== "lies" || edge()) goes() }, 60) }
+  new MutationObserver((all) => { if (all.some(({ target }) => !me.contains(target) && !over.contains(target))) moved() })
     .observe(document.body, { childList: true, subtree: true, attributeFilter: ["data-open", "data-closed", "data-edge"] })
   addEventListener("pointermove", (e) => {
     stir()
@@ -782,7 +813,7 @@ function first() {
   document.addEventListener("visibilitychange", () => document.hidden ? leaves() : comes())
   addEventListener("blur", leaves)
   addEventListener("focus", comes)
-  addEventListener("resize", () => { if (is === "lies") is = "falls"; wake() })
+  addEventListener("resize", () => { if (is === "lies") is = "falls"; moved(); wake() })
   addEventListener("mascot", (e) => does(...(e as CustomEvent<Asked>).detail))
   // What is done to him nobody else hears of: a press on him closes no dialog and moves no map, and what has the focus keeps it.
   for (const what of ["pointerdown", "mousedown", "touchstart", "click"]) addEventListener(what, (e) => {

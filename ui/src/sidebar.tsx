@@ -8,7 +8,7 @@ import { OF_STATE, PanelLeft, Plus, Search, Settings } from "@/icons"
 import { comes, fades, grows, smooth, swaps } from "@/motion"
 import { Button } from "@/parts/button"
 import { Separator } from "@/parts/separator"
-import { Fold } from "@/settings"
+import { Fold, isPhone } from "@/settings"
 import { go, set, show, useNow } from "@/store"
 import { MOD, Tip } from "@/tip"
 import { Tree } from "@/tree"
@@ -23,9 +23,9 @@ const arrives = (el: HTMLElement | null) => { const gone = grows(el); comes(el);
 export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min: boolean; onToggle: () => void; onSearch: () => void; settings: boolean; onSettings: () => void }) {
   const { idea, fresh } = useNow(), label = min ? "Show the sidebar" : "Hide the sidebar", name = min && idea ? idea.name : "noguess"
   // On a phone it covers the map, which is what one wants to see next.
-  const then = (go: () => void) => () => { go(); if (innerWidth < 640) onToggle() }
+  const then = (go: () => void) => () => { go(); if (isPhone()) onToggle() }
   return (
-    <aside ref={smooth} data-floor aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
+    <aside ref={smooth} data-floor aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72 max-md:z-20 max-sm:right-3 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
         <Tip label={label} keys={[MOD, "B"]} side="bottom"><Button variant="ghost" size="icon" aria-label={label} aria-expanded={!min} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button></Tip>

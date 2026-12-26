@@ -23,7 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Separator } from "@/parts/separator"
 import { TooltipProvider } from "@/parts/tooltip"
 import { usePrefs } from "@/prefs"
-import { SettingsPanel } from "@/settings"
+import { isPhone, SettingsPanel } from "@/settings"
 import { Share } from "@/share"
 import { Sidebar } from "@/sidebar"
 import { Swap } from "@/swap"
@@ -45,7 +45,7 @@ export default function App() {
 function Page() {
   const now = useNow(), { idea, job, card, part, step, scene, rows, from, wrong, news } = now, v = current(idea), { back: before, on: after } = around(now), { mascot } = usePrefs(), busy = atWork(now)
   const width = useSyncExternalStore(onSize, () => innerWidth), high = useSyncExternalStore(onSize, () => innerHeight), dark = useDark()
-  const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN); return saved ? saved === "1" : innerWidth < 768 || !rows?.length })
+  const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN); return saved ? saved === "1" : matchMedia("(width < 48rem)").matches || !rows?.length })
   const [finding, setFinding] = useState(false), [settings, setSettings] = useState(false), [sharing, setSharing] = useState(false), [exporting, setExporting] = useState<boolean | Kind>(false), [copied, setCopied] = useState(false), [asking, setAsking] = useState(false)
   const above = useRef<HTMLDivElement>(null)
   const beside = min || width < 768 ? 0 : 312
@@ -54,7 +54,7 @@ function Page() {
   // Its card is a little smaller rather than high and narrow.
   const left = free - (idea && roomy ? kit.w + kit.far : 0) - (width < 640 ? 24 : 80), room = idea && roomy && free >= 780 ? Math.max(720, left) : left
   // On a phone the sidebar covers all of it.
-  const under = !min && width < 640
+  const under = !min && isPhone()
   // Not in an effect: those of what is in here run first, and place the map by it.
   viewport.inset = { left: beside, top: 64, right: 0, bottom: 72 }
   useEffect(() => { sessionStorage.setItem(MIN, min ? "1" : "0"); stay() }, [min])
@@ -151,8 +151,8 @@ function Page() {
         {idea && <Share open={sharing} onOpen={setSharing} />}
       </header>
 
-      {/* Centred in the room that is left, so that the bars never overlap; what is above it has that room too, and stays where there is no idea to do anything with. */}
-      <section data-floor inert={under} aria-label="Tools" style={{ left: `calc(50% + ${beside / 2}px)`, "--room": `calc(100vw - ${beside}px - 1.5rem)` } as React.CSSProperties} className={cn("absolute bottom-3 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-300 ease-spring motion-reduce:transition-none", !idea && "pointer-events-none", under && "opacity-0")}>
+      {/* Centred in the room that is left, so that the bars never overlap; what is above it has that room too, and stays where there is no idea to do anything with. In a narrow window they do: a card lies over the sidebar, the bar alone under it. */}
+      <section data-floor inert={under} aria-label="Tools" style={{ left: `calc(50% + ${beside / 2}px)`, "--room": `calc(100vw - ${beside}px - 1.5rem)` } as React.CSSProperties} className={cn("absolute bottom-3 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center rounded-xl border border-transparent p-2 text-sidebar-foreground sm:has-[#above>section]:z-20 transition-[left] duration-300 ease-spring motion-reduce:transition-none", !idea && "pointer-events-none", under && "opacity-0")}>
         {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
         <div aria-hidden className={cn("behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md", leaves)} />
         <div id="above" data-perch ref={above} className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center *:pointer-events-auto"><Above options={tools} back={before && back} forth={after && forth} /></div>
