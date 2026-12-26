@@ -1,8 +1,7 @@
 //! Packs the page into the program, as a browser takes it: nothing is unpacked here.
-use flate2::{Compression, write::GzEncoder};
-use std::io::Write;
 use std::path::PathBuf;
 use std::{env, fs};
+use zopfli::{Format, Options, compress};
 
 fn main() {
     let (root, out) = (PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap()), PathBuf::from(env::var_os("OUT_DIR").unwrap()));
@@ -13,9 +12,9 @@ fn main() {
     let files = names.iter().map(|name| {
         let mut bytes = fs::read(page.join(name)).unwrap();
         if !name.ends_with(".woff2") { // a font is packed already
-            let mut zip = GzEncoder::new(vec![], Compression::best());
-            zip.write_all(&bytes).unwrap();
-            bytes = zip.finish().unwrap();
+            let mut zip = vec![];
+            compress(Options::default(), Format::Gzip, &bytes[..], &mut zip).unwrap();
+            bytes = zip;
         }
         fs::write(out.join(name), bytes).unwrap();
         format!("({name:?}, include_bytes!({:?})),", out.join(name))

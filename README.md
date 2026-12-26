@@ -58,7 +58,7 @@ not mind being poked.
 
 ## Light on your machine and your plan
 
-- **One small program.** Under 0.7 MB to download, about 1 MB on disk with its page in it, and
+- **One small program.** Under 0.8 MB to download, about 1 MB on disk with its page in it, and
   2 MB of memory while it runs. It needs no runtime and no packages.
 - **Small answers.** An answer reads about 2,000 tokens, writes about 500 and takes about
   five seconds. A web search is the large one: about 190,000 tokens and 40 seconds.

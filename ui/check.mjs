@@ -842,7 +842,9 @@ async function wiring() {
   await button(page, "Build it").waitFor(); await still(page); await sleep(300);
   assert.equal((await look()).filter((o) => o.seen && o.wired && o.apart).length, 5, "they do not come back");
   // Their own tie is theirs: the wires of the versions do not go with it.
-  const tie = page.locator(".tie:not(.off) .band").nth(1), next = () => page.locator("[data-to='2']").getAttribute("d"), had = await next(), { x, y, width, height } = await tie.boundingBox();
+  const tie = page.locator(".tie:not(.off) .band").nth(1), next = () => page.locator("[data-to='2']").getAttribute("d");
+  let had; do { had = await next(); await sleep(200); } while (had !== await next()); // it swings out first
+  const { x, y, width, height } = await tie.boundingBox();
   await page.mouse.move(x + width / 2, y + height / 2); await page.mouse.down(); await page.mouse.move(x + 4, y - 60, { steps: 5 }); await page.mouse.up(); await sleep(400);
   assert.ok((await tie.boundingBox()).y < y - 30, "it cannot be dragged"); assert.equal(await next(), had);
   // A part that is picked is what other ways are asked for, and no other.
@@ -876,8 +878,8 @@ async function saving() {
   // Whoever goes on meanwhile is not held up.
   await button(page, "The problem").click(); await page.getByRole("heading", { name: "The problem" }).waitFor();
   rmSync(slow);
-  assert.deepEqual(await made, ["Lending in one building, version 1.pdf", "%PDF-1.4 made here\n"]);
-  await page.locator(".says").getByText("Your PDF is ready").waitFor();
+  const [pdf] = await Promise.all([made, page.locator(".says").getByText("Your PDF is ready").waitFor()]); // he says it for two seconds
+  assert.deepEqual(pdf, ["Lending in one building, version 1.pdf", "%PDF-1.4 made here\n"]);
   const html = readFileSync(at, "utf8");
   for (const part of ["<title>Lending in one building, version 1</title>", "size: A4", "People buy a drill", "Lendly"]) assert.ok(html.includes(part), `not in the file: ${part}`);
   assert.doesNotMatch(html, /<script|src="http|url\(["']?(http|\/)/, "it asks for something from elsewhere");
@@ -1416,11 +1418,11 @@ async function stepping() {
   await asked("Who holds the list?");
   assert.deepEqual([await skip.getAttribute("aria-pressed"), await page.locator("[data-holds]").count()], ["false", 0], "it is skipped by a tap");
   // Held, that row and the button fill up, it is ticked, and then it goes on: by one, however long it is held.
-  const ticked = step.locator("[data-next][aria-pressed=true]").waitFor(); // it is there for a moment only
+  await page.evaluate(() => new MutationObserver(() => { window.ticked ||= !!document.querySelector(".node [role=group] [data-next][aria-pressed=true]"); }).observe(document.body, { attributeFilter: ["aria-pressed"], subtree: true })); // for a moment only
   await page.keyboard.down("Space");
   await page.locator("[data-next][data-holds]").waitFor(); await next.and(page.locator("[data-holds]")).waitFor();
   if (process.env.SHOTS) { await sleep(230); await page.screenshot({ path: join(process.env.SHOTS, "skips.png") }); }
-  await ticked;
+  await page.waitForFunction(() => window.ticked);
   await asked("What may it cost?");
   for (let i = 0; i < 5; i++) { await page.keyboard.down("Space"); await sleep(60); }
   await sleep(600);

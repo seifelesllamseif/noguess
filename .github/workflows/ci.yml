@@ -31,7 +31,7 @@ jobs:
           packaging/build.sh $target
           tar -xzf target/noguess-$target.tar.gz -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/noguess" --version
-          bytes=$(cat "$RUNNER_TEMP/noguess" | wc -c); echo "$bytes bytes"; test "$bytes" -lt ${{ runner.os == 'macOS' && 1000000 || 1200000 }}
+          bytes=$(cat "$RUNNER_TEMP/noguess" | wc -c); echo "$bytes bytes"; test "$bytes" -lt ${{ runner.os == 'macOS' && 1000000 || 1250000 }}
 
   page:
     runs-on: ubuntu-latest

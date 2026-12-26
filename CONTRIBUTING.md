@@ -43,8 +43,8 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `ui/test/`, `ui/check.mjs` | What the page works out, and the page itself in Chrome |
 | `packaging/` | What a release uses: `build.sh` for the program people download, the install script, npm and Homebrew |
 
-It is kept small: CI builds the program as a release does and fails when it passes 1 MB, or 1.2 MB on
-Linux, where it carries a C library of its own.
+It is kept small: CI builds the program as a release does and fails when it passes 1 MB, or 1.25 MB on
+Linux, where it carries a C library of its own. `packaging/build.sh` makes the Linux one on a Mac too.
 
 ## What stays stable
 
