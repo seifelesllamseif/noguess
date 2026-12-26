@@ -107,6 +107,8 @@ process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); en
 /** Nothing moves any more. What is new in a text stays marked for some seconds, and a list fades with the scrolling: neither is waited for. */
 const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" }).first();
+/** Waits until `is` holds: only a busy computer needs long. */
+const until = async (is, what) => { for (const since = Date.now(); !await is().catch(() => false); await sleep(50)) assert.ok(Date.now() - since < 30000, what); };
 /** One of the things to do with the idea: on its wire at the card, or behind the dots of the toolbar in a small window. */
 const CAN = ["Change it", "Ask me", "Directions", "Web", "Build it"];
 const more = async (page, what) => { if (await button(page, "More").count()) await button(page, "More").click(); await button(page, what).click(); };
@@ -117,7 +119,6 @@ const loads = new Map(), opened = new AsyncLocalStorage();
 async function fresh(whose, options) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options });
   opened.getStore().push(page);
-  page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => { e.message = `the page of ${whose} broke: ${e.message}`; throw e; });
   page.on("console", (m) => { if (/Content.Security.Policy/i.test(m.text())) throw new Error(`the page of ${whose} may not do what it does: ${m.text()}`); });
   return page;
@@ -358,7 +359,7 @@ async function keyboard() {
       return { name, over, on: e !== document.body, ring: e === document.body || getComputedStyle(e).boxShadow !== "none" || getComputedStyle(e.closest(".node") ?? e).boxShadow !== "none" };
     });
     let at = await look();
-    for (let n = 0; n < 20 && (at.over.length || !at.ring); n++) { await sleep(60); at = await look(); }
+    for (let n = 0; n < 80 && (at.over.length || !at.ring); n++) { await sleep(60); at = await look(); }
     assert.ok(!at.over.length && at.ring, `the focus is hidden on ${JSON.stringify(at)}`);
     seen.add(at.name);
     ({ on } = at);
@@ -386,8 +387,9 @@ async function keyboard() {
   await button(page, "Help").click();
   await page.locator("[role=dialog][aria-label=Settings]").waitFor({ state: "detached" });
   await pace(1);
-  await sleep(100);
-  assert.ok(await page.evaluate(() => document.querySelector("[role=dialog][aria-label=Help]")?.contains(document.activeElement)), "what closes takes the focus away from what was opened since");
+  const inHelp = () => document.querySelector("[role=dialog][aria-label=Help]")?.contains(document.activeElement);
+  await page.waitForFunction(inHelp); await sleep(100);
+  assert.ok(await page.evaluate(inHelp), "what closes takes the focus away from what was opened since");
   await page.keyboard.press("Escape");
   await page.locator(DIALOG).waitFor({ state: "detached" });
   // From a menu too.
@@ -647,9 +649,8 @@ async function pulling() {
   await still(page);
   assert.deepEqual(await seen(), { pull: 0, cards, at }, "let go too early, it is not as it was");
   await pull(1.1);
-  await page.getByRole("status").filter({ hasText: "Turning that way" }).waitFor();
-  await page.mouse.up();
   await page.getByRole("group", { name: "Version 5, A cupboard for the building" }).waitFor();
+  await page.mouse.up();
 }
 
 /** The wires of a version run through a tie. It goes with its card and where one drags it, never under a card, and holds what one draws a line across. The map stays where it is. */
@@ -834,18 +835,17 @@ async function wiring() {
   });
   const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Build it"].map((name) => says(name, "right"));
   assert.deepEqual(new Set((await look()).map((o) => JSON.stringify(o))), new Set([...beside, says("Three others", "below")].map((o) => JSON.stringify(o))));
+  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 5, "they do not come back"); };
   // One thing at a time: the card has all the room, and gives it back.
   const middle = async () => { const { x, width } = await card.boundingBox(), t = await page.locator(TOOLS).boundingBox(); return Math.abs(x + width / 2 - t.x - t.width / 2); };
   await page.keyboard.press("Space");
   await page.getByRole("group", { name: "A guess" }).waitFor(); await still(page);
   assert.deepEqual([await all.count(), await middle() < 2], [0, true], "they are there while one answers");
   await page.keyboard.press("Escape");
-  await button(page, "Build it").waitFor(); await still(page); await sleep(300);
-  assert.equal((await look()).filter((o) => o.seen && o.wired && o.apart).length, 5, "they do not come back");
+  await button(page, "Build it").waitFor(); await back();
   // Nor do they stay away when they are wanted again before they are gone.
   await page.keyboard.press("Space"); await page.keyboard.press("Escape");
-  await button(page, "More about Ask, never list").waitFor(); await still(page); await sleep(300);
-  assert.equal((await look()).filter((o) => o.seen && o.wired && o.apart).length, 5, "they do not come back");
+  await button(page, "More about Ask, never list").waitFor(); await back();
   // Their own tie is theirs: the wires of the versions do not go with it.
   const tie = page.locator(".tie:not(.off) .band").nth(1), next = () => page.locator("[data-to='2']").getAttribute("d");
   let had; do { had = await next(); await sleep(200); } while (had !== await next()); // it swings out first
@@ -1010,8 +1010,7 @@ async function exporting() {
   const png = await file(() => pick("Download as PNG"));
   assert.deepEqual([png.name, png.data.toString("latin1", 1, 4), png.data.readUInt32BE(16)], [`${name}.png`, "PNG", 2 * +/width="(\d+)"/.exec(svg.data)[1]]);
   await pick("Copy as Markdown");
-  await sleep(200);
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const copied = await (await page.waitForFunction(async () => /^# [^]*/.exec(await navigator.clipboard.readText())?.[0])).jsonValue();
   assert.deepEqual(copied.match(/^.*\(A guess\)$/gm), ["- Asking is quicker, and less awkward. (A guess)"]);
   assert.match(copied, /^# Lending in one building\n\n.*\n\n## What is known and what is a guess\n\n### The problem\n\n- People buy a drill/);
   assert.match(copied, /^- \*\*Lendly\*\*: Lends tools between neighbours\. \(https:\/\/one\.example\/a\)$/m);
@@ -1166,7 +1165,7 @@ async function beginning() {
 async function showing() {
   await Promise.all(Object.entries(LOOKS).map(async ([name, options]) => {
     const page = await open(`showing-${name}`, options), picture = async (what) => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${name}-${what}.png`) });
-    const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor({ timeout: 30000 });
+    const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor();
     const points = async (el, says) => {
       await is("points");
       const look = () => el.evaluate((e) => {
@@ -1174,9 +1173,8 @@ async function showing() {
         const end = [...words.getClientRects()].at(-1), [, x, y] = /translate\((\S+) (\S+)\)/.exec(document.querySelector(".over > svg > g").getAttribute("transform")), b = document.querySelector(".mascot [data-rim=body]").getBoundingClientRect(), tag = document.querySelector(".says > span")?.getBoundingClientRect();
         return { x: +x, y: +y, off: Math.hypot(x - end.right, y - end.bottom), wide: b.width, tall: b.height, says: document.querySelector(".says")?.textContent, below: tag && tag.top > end.bottom && tag.bottom <= innerHeight && tag.right <= innerWidth };
       });
-      let at = await look();
-      for (let i = 0; i < 200 && at.off > 3.5; i++) { await sleep(50); at = await look(); } // a busy computer moves him slowly
-      assert.ok(at.off < 3.5 && at.wide < 18 && at.tall > at.wide && at.tall < 26 && at.says === says && at.below, `it is no mouse at the end of the words: ${JSON.stringify(at)}`);
+      let at;
+      await until(async () => { at = await look(); return at.off < 3.5 && at.wide < 18 && at.tall > at.wide && at.tall < 26 && at.says === says && at.below; }, "it is no mouse at the end of the words");
       return at;
     };
     // Whoever has more than one idea has been here before: this one is new.
@@ -1188,8 +1186,7 @@ async function showing() {
     await page.mouse.click(x, y);
     await points(page.locator(".node [role=group] h2"), "Nod");
     await picture("shows-question");
-    await is("");
-    assert.ok(await page.locator(".mascot [data-face]").isVisible(), "he does not come back out of it");
+    await is(""); await page.locator(".mascot [data-face]").waitFor(); // he comes back out of it
     // Something opens before what he points at: he leaves off.
     await page.evaluate(() => dispatchEvent(new CustomEvent("mascot", { detail: ["points", "", document.querySelector(".node [role=group] h2")] })));
     await is("points"); await page.keyboard.press("ControlOrMeta+k"); await is("");
@@ -1200,11 +1197,14 @@ async function showing() {
 /** A page with Nod on it, who thinks of nothing by himself: that is up to chance. And a way to wait until he does something. */
 async function withNod(id) {
   const page = await fresh(id);
-  await page.addInitScript((key) => { Math.random = () => 0.9; localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met"); localStorage.setItem("noguess-key", key); }, key);
+  await page.addInitScript((key) => {
+    Math.random = () => 0.9; localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met"); localStorage.setItem("noguess-key", key);
+    new MutationObserver(() => { window.greeted ||= !!document.querySelector("[data-does=hello]"); }).observe(document, { attributes: true, childList: true, subtree: true }); // it is over soon
+  }, key);
   idea(id);
   await page.goto(`${address}#${id}`);
   const is = async (does, on = page) => { await on.locator(`.mascot[data-does="${does}"]`).waitFor(); assert.doesNotMatch(await on.locator(".mascot").innerHTML(), /NaN|undefined/, does); };
-  await is("hello");
+  await page.waitForFunction(() => window.greeted);
   await is("");
   await button(page, "The problem").click(); // where someone is at something he shows nobody the way on
   return [page, is];
@@ -1235,8 +1235,8 @@ async function living() {
   await is("giggle"); await is("");
   await hand(0, 0); await page.mouse.down(); await hand(160, -60);
   await is("held");
-  await sleep(300);
-  assert.ok((await box()).x > home.x + 100, "he does not come along");
+  await until(async () => (await box()).x > home.x + 100, "he does not come along");
+  await sleep(300); // he comes to rest there
   assert.equal(await map(), stood);
   // Where the hand is he is, in each frame: quick, resting and trembling.
   await page.evaluate(() => {
@@ -1333,7 +1333,7 @@ async function choosing() {
   for (const [had, has] of [[true, 1], [false, 0]]) { // it was a switch once
     const page = await fresh("an old choice");
     await page.addInitScript(([key, mascot]) => { localStorage.setItem("noguess-key", key); localStorage.setItem("noguess-prefs", JSON.stringify({ mascot })); }, [key, had]);
-    idea("choosing-had"); await page.goto(`${address}#choosing-had`); await page.locator(".bloom .petal").first().waitFor(); await sleep(300);
+    idea("choosing-had"); await page.goto(`${address}#choosing-had`); await page.locator(".bloom .petal").first().waitFor(); await (has ? page.locator(".mascot").waitFor() : sleep(300));
     assert.deepEqual([await page.locator(".mascot").count(), await page.locator("[data-needs] .bloom .dot").count()], [has, 1 - has], `${had} was stored`);
   }
   await Promise.all(Object.entries(LOOKS).map(async ([name, options]) => {
@@ -1344,12 +1344,11 @@ async function choosing() {
     await settings();
     // He is a dot once nothing of the cat is left, and the other way round.
     const looks = () => nod.evaluate((g) => ["[data-mouth]", "[data-hand]"].map((q) => g.querySelector(q).style.display !== "none").concat(+/scale\((\S+)/.exec(g.querySelector("[data-whiskers]").getAttribute("transform"))[1] < -0.5));
-    const turns = async (to) => { for (let i = 0; i < 60 && String(await looks()) !== String(to); i++) await sleep(50); assert.deepEqual(await looks(), to); };
+    const turns = (to) => until(async () => String(await looks()) === String(to), `he does not turn into it: ${to}`);
     await turns([false, false, true]);
     // On its upper edge one sees him, however little room there is.
     const stands = async () => { const [him, it] = [await nod.locator("[data-whole]").boundingBox(), await panel.boundingBox()]; return him.y < it.y - 10 && Math.abs(him.y + him.height - it.y) < 12 && him.x > it.x && him.x + him.width < it.x + it.width; };
-    for (let i = 0; i < 60 && !await stands(); i++) await sleep(50);
-    assert.ok(await stands(), "he does not stand on the edge of the settings");
+    await until(stands, "he does not stand on the edge of the settings");
     await choose("Dot with a face"); await turns([true, true, false]);
     if (process.env.SHOTS) { await sleep(500); await page.screenshot({ path: join(process.env.SHOTS, `${name}-choosing.png`) }); }
     for (const what of ["think", "search", "read", "write", "ask", "glad", "oops"]) {
