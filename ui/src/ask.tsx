@@ -71,7 +71,7 @@ export function Field({ label, hint = label, action = "Send", value, most = 4000
         <label className="relative min-w-0 flex-1 cursor-text py-3 ps-4 text-base leading-6 sm:text-[15px]">
           <textarea ref={field} aria-label={label} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={most} dir="auto" enterKeyHint="send" className="block field-sizing-content max-h-45 w-full resize-none overscroll-contain bg-transparent outline-none"
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!e.repeat) e.currentTarget.form!.requestSubmit() }
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!e.repeat) e.currentTarget.form!.requestSubmit() }
               if (e.key === "Escape" && onAway) { e.stopPropagation(); onAway() }
             }} />
           <span key={hint} ref={swaps} aria-hidden className={cn("pointer-events-none absolute inset-x-0 bottom-3 truncate ps-4 text-muted-foreground", value && "opacity-0")}>{hint}</span>

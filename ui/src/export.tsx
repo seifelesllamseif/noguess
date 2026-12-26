@@ -419,7 +419,7 @@ function Export({ idea, at, wants, onReady }: { idea: Idea; at: number; wants?: 
   const png = async () => { await savePng(svg, nameOf(idea, v)); setSaved(true); setTimeout(() => setSaved(false), 1200) }
   const names = idea.versions.map((x) => [String(x.id), String(x.id)] as [string, string]), key = `${id} ${other} ${idea.out} ${seen}`
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+    <div onKeyDown={(e) => { if (listing && e.key === "Escape") { e.stopPropagation(); setListing(false) } }} className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />{wants ? AS[wants] : "Export"}</DialogTitle>
       {/* Which language takes the place of what it is for: nothing grows, and all of them have room. */}
       <div className="relative">
@@ -429,7 +429,7 @@ function Export({ idea, at, wants, onReady }: { idea: Idea; at: number; wants?: 
             <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)} className={`max-h-full max-w-full ${EDGE}`} />
           </Tile>
         </div>
-        {listing && <div ref={fades} className="absolute inset-0 animate-in overflow-clip rounded-xl bg-muted/50 animation-duration-200 fade-in-0"><Languages picked={wanted ?? []} onAway={() => setListing(false)} onPick={(lang) => { setListing(false); void speak([lang]) }} /></div>}
+        {listing && <div ref={fades} className="absolute inset-0 animate-in overflow-clip rounded-xl bg-muted/50 animation-duration-200 fade-in-0"><Languages picked={wanted ?? []} onPick={(lang) => { setListing(false); void speak([lang]) }} /></div>}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] p-1 ps-3 text-muted-foreground">
         <Speaks idea={idea} asks={asks} going={going} wrong={wrong} listing={listing} onList={() => setListing(true)} onPick={(to) => { setListing(false); void speak(to) }} />

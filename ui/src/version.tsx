@@ -225,7 +225,7 @@ function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: strin
         <form className="opens" onSubmit={(e) => { e.preventDefault(); if (!same && !busy) void onSend(said.trim()).then((went) => went && keep(null)) }}>
           <textarea aria-label={label} autoFocus rows={1} dir="auto" value={said} maxLength={2000} onChange={(e) => keep(e.target.value)} onFocus={(e) => e.target.setSelectionRange(said.length, said.length)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
               if (e.key === "Escape") { e.stopPropagation(); away() }
             }} className={cn(LINE, "block w-full resize-none field-sizing-content bg-transparent outline-none max-sm:text-base max-sm:leading-6")} />
           <div className="flex justify-end gap-1.5 pt-2"><Button variant="ghost" size="sm" onClick={away} className="text-muted-foreground">Cancel</Button><Button type="submit" size="sm" disabled={same || busy}>Send</Button></div>

@@ -897,6 +897,13 @@ async function naming() {
   assert.ok(await list.getByRole("option").count() > 50);
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Which language?");
   for (const typed of ["arab", "العر", "ar"]) { await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type(typed); assert.equal(await on().innerText(), "العربية\nArabic", typed); }
+  // By its whole name, and before what is only partly that comes what they typed.
+  const types = async (typed) => { await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.insertText(typed); await sleep(50); return (await list.getByRole("option").allInnerTexts()).map((says) => says.replace("\n", ", ")); };
+  assert.deepEqual([await types("tiếng Việt"), await types("Português (Brasil)"), (await types("Canadian French")).slice(0, 2)], [["Tiếng Việt, Vietnamese"], ["Português (Brasil), Portuguese (Brazil)"], ["Canadian French", "Français, French"]]);
+  // The Enter that ends a word of an input method picks nothing.
+  await page.evaluate(() => { for (const says of [{ isComposing: true }, { keyCode: 229 }]) document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...says })); });
+  await sleep(200);
+  assert.ok(await list.isVisible(), "it is picked in the middle of a word");
   // Down goes to the row below, and what is on the list is seen.
   await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("Backspace");
   for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowDown");
@@ -904,6 +911,10 @@ async function naming() {
   await page.keyboard.press("Escape");
   await list.waitFor({ state: "detached" });
   assert.ok(await dialog.getByRole("button", { name: "Save as PDF" }).isEnabled(), "Escape closes more than the list");
+  // From wherever they are in the window by then.
+  await more(); await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape");
+  await list.waitFor({ state: "detached" });
+  assert.ok(await dialog.isVisible() && await dialog.evaluate((e) => e.contains(document.activeElement)), "Escape closes more than the list");
   await more(); await page.keyboard.type("arab"); await page.keyboard.press("Enter");
   await dialog.getByRole("radio", { name: "Arabic", checked: true }).waitFor();
   await dialog.getByText("Translating").waitFor({ state: "detached" });
@@ -1450,6 +1461,13 @@ async function going_on() {
   await sleep(2000);
   assert.equal(await page.getByRole("dialog").count(), 0, "it hands over by itself");
   assert.ok(saved("alone").versions.length <= 8, "it goes round and round");
+  // On an older version it leaves them alone, after a reload too, until they go on from there.
+  const { current, versions } = saved("alone"), is = () => { const now = saved("alone"); return [now.current, now.versions.length]; }, older = versions.find((v) => v.id === current).parent;
+  await page.keyboard.press("ControlOrMeta+z"); await sleep(3000);
+  assert.deepEqual(is(), [older, versions.length], "it goes on where one only looks back");
+  await page.reload(); await page.locator(`[id='n:${older}'][role=group]`).waitFor(); await sleep(3000);
+  assert.deepEqual(is(), [older, versions.length], "it goes on where one only looks back");
+  await page.keyboard.press("ControlOrMeta+Shift+z"); await page.locator(`[id='n:${current}'][role=group]`).waitFor();
   // What fails is not begun again by itself once that is closed, only by whoever presses.
   const bad = await open("fails"), tries = [], closes = bad.getByRole("region", { name: "It did not work" }).getByRole("button", { name: "Close" });
   bad.on("request", (r) => { if (r.method() === "POST") tries.push(r.url()); });

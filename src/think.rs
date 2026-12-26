@@ -95,7 +95,9 @@ pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, spo
     let (title, change, whole) = (text(&raw["title"]), text(&raw["change"]), text(&raw["text"]));
     if whole.is_empty() { return Err("The answer came back empty".into()) }
     let title = [title, change, "Changed"].into_iter().find(|s| !s.is_empty());
-    let sheet = mark(rework(points(v), &raw, &all, found, spoke), whole);
+    // Beside what was found or what others say, only what they say with it takes the place of what they said before.
+    let own: Vec<Value> = if spoke { all.clone() } else { words.into_iter().filter(|w| w["by"].is_null()).collect() };
+    let sheet = mark(rework(points(v), &raw, &all, &own, found, spoke), whole);
     Ok(Made { name: text(&raw["name"]).into(), lang: code(text(&raw["lang"]), false), it: json!({ "title": title, "change": change, "text": whole, "words": all, "sheet": sheet }) })
 }
 

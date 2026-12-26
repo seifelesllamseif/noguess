@@ -54,8 +54,8 @@ it found. The card shows one at a time.
 - Escape closes what is open, and it stays closed until you press Space again.
 
 Turn on **Auto** and the AI goes on by itself, and waits where only you can answer. It asks
-twice and searches twice at most, and never hands over to nomiss by itself. **Stop** ends what
-it is doing and turns Auto off.
+twice and searches twice at most, and never hands over to nomiss by itself. On an older version
+it waits until you go on from there. **Stop** ends what it is doing and turns Auto off.
 
 You can also go your own way, in any order and as often as you like. What you can do hangs on
 wires around the idea, and goes back behind it while a guess or a question is open. In a small

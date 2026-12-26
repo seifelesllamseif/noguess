@@ -165,16 +165,17 @@ pub fn settle(raw: &Value, said: &[Value], found: Option<&Value>) -> Value {
 }
 
 /// What the news does not touch stays as it was, word for word and with its source: a model says only what is new, what that takes the place
-/// of, and what is gone. `spoke`: whether the news is something the person said. What they said before gives way to that and to nothing else:
-/// what was found, or what someone else says, stands beside it.
-pub fn rework(before: &[Value], raw: &Value, said: &[Value], found: Option<&Value>, spoke: bool) -> Value {
+/// of, and what is gone. `spoke`: whether the news is all something the person said, and `own`: their words that count as that. What they said
+/// before gives way to those and to nothing else: what was found, or what someone else says, stands beside it.
+pub fn rework(before: &[Value], raw: &Value, said: &[Value], own: &[Value], found: Option<&Value>, spoke: bool) -> Value {
     let nth = |n: &Value| nth(n).filter(|n| *n < before.len());
     let is_said = |x: &Option<Value>| x.as_ref().is_some_and(|x| x["basis"] == "said");
     let mut all: Vec<Option<Value>> = before.iter().cloned().map(Some).collect();
     for n in list(&raw["gone"]).iter().filter_map(nth) { if spoke || !is_said(&all[n]) { all[n] = None } }
     for p in list(&raw["points"]) {
         let Some(point) = settle(&json!({ "points": [p] }), said, found)["points"].get_mut(0).map(Value::take) else { continue };
-        let stays = |x: &Option<Value>| is_said(x) && !(spoke && point["basis"] == "said");
+        let theirs = settle(&json!({ "points": [p] }), own, None)["points"][0]["basis"] == "said";
+        let stays = |x: &Option<Value>| is_said(x) && !theirs;
         let named = nth(&p["replaces"]).filter(|n| !stays(&all[*n]));
         let again = |x: &Option<Value>| x.as_ref().is_some_and(|x| x["part"] == point["part"] && words(text(&x["text"])) == words(text(&point["text"])));
         match named.or_else(|| all.iter().position(again)) {
@@ -295,13 +296,13 @@ mod tests {
     fn news_changes_only_the_points_it_is_about() {
         let before = [json!({ "part": "who", "text": "Students", "basis": "said" }), json!({ "part": "why", "text": "It is near", "basis": "found", "url": "https://a.example/", "quote": "near you" }),
             json!({ "part": "risk", "text": "A: Practice for a first date", "basis": "guess" }), json!({ "part": "what", "text": "An app", "basis": "guess" })];
-        let now = |raw: Value| rework(&before, &raw, &[json!({ "said": "for nurses, not students" })], Some(&found()), true)["points"].take();
+        let now = |raw: Value| { let said = [json!({ "said": "for nurses, not students" })]; rework(&before, &raw, &said, &said, Some(&found()), true)["points"].take() };
         assert_eq!(now(json!({ "points": [] })), json!(before));
         assert_eq!(now(json!({ "points": [{ "replaces": 1, "part": "who", "text": "Nurses", "quote": "for nurses" }, { "replaces": null, "part": "why", "text": "It is cheap", "basis": "said" }], "gone": [3, 99, 0, "x"] })),
             json!([{ "part": "who", "text": "Nurses", "basis": "said", "quote": "for nurses" }, before[1], before[3], { "part": "why", "text": "It is cheap", "basis": "guess" }]));
         let again = now(json!({ "points": [{ "part": "who", "text": "students.", "basis": "guess" }, { "part": "risk", "find": 1 }, { "replaces": 4, "part": "nothing", "text": "x" }] }));
         assert_eq!((list(&again).len(), &again[0], &again[2]["basis"], &again[3]), (4, &before[0], &json!("found"), &before[3]), "said again it is no less known, and what is no point takes nobody's place");
-        assert_eq!(points(&json!({ "sheet": rework(&[], &json!({ "points": [{ "part": "who", "text": "Nurses", "basis": "guess" }] }), &[], None, true) })).len(), 1);
+        assert_eq!(points(&json!({ "sheet": rework(&[], &json!({ "points": [{ "part": "who", "text": "Nurses", "basis": "guess" }] }), &[], &[], None, true) })).len(), 1);
     }
 
     #[test]
@@ -309,7 +310,7 @@ mod tests {
         let own = json!({ "part": "instead", "text": "There may already be a first date simulator, but you find it unrealistic and too Western.", "basis": "said" });
         let before = [own.clone(), json!({ "part": "instead", "text": "They ask a friend", "basis": "guess" })];
         let said = [json!({ "said": "maybe there is already a first date simulator, but it's too western. Now I use a friend" })];
-        let now = |raw: Value, spoke: bool| rework(&before, &raw, &said, Some(&found()), spoke)["points"].take();
+        let now = |raw: Value, spoke: bool| rework(&before, &raw, &said, if spoke { &said } else { &[] }, Some(&found()), spoke)["points"].take();
         let find = json!({ "replaces": 1, "part": "instead", "find": 1 });
         for raw in [json!({ "points": [find] }), json!({ "points": [find], "gone": [1] }), json!({ "points": [{ "replaces": 1, "part": "instead", "text": "A made up line" }], "gone": ["1"] }),
             json!({ "points": [{ "replaces": 1, "part": "instead", "text": "A simulator is there", "quote": "a first date simulator" }] })] {
@@ -322,7 +323,12 @@ mod tests {
         assert_eq!(list(&now(json!({ "gone": [1] }), true)).len(), 1);
         assert_eq!(now(json!({ "points": [{ "replaces": 1, "part": "instead", "text": "They may use a friend" }] }), true)[0], own);
         let same = json!({ "part": "instead", "text": "A: Practice for a first date", "basis": "said" });
-        assert_eq!(rework(std::slice::from_ref(&same), &json!({ "points": [find] }), &[], Some(&found()), false)["points"], json!([same]), "found too, it is still theirs");
+        assert_eq!(rework(std::slice::from_ref(&same), &json!({ "points": [find] }), &[], &[], Some(&found()), false)["points"], json!([same]), "found too, it is still theirs");
+        // An answer that goes along with what was found or what a guest says counts like any other, and only that.
+        let all = [&said[..], &[json!({ "asked": "Who with?", "said": "with my sister now" }), json!({ "said": "nobody has friends", "by": "Mia" })]].concat();
+        let mixed = |text: &str, quote: &str| rework(&before, &json!({ "points": [{ "replaces": 1, "part": "instead", "text": text, "quote": quote }], "gone": [1] }), &all, &all[1..2], Some(&found()), false)["points"].take();
+        assert_eq!(list(&mixed("They ask their sister", "with my sister now")).iter().map(|p| text(&p["text"])).collect::<Vec<_>>(), ["They ask their sister", "They ask a friend"]);
+        for (says, quote) in [("Nobody has friends", "nobody has friends"), ("They use a friend", "I use a friend"), ("They may ask", "")] { assert_eq!(mixed(says, quote)[0], own, "{says}") }
     }
 
     #[test]

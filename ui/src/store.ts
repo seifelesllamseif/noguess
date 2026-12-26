@@ -150,8 +150,10 @@ const refresh = () => call<Row[]>("/api/ideas").then((rows) => {
 
 const LAST = "noguess-last"
 const CLEAN = { card: null, wrong: null, part: null, step: null, held: null, tab: null, kind: null, building: null, from: null, share: null, ahead: [], fresh: null }
+/** On an older version nothing goes on by itself: they are there to look, and the AI would take them away again. */
+const holds = (idea: Idea | null, v = idea?.current) => idea && v !== idea.versions.at(-1)?.id ? at(v, idea) : null
 function open(idea: Idea | null, scene = now.scene + 1) {
-  set({ idea, scene, ...CLEAN, news: now.news?.id === idea?.id ? null : now.news })
+  set({ idea, scene, ...CLEAN, held: holds(idea), news: now.news?.id === idea?.id ? null : now.news })
   history.replaceState(null, "", idea ? "#" + idea.id : location.pathname)
   if (idea) localStorage.setItem(LAST, idea.id)
   void look()
@@ -192,8 +194,8 @@ export type Release = { version: string; date: string | null; says: string }
 /** The latest version there is, what each one changed, and why no press can bring it here, where that is so. */
 export type Newest = { latest: string; newer: boolean; why: string | null; releases: Release[] }
 export const newest = (fresh = false) => call<Newest>("/api/update" + (fresh ? "?fresh=1" : ""))
-/** Puts the latest in the place of the noguess that runs, which goes on as that one a moment later. */
-/** Without an answer the new one has begun already: another page had asked for it too. */
+/** Puts the latest in the place of the noguess that runs, which goes on as that one a moment later. Without an answer it has begun
+ *  already: another page had asked for it too. */
 export const update = () => call<null>("/api/update", {}).catch((e: Error) => { if (e.message !== GONE) throw e })
 
 let stopping: AbortController | null = null
@@ -405,7 +407,7 @@ export const takeBack = (at: string) => knock<Visit>("/answer", { drop: at }).th
 export function go(id: number, ahead: number[] = []) {
   if (!now.idea || id === now.idea.current) return
   play(id > now.idea.current ? "up" : "down")
-  set({ idea: { ...now.idea, current: id }, card: null, part: null, step: null, held: null, ahead, fresh: null })
+  set({ idea: { ...now.idea, current: id }, card: null, part: null, step: null, held: holds(now.idea, id), ahead, fresh: null })
   void quick("go", {}, id).catch(failed)
 }
 export const setState = (state: State) => void quick("state", { state }).catch(failed)

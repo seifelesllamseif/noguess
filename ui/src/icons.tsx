@@ -91,7 +91,6 @@ export const Folder = drawn(<><Path d="M15 7.5h6V20H3V4.5h6.5l3 3" /><Solid m="r
 export const Link = drawn(<g transform="rotate(-45 12 12)"><Path data-m="right" d="M9.5 7.5H4.7L1.9 10.3v3.4l2.8 2.8h4.8" /><Path data-m="left" d="M14.5 7.5h4.8l2.8 2.8v3.4l-2.8 2.8h-4.8" /><Path d="M7.5 12h9" /></g>)
 export const Invite = drawn(<><Path data-m="rise" d="M5.5 3.5h4.6l2.4 2.4v5.2h-7z" /><Path d="M2.5 20.5v-3L6 14.5h6l3.5 3v3" /><Path data-m="rise" d="M19 7v7M15.5 10.5h7" /></>)
 export const UserRound = drawn(<><Path data-m="rise" d="M8 3.5h5.2L16 6.3v5.2H8z" /><Path d="M4 21v-3.2L7.5 15h9l3.5 2.8V21" /></>)
-export const Lock = drawn(<><Path data-m="rise" d="M7.5 10V6.5L10 4h4l2.5 2.5V10" /><Path d="M4.5 10.5h15v10h-15z" /><Dot x={12} y={15.5} s={2.6} /></>)
 export const Trash2 = drawn(<><Path data-m="rise" d="M3.5 6.5h17M9 3h6" /><Path d="m5.7 9.5 1 11h10.6l1-11M12 11.5v5" /></>)
 
 /** What a step of the AI's work is (timeline.tsx). Each moves the way what it stands for does, for as long as that goes on (page.css). */
