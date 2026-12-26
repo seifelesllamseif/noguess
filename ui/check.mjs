@@ -1860,9 +1860,8 @@ async function sounding() {
   const poke = await once("a poke", () => pressed("[data-skin=body]"));
   assert.ok(slap.length > 6 && poke.length < 3, `a high five sounds like any press: ${slap} and ${poke}`);
   // Which sounds, and none.
-  await button(page, "Settings").click();
+  await once("the settings open", () => button(page, "Settings").click());
   const dialog = page.getByRole("dialog"), listen = async () => { const all = []; for (const name of ["Done", "Asks you", "Error"]) all.push(await once(name, () => dialog.getByRole("button", { name }).click())); return all; };
-  await sleep(300);
   const [off, on] = [await once("a switch goes off", () => dialog.getByRole("switch", { name: "Glass" }).click()), await once("a switch goes on", () => dialog.getByRole("switch", { name: "Glass" }).click())];
   assert.ok(off[0] > Math.min(...off) && on[0] === Math.min(...on), "a switch sounds the same both ways");
   // Many at once do not get louder: each is softer than the one before.
