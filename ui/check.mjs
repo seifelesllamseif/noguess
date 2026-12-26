@@ -830,6 +830,7 @@ async function mirrored() {
   assert.deepEqual(await sides(), ["ltr", "ltr", "ltr"]);
   await arabic(page, "mirrored");
   assert.deepEqual(await sides(), ["rtl", "rtl", "rtl"]);
+  assert.ok(await page.locator("[data-size=open1] button", { hasText: "Guesses" }).evaluate((e) => { const all = e.lastElementChild, n = all.firstElementChild, of = document.createRange(); of.selectNodeContents(all); of.setStartAfter(n); return n.getBoundingClientRect().right <= of.getBoundingClientRect().left + 1; }), "it says of how many before it says how many");
   await rewrite(page, "mirrored", (v) => { v.title = khubz; });
   const cut = (where) => page.evaluate(([title, where]) => [...document.querySelectorAll(`${where} *`)].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" && e.textContent.includes(title)).map((e) => getComputedStyle(e).direction), [khubz, where]);
   await button(page, "Export").click();
@@ -2004,7 +2005,7 @@ async function panels() {
     }
   }
   // On a phone the sidebar covers his bar. The words of a button over both do not call him out onto them.
-  await button(page, "Show the sidebar").click();
+  await button(page, "Show the sidebar").click(); await still(page);
   await button(page, "Help").hover();
   await page.locator("[data-slot=tooltip-content][data-open]", { hasText: "What the marks mean" }).waitFor();
   await sleep(700);

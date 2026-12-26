@@ -129,7 +129,7 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
   /** One after the other, as Next does. */
   const check = () => { const all = asks(v, given()).filter((a) => a.point); set({ step: (all.find(({ q }) => !given()[q]) ?? all[0]).q }) }
   const chip = (tab: "parts" | "next" | "web" | "heard", icon: React.ReactNode, label: string, n: number, go = () => set({ tab }), of?: number) => n > 0 && (
-    <Button variant="outline" size="sm" data-hit onClick={go}>{icon}{label}<span className="flex text-muted-foreground"><Rolling n={n} />{of && <>&nbsp;of {of}</>}</span></Button>
+    <Button variant="outline" size="sm" data-hit onClick={go}>{icon}{label}<span dir="ltr" className="flex text-muted-foreground"><Rolling n={n} />{of && <>&nbsp;of {of}</>}</span></Button>
   )
   return <>
     <h2 key={idea!.name} ref={swaps} dir={side(idea!.name)} className={cn(NAME, "along")}>{idea!.name}</h2>
