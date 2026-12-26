@@ -8,9 +8,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// A pattern compiled once. The engine is the small one, as in nomiss: `\w`, `\s`, `\b` and `(?i)` know ASCII only.
 macro_rules! re {
     ($pattern:expr) => {{
-        static REGEX: std::sync::LazyLock<::regex::Regex> = std::sync::LazyLock::new(|| ::regex::Regex::new($pattern).unwrap());
-        &*REGEX
+        static MADE: std::sync::OnceLock<::regex::Regex> = std::sync::OnceLock::new();
+        $crate::helpers::ready(&MADE, $pattern)
     }};
+}
+
+/// One function for all of them: a LazyLock each would carry a copy of it for every pattern.
+#[inline(never)]
+pub fn ready(made: &'static std::sync::OnceLock<regex::Regex>, pattern: &str) -> &'static regex::Regex {
+    made.get_or_init(|| regex::Regex::new(pattern).unwrap())
 }
 
 /// What a text in JSON holds. Whoever counts letters as JavaScript does can cut an emoji in two: a half of one is no letter, but all around it
