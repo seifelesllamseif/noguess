@@ -29,6 +29,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 - **Pick the language from a list.** Every one stands there by its own name with the English one under it, and is found by either.
 - **Writing in Japanese or Chinese.** The Enter that ends a word picks nothing in a list any more, and in Safari it no longer sends what you are writing.
 - **What reads from the right stands right.** An idea in Arabic had labels on the wrong side and moving parts that went the wrong way. The page keeps its own side now, and what you wrote has its own.
+- **Directions do not get lost.** Going on and straight back again made them disappear until something else changed.
 - **Windows fit a low screen.** On a phone held sideways the top of the export was cut off, with its close button. It scrolls now.
 - **Names in Persian or Sinhala get in.** Who came by a link with a name written with signs that join letters was asked for another one.
 - **Glass stays glass.** While a panel grew, what is behind the new part of it showed through sharp for a moment. It is blurred all the way now.

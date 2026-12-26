@@ -72,15 +72,15 @@ function Page() {
     void quickExport(kind, idea, v).then(() => { if (kind === "md") { setCopied(true); setTimeout(() => setCopied(false), 1400) } }, () => {})
   }
   const toggle = () => setMin((m) => !m), change = () => set({ card: card === "change" ? null : "change", wrong: null })
-  /** Where it can go is known in a moment. After that it shows that it is on its way. */
-  const hand = () => { const late = setTimeout(() => setAsking(true), 150); set({ card: null }); void build().finally(() => { clearTimeout(late); setAsking(false) }) }
+  /** Where it can go is known in a moment. Until then it shows that it opens, and keeps the focus, which it gets back later. */
+  const hand = () => { if (asking) return; setAsking(true); set({ card: null }); void build().finally(() => setAsking(false)) }
   const found = finds(idea && v ? research(idea, v) : undefined), open = v?.questions?.filter(({ q }) => !given(now)[q]).length ?? 0
   const tools: Option[] = !idea || !v ? [] : [
     { does: "change", label: "Change it", line: "Any part of it", icon: PencilLine, keys: "say edit write", run: change, on: card === "change", off: !!job },
     { does: "ask", label: "Ask me", line: open ? `${open} to answer` : "What matters most", icon: CircleHelp, keys: "questions", run: ask, off: !!job },
     { does: "turn", label: "Directions", line: v.directions?.length ? "Three others" : "Other ways to go", icon: Route, keys: "other ways turn", run: () => void run("turn"), off: !!job },
     { does: "look", label: "Web", line: found ? `${found} found` : "What is out there", icon: Globe, keys: "search research look", run: () => { if (found) set({ tab: "web", card: null }); else void run("look") }, off: !!job },
-    { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || asking || busy, on: !!now.building },
+    { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy, on: asking || !!now.building },
   ]
   const tiles: Action[] = job ? [] : tools.slice(0, 4)
   const actions: Action[] = [

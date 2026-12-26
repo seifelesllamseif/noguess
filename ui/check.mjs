@@ -364,6 +364,7 @@ async function keyboard() {
     ({ on } = at);
   }
   for (const name of ["Change it Any part of it", "Ask me 2 to answer", "Three others", "Web 4 found", "Build it nomiss or a PDF", "Check 1 guess Space", "Auto", "Export", "Share", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
+  await page.route(/api\/projects\?id=/, async (route) => { await sleep(300); await route.continue(); }); // where it can be built is not always known at once
   for (const name of ["Open", "Share", "Build it", "Search", "Settings", "Help", "Compare"]) {
     await button(page, name).focus();
     await page.keyboard.press("Enter");
@@ -841,6 +842,10 @@ async function wiring() {
   await page.keyboard.press("Escape");
   await button(page, "Build it").waitFor(); await still(page); await sleep(300);
   assert.equal((await look()).filter((o) => o.seen && o.wired && o.apart).length, 5, "they do not come back");
+  // Nor do they stay away when they are wanted again before they are gone.
+  await page.keyboard.press("Space"); await page.keyboard.press("Escape");
+  await button(page, "More about Ask, never list").waitFor(); await still(page); await sleep(300);
+  assert.equal((await look()).filter((o) => o.seen && o.wired && o.apart).length, 5, "they do not come back");
   // Their own tie is theirs: the wires of the versions do not go with it.
   const tie = page.locator(".tie:not(.off) .band").nth(1), next = () => page.locator("[data-to='2']").getAttribute("d");
   let had; do { had = await next(); await sleep(200); } while (had !== await next()); // it swings out first
@@ -933,17 +938,15 @@ async function naming() {
 
 /** No tooltip opens over a card that stands on the toolbar, not even under a pointer that never moved. */
 async function quiet() {
-  const page = await open("quiet"), tips = () => page.locator("[data-slot=tooltip-content]").count();
-  await page.getByRole("switch", { name: "Auto" }).hover();
-  await sleep(700);
-  assert.equal(await tips(), 1, "what the toolbar does is not said");
+  const page = await open("quiet"), tips = page.locator("[data-slot=tooltip-content]"), auto = page.getByRole("switch", { name: "Auto" });
+  await auto.hover();
+  await tips.waitFor();
   await button(page, "Change it").click();
   await page.getByLabel("In your own words").waitFor();
-  await sleep(700);
-  assert.equal(await tips(), 0, "a tooltip lies over the card");
-  await page.getByRole("switch", { name: "Auto" }).hover();
-  await sleep(700);
-  assert.equal(await tips(), 0, "a tooltip lies over the card");
+  await tips.waitFor({ state: "detached" }); // the one from before
+  const none = async () => { await sleep(700); assert.deepEqual(await tips.allInnerTexts(), [], "a tooltip lies over the card"); };
+  await none();
+  await auto.hover(); await none();
 }
 
 /** What was found stands beside its page's own words and age, or says that nobody checked it. What the idea leaves out comes first, and first of that what speaks against it. */
@@ -1680,7 +1683,7 @@ async function editing() {
   assert.equal(await field.inputValue(), line, "what was put away is still there");
   await page.keyboard.type(" But only downstairs.");
   await page.reload();
-  await button(page, part).click();
+  await button(page, part).click(); await still(page);
   await button(page, "Not quite").click();
   assert.equal(await field.inputValue(), `${line} But only downstairs.`);
   await page.keyboard.press("Enter");

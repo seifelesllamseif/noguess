@@ -10,6 +10,8 @@ export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleD
   ghost.ariaHidden = "true"
   Object.assign(ghost.style, place)
   ghost.append(el)
+  // What comes back before it is gone has the name for itself (`el` in world.tsx finds it by that).
+  for (const e of ghost.querySelectorAll("[id^='n:']")) e.removeAttribute("id")
   parent.append(ghost)
   ghost.animate({ opacity: [light, 0], ...(y && !still() && { transform: ["none", `translateY(${y}px) scale(0.98)`] }) }, { duration, easing: y ? EASE : "ease-in-out", fill: "forwards" }).onfinish = () => ghost.remove()
 }
