@@ -42,7 +42,7 @@ function useTabs(idea: Idea, v: Version) {
     { tab: "parts", label: "Guesses", icon: ({ className }) => <Petal fill={0} className={className} />, n: guesses(v), there: !!v.sheet, body: () => KEYS.map((part, i) => <Row key={part} title={<><Petal i={i} fill={fills(v.sheet)[i]} />{PARTS[part]}</>}><div className="ps-7.5"><Points v={v} part={part} /></div></Row>) },
     { tab: "next", label: "To find out", icon: ListChecks, n: next.length + idea.open.length, there: next.length + idea.open.length > 0, body: () => <>
       {next.map((q) => <Ask key={q} q={q} label={GUEST ? "Your answer" : "What did you find?"} />)}
-      {idea.open.map(({ q, how }) => <Ask key={q} q={q} label="Your answer" note={how === "look up" ? <><Globe />For the next web search</> : undefined} drop />)}
+      {idea.open.map(({ q, how, looked }) => <Ask key={q} q={q} label="Your answer" note={how === "look up" && !looked ? <><Globe />For the next web search</> : undefined} drop />)}
     </> },
     { tab: "ways", label: "Directions", icon: Route, n: v.directions?.length, there: !!v.directions?.length, body: () => v.directions!.map((way, i) => (
       <Row key={way.title} title={way.title}>

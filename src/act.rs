@@ -124,7 +124,11 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         "look" => {
             let seen = think::look(v, open, &on)?;
             change(id, |idea| {
-                if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !finds(&seen).any(|(_, f)| f["q"] == o["q"])) }
+                if let Some(all) = idea["open"].as_array_mut() {
+                    all.retain(|o| !finds(&seen).any(|(_, f)| f["q"] == o["q"]));
+                    // What it did not find is looked up again when they search again, and is no reason to do so.
+                    for o in all { if o["how"] == "look up" && open.contains(o) { o["looked"] = true.into() } }
+                }
                 let all = add(research(idea, version(idea, n)?), seen);
                 let v = version_mut(idea, n)?;
                 v["research"] = all;

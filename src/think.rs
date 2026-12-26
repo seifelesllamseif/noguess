@@ -112,7 +112,7 @@ pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, spo
 }
 
 pub fn questions(v: &Value, found: Option<&Value>, open: &[Value], on: &On) -> Result<Vec<Value>, String> {
-    let how = format!("{HOW}\n\nAsk the two to four questions whose answers would change the idea most. Start from the guesses. Each asks one thing, in words anyone understands, with two to four real answers to pick from. If they have not said what they themselves want from it, such as to earn, to be known, to use it themselves or to help someone, one question asks that. They can always say they do not know, so never offer that, \"it depends\" or \"other\".\n{{ \"questions\": [{{ \"q\": \"...\", \"options\": [\"...\", \"...\"] }}] }}");
+    let how = format!("{HOW}\n\nAsk the two to four questions whose answers would change the idea most. Start from the guesses. Each asks one thing, in words anyone understands, with two to four real answers to pick from. If they have not said what they themselves want from it, such as to earn, to be known, to use it themselves or to help someone, one question asks that. If they have, none asks for more of it. They can always say they do not know, so never offer that, \"it depends\" or \"other\".\n{{ \"questions\": [{{ \"q\": \"...\", \"options\": [\"...\", \"...\"] }}] }}");
     let (raw, _) = ask(&how, &data(v, list(&v["words"]), found, open), on, false)?;
     let asked = list(&raw["questions"]).iter().filter(|q| !text(&q["q"]).is_empty()).take(4);
     Ok(asked.map(|q| json!({ "q": text(&q["q"]), "options": list(&q["options"]).iter().map(text).filter(|o| !o.is_empty()).take(4).collect::<Vec<_>>() })).collect())

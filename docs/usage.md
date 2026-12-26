@@ -66,7 +66,9 @@ window it is under the three dots of the bar.
   should be, or let the AI show you three other ways for that part alone. Without a part, say
   what you would change in your own words.
 - **Ask me.** The few questions whose answers would change the idea most, starting from its
-  guesses. Pick an answer or write your own.
+  guesses. Pick an answer or write your own. Where you have not said what you want from the idea
+  yourself, such as to earn, to be known, to use it or to help someone, one asks that, and
+  **Numbers** counts it.
 - **Directions.** Three other ways it could go, one of them bold, each with what it would
   cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
 - **Web.** What does this already, what speaks for the idea, what speaks against it and

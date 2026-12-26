@@ -66,7 +66,9 @@ test("the AI asks, searches, and then it is up to the person", () => {
 test("what is to be looked up is looked for, but not again and again", () => {
   const done: All = { [WHO]: { how: "skip" }, [RISK]: { how: "skip" } }, one = v(1, null, { sheet, research: found, questions: [{ q: "Q", options: [] }] }), open = [{ q: "Q", how: "look up" as const }];
   const two = v(2, 1, { sheet }), idea = { ...of(one, two), open };
-  assert.equal(todo(idea, two, (v) => ({ ...done, ...(v === 1 && { [FOUND]: { how: "right" } }) })).does, "look");
+  const given = (v: number): All => ({ ...done, ...(v === 1 && { [FOUND]: { how: "right" } }) });
+  assert.equal(todo(idea, two, given).does, "look");
+  assert.notEqual(todo({ ...idea, open: [{ ...open[0], looked: true }] }, two, given).does, "look", "what a search did not find is no reason for another");
   const three = v(3, 1, { sheet, research: found, questions: [{ q: "R", options: [] }] });
   assert.equal(todo({ ...of(one, three, v(4, 3, { sheet })), open }, v(4, 3, { sheet }), () => ({ ...done, [FOUND]: { how: "right" } })).does, "try");
 });

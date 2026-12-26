@@ -65,7 +65,7 @@ export function todo(idea: Idea, v: Version, of: (v: number) => All, step?: stri
   if (web) return { does: auto ? "use" : "found" }
   const asked = before.filter((x) => x.questions).length + +(ASKED in given && !v.questions), lacks = fills(v.sheet).some((f) => f !== 1)
   if (lacks && !asked) return { does: "ask" }
-  if (!research(idea, v) || before.filter((x) => x.research).length < 2 && idea.open.some((o) => o.how === "look up")) return { does: "look" }
+  if (!research(idea, v) || before.filter((x) => x.research).length < 2 && idea.open.some((o) => o.how === "look up" && !o.looked)) return { does: "look" }
   if (lacks && asked < 2) return { does: "ask" }
   if (off || !v.sheet.points.some((p) => p.basis === "guess")) return { does: "build" }
   return { does: it ? it.since ? "build" : "shown" : v.words.some((w) => w.tried) ? "build" : "try" }

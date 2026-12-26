@@ -99,8 +99,8 @@ export type State = keyof typeof STATES
 /** Said by the engine, and answered on the page with where to get it. */
 export const NO_CLAUDE = "Get Claude Code first"
 
-/** A question nobody could answer: kept for later, or to be looked up with the next research. */
-export type Open = { q: string; how: "later" | "look up" }
+/** A question nobody could answer: kept for later, or to be looked up with the next research. `looked` once one did not find it. */
+export type Open = { q: string; how: "later" | "look up"; looked?: boolean }
 /** The project an idea is built in: the folder its nomiss map is in, and the version that map has. `fresh` until nomiss was opened on it, `off` once the person unlinked them. */
 export type Home = { folder: string; v: number; fresh?: boolean; off?: boolean }
 /** What someone they showed the idea to says: about a guess or an open question, in its words, or about all of it. Where it says nothing, that guess is right to them. */

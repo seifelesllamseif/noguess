@@ -1935,7 +1935,7 @@ async function sounding() {
   assert.ok(notes.length === 6 && notes.every((n, i) => !i || n > notes[i - 1]), `the petals are not a scale: ${notes}`);
   // The handle: a notch at a time, home again when it is let go, and all the way with a click.
   const handle = button(page, "Go this way"), { x, y, height } = await handle.boundingBox(), from = [x + height / 2, y + height / 2];
-  const pull = await heard(async () => { await page.mouse.move(...from); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(from[0] + i * 12, from[1]); await sleep(20); } await sleep(120); });
+  const pull = await heard(async () => { await page.mouse.move(...from); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(from[0] + i * 12, from[1]); await page.evaluate(() => new Promise((then) => setTimeout(then, 20))); } await sleep(120); });
   assert.ok(pull.length > 3 && pull.every((one, i) => !i || one[0] > pull[i - 1][0]), `its notches do not climb: ${JSON.stringify(pull)}`);
   await once("it goes home", () => page.mouse.up());
   await still(page); // its tag swings for longer than the handle does
@@ -2062,7 +2062,7 @@ async function counting() {
   assert.deepEqual(now().words.at(-1), { asked: "homes in the building", said: "90", counted: true }); await right("known");
   // From there both ways lead apart again, whatever key is pressed on the way. Firefox sets what was pulled once more right after the hand let go of it.
   await page.evaluate(() => { window.sets = (e, to) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, to); e.dispatchEvent(new Event("input", { bubbles: true })); }; addEventListener("pointerup", ({ target }) => sets(target, 70), { once: true }); });
-  await pull(90, 70, () => page.keyboard.press("Shift")); await until(() => number("homes in the building").every((n) => n.low === 70 && n.high === 90 && n.basis === "guess"), "it cannot be pulled apart");
+  await pull(90, 70, () => page.keyboard.press("Shift")); await until(() => sent.length === 4 && number("homes in the building").every((n) => n.low === 70 && n.high === 90 && n.basis === "guess"), "it cannot be pulled apart");
   assert.deepEqual(now().words.filter((w) => w.counted).map((w) => w.said), ["70 to 90"], "it is known still"); await right("apart");
   // Who hears the page changes the end they are at, with no hand and no key.
   await fees.getByLabel("At most, homes in the building").evaluate((e) => sets(e, 95)); await button(page, /70 to 95 homes in the building/).waitFor();

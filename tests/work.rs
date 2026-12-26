@@ -79,7 +79,7 @@ fn an_invented_link_is_dropped_and_a_second_search_keeps_what_the_first_found() 
 fn a_find_says_what_its_page_says_or_nobody_checked_it() {
     let ours = Ours::new("checked");
     let id = ours.create("Practise a first date");
-    ours.change(&id, |idea| idea["open"] = json!([{ "q": "Is it allowed?", "how": "look up" }, { "q": "Who pays?", "how": "later" }]));
+    ours.change(&id, |idea| idea["open"] = json!([{ "q": "Is it allowed?", "how": "look up" }, { "q": "Who pays?", "how": "later" }, { "q": "What do you want from it?", "how": "look up" }]));
     let found = json!({ "others": [{ "name": "Qalbi", "text": "The first to practise dates, users report it helps", "url": "https://9.9.9.9/app" }, { "name": "", "text": "Coaches by voice", "url": "https://9.9.9.9/made-up" }],
         "support": [{ "text": "Many are nervous", "url": "https://9.9.9.9/gone" }], "against": [{ "text": "Few pay", "url": "https://9.9.9.9/moved" }, { "text": "It is not known if they pay", "url": "https://9.9.9.9/pdf" }],
         "answers": [{ "q": "Is it allowed?", "text": "Neither is about your case", "url": "https://9.9.9.9/fatwa" }], "gap": "One for Cairo" });
@@ -98,7 +98,7 @@ fn a_find_says_what_its_page_says_or_nobody_checked_it() {
     assert_eq!((&web["support"], all(&web["against"], "quote")), (&json!([{ "text": "Many are nervous", "url": "https://9.9.9.9/gone" }]), vec!["", "", "لا يجوز التحدث بين الجنسين"]), "one that does not open is still there, and so is one that is no text");
     assert_eq!(all(&web["against"], "text")[1], "It is not known if they pay");
     assert_eq!(web["against"][2], json!({ "q": "Is it allowed?", "text": "A fatwa says men and women may not talk to get to know each other.", "url": "https://9.9.9.9/fatwa", "date": "2024-09-28", "quote": "لا يجوز التحدث بين الجنسين" }), "an answer can speak against it");
-    assert_eq!((&web["answers"], all(&idea["open"], "q")), (&json!([]), vec!["Who pays?"]));
+    assert_eq!((&web["answers"], &idea["open"]), (&json!([]), &json!([{ "q": "Who pays?", "how": "later" }, { "q": "What do you want from it?", "how": "look up", "looked": true }])));
     assert_eq!((&web["searches"], &web["tokens"], &idea["versions"][0]["tokens"]), (&json!(2), &json!(181_100), &json!(181_100)), "the search, the model that does it and what read the pages, without what was read again");
     // What it asked for, and as whom.
     let mut curled = ours.log("curled");
