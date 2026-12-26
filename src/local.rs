@@ -8,6 +8,7 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::thread::{self, sleep};
 use std::time::Duration;
@@ -62,6 +63,8 @@ pub fn choose(title: &str, from: &Path, gone: &AtomicBool) -> Result<Option<Stri
 /// What can draw a page into a file by itself, without a window: by name where the computer finds programs so, and where a Mac keeps them.
 const BROWSERS: [&str; 10] = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", "/Applications/Chromium.app/Contents/MacOS/Chromium"];
+/// Held for as long as one is drawn: what is stopped half way leaves the page behind.
+pub static DRAWS: Mutex<()> = Mutex::new(());
 /// Said ahead of all else on that page: no script runs there, and nothing is asked of the web.
 const ONLY: &str = r#"<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">"#;
 
@@ -69,6 +72,7 @@ const ONLY: &str = r#"<!doctype html><meta charset="utf-8"><meta http-equiv="Con
 /// the person has in theirs is in there.
 pub fn pdf(html: &str) -> Result<Vec<u8>, String> {
     let browser = BROWSERS.iter().find(|browser| find(browser).is_some()).ok_or("No browser here can make one by itself")?;
+    let _one = held(&DRAWS);
     let dir = temp_dir().join(format!("noguess-{}", secret()));
     let (page, file, own) = (dir.join("page.html"), dir.join("page.pdf"), dir.join("own"));
     let failed = |e: io::Error| format!("The PDF was not made: {e}");

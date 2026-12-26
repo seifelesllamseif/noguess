@@ -26,14 +26,27 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
     let (idea, n) = (store::get(id)?, body["v"].as_i64().unwrap_or(0));
     let (v, words) = (version(&idea, n)?, |key: &str| text(&body[key]));
     let (found, open) = (research(&idea, v), list(&idea["open"]));
+    // What they answered goes along with whatever makes a new version: it would stay behind with this one.
+    let given: Vec<(&str, &str, &str)> = list(&body["answers"]).iter().map(|a| (text(&a["q"]), text(&a["said"]), text(&a["how"]))).filter(|(q, said, how)| !q.is_empty() && !(said.is_empty() && how.is_empty())).collect();
+    let now: Vec<_> = given.iter().filter(|(_, said, how)| !said.is_empty() || *how == "suggest").collect();
+    let keep = |idea: &mut Value| {
+        if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !given.iter().any(|(q, ..)| o["q"] == *q)) }
+        for (q, said, how) in &given { if said.is_empty() && ["later", "look up"].contains(how) { push(&mut idea["open"], json!({ "q": q, "how": how })) } }
+    };
     // The model works on what was read above; what it made goes into the idea as it is by then.
     let grown = |from: &Value, news: &str, said: Vec<Value>, title: &str, also: &dyn Fn(&mut Value)| {
-        let Made { name, lang, mut it } = think::fold(from, news, said, found, &on)?;
+        let news: Vec<String> = now.iter().map(|(q, said, _)| format!("{q}\n-> {}", if said.is_empty() { "They do not know. Suggest the likeliest answer, as a guess." } else { said }))
+            .chain((!news.is_empty()).then(|| news.into())).collect();
+        let said: Vec<Value> = now.iter().filter(|(_, said, _)| !said.is_empty()).map(|(q, said, _)| json!({ "asked": q, "said": said })).chain(said).collect();
+        // What was found, or what someone else says, takes back nothing that the person said.
+        let spoke = !said.is_empty() && !["use", "hear"].contains(&words("do"));
+        let Made { name, lang, mut it } = think::fold(from, &news.join("\n"), said, found, spoke, &on)?;
         if !title.is_empty() { it["title"] = title.into() }
         paid(&mut it);
         // Its lines do not tell: all that was found may be left out, or be a guess.
         if words("do") == "use" { it["used"] = true.into() }
         change(id, |idea| {
+            keep(idea);
             also(idea);
             if let Some(lang) = lang { idea["lang"] = lang.into() }
             grow(idea, n, it, &name)
@@ -58,22 +71,18 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             grown(v, said, vec![json!({ "said": said })], "", nothing)
         }
         "ask" => {
-            let asked = think::questions(v, found, open, &on)?;
-            change(id, |idea| { let v = version_mut(idea, n)?; v["questions"] = asked; paid(v); Ok(()) })
+            // What they have answered stays, and nothing is asked twice.
+            let had = list(&v["questions"]);
+            let mut all: Vec<_> = had.iter().filter(|q| list(&body["keep"]).contains(&q["q"])).cloned().collect();
+            for one in think::questions(v, found, &[open, had].concat(), &on)? { if !all.iter().any(|q| q["q"] == one["q"]) { all.push(one) } }
+            change(id, |idea| { let v = version_mut(idea, n)?; v["questions"] = all.into(); paid(v); Ok(()) })
         }
         "answer" => {
-            let given: Vec<(&str, &str, &str)> = list(&body["answers"]).iter().map(|a| (text(&a["q"]), text(&a["said"]), text(&a["how"]))).filter(|(q, said, how)| !q.is_empty() && !(said.is_empty() && how.is_empty())).collect();
             if given.is_empty() { return Err("Answer at least one first".into()) }
-            let keep = |idea: &mut Value| {
-                if let Some(open) = idea["open"].as_array_mut() { open.retain(|o| !given.iter().any(|(q, ..)| o["q"] == *q)) }
-                for (q, said, how) in &given { if said.is_empty() && ["later", "look up"].contains(how) { push(&mut idea["open"], json!({ "q": q, "how": how })) } }
-            };
-            let now: Vec<_> = given.iter().filter(|(_, said, how)| !said.is_empty() || *how == "suggest").collect();
             if now.is_empty() {
                 return change(id, |idea| { keep(idea); if let Some(v) = version_mut(idea, n)?.as_object_mut() { v.shift_remove("questions"); } Ok(()) });
             }
-            let news: Vec<String> = now.iter().map(|(q, said, _)| format!("{q}\n-> {}", if said.is_empty() { "They do not know. Suggest the likeliest answer, as a guess." } else { said })).collect();
-            grown(v, &news.join("\n"), now.iter().filter(|(_, said, _)| !said.is_empty()).map(|(q, said, _)| json!({ "asked": q, "said": said })).collect(), "", &keep)
+            grown(v, "", vec![], "", nothing)
         }
         // What the people they showed it to say: which guesses are right is known from them at once, all else is worked in like an answer.
         "hear" => {

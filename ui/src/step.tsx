@@ -12,7 +12,7 @@ import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
 import { Fold } from "@/settings"
 import { play } from "@/sound"
-import { doing, failed, forward, give, given, onward, quick, run, set, useNow, type Job, type Kind } from "@/store"
+import { askOthers, doing, failed, forward, give, given, onward, quick, set, useNow, type Job, type Kind } from "@/store"
 import { Swap } from "@/swap"
 import { Steps } from "@/timeline"
 import { Tip, taken } from "@/tip"
@@ -97,7 +97,7 @@ function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask
   return (
     <div ref={here} role="group" aria-label={point ? "A guess" : "A question"} aria-live="polite" dir={side(point?.text ?? q)}>
       <Head sign={point ? <Petal i={KEYS.indexOf(point.part)} fill={fills(v.sheet)[KEYS.indexOf(point.part)]} /> : <CircleHelp />} name={point ? PARTS[point.part] : "A question for you"}>
-        {!point && !job && <Tip label="Ask me something else" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Ask me something else" onClick={() => { set({ step: null }); void run("ask") }}><RefreshCw /></Button></Tip>}
+        {!point && !job && <Tip label="Ask me something else" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Ask me something else" onClick={() => askOthers(all.map((a) => a.q))}><RefreshCw /></Button></Tip>}
         {at > 0 && <Tip label="The one before" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="The one before" onClick={() => { play("down"); set({ step: all[at - 1].q }) }}><ChevronLeft className="rtl:-scale-x-100" /></Button></Tip>}
         <span dir="ltr" className="flex shrink-0 tabular-nums"><Rolling n={at + 1} />&nbsp;of {all.length}</span>
       </Head>

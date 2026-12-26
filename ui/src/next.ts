@@ -42,12 +42,14 @@ export function news(idea: Idea, v: Version, of: (v: number) => All): Version | 
  */
 export function todo(idea: Idea, v: Version, of: (v: number) => All, step?: string | null, auto = false): Todo {
   if (!v.sheet) return { does: "read" }
+  const web = news(idea, v, of)
+  if (web && step === FOUND) return { does: "use" } // what they answered so far goes along
   const given = of(v.id), all = asks(v, given), left = all.filter(({ q }) => q !== step && !given[q]), from = all.findIndex(({ q }) => q === step)
   const next = left.find((a) => all.indexOf(a) > from) ?? left[0]
   if (next) return { does: "answer", q: next.q, left: left.filter((a) => !a.point === !next.point).length }
   if (answers(v, given).length) return { does: "work" }
   if (idea.heard?.length) return { does: "hear" }
-  if (news(idea, v, of)) return { does: step === FOUND || auto ? "use" : "found" }
+  if (web) return { does: auto ? "use" : "found" }
   const before = roots(idea, v), asked = before.filter((x) => x.questions).length + +(ASKED in given && !v.questions), lacks = fills(v.sheet).some((f) => f !== 1)
   if (lacks && !asked) return { does: "ask" }
   if (!research(idea, v) || before.filter((x) => x.research).length < 2 && idea.open.some((o) => o.how === "look up")) return { does: "look" }

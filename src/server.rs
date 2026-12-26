@@ -23,6 +23,8 @@ const TICK: Duration = Duration::from_millis(200);
 static DOOR: Door = Door::new(64, 32);
 /// How much is being worked on.
 static WORK: AtomicUsize = AtomicUsize::new(0);
+/// Two updates at once would write over each other, and the first to end would end the other half way.
+static UPDATE: Mutex<()> = Mutex::new(());
 
 /// What opens the page, on the idea behind the project in the folder `from` where there is one.
 pub fn link(port: u16, key: &str, from: &str) -> String {
@@ -82,19 +84,23 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
         }, 400),
         ("GET", ["update"]) => Answer::said(update::status(request.asks("fresh") == "1"), 400),
         // The answer goes out first: from then on the new one is here.
-        ("POST", ["update"]) => match if WORK.load(Ordering::Relaxed) > 0 { Err("The AI is at work: update once it is done".into()) } else { update::update() } {
-            Ok(new) => {
-                // What was begun meanwhile comes to its end first.
-                while WORK.load(Ordering::Relaxed) > 0 { thread::sleep(TICK) }
-                let port = stream.local_addr()?.port();
-                Answer::said(Ok(Value::Null), 400).send(stream, OURS)?;
-                update::becomes(&new, port);
-                return Ok(());
+        ("POST", ["update"]) => {
+            let _one = held(&UPDATE);
+            match if WORK.load(Ordering::Relaxed) > 0 { Err("The AI is at work: update once it is done".into()) } else { update::update() } {
+                Ok(new) => {
+                    // What was begun meanwhile comes to its end first.
+                    while WORK.load(Ordering::Relaxed) > 0 { thread::sleep(TICK) }
+                    let port = stream.local_addr()?.port();
+                    Answer::said(Ok(Value::Null), 400).send(stream, OURS)?;
+                    let _drawn = held(&local::DRAWS);
+                    update::becomes(&new, port);
+                    return Ok(());
+                }
+                Err(why) => Answer::said(Err(why), 400),
             }
-            Err(why) => Answer::said(Err(why), 400),
-        },
-        // Whatever it started ends with it.
-        ("POST", ["stop"]) => { Answer::said(Ok(Value::Null), 400).send(stream, OURS)?; exit(0) }
+        }
+        // Whatever it started ends with it. A PDF comes to its end first: what it was drawn from is taken away again.
+        ("POST", ["stop"]) => { Answer::said(Ok(Value::Null), 400).send(stream, OURS)?; let _drawn = held(&local::DRAWS); exit(0) }
         _ => nothing(),
     };
     answer.send(stream, OURS)

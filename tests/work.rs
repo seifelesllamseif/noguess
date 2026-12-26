@@ -31,6 +31,10 @@ fn each_kind_of_answer_goes_where_it_belongs() {
     let id = ours.create("تطبيق للطلبة");
     ours.work(&id, json!({ "do": "ask", "v": 1 }), json!({ "questions": [{ "q": "Who?", "options": ["Students"] }, { "q": " " }] })).unwrap();
     assert_eq!(ours.get(&id)["versions"][0]["questions"], json!([{ "q": "Who?", "options": ["Students"] }]));
+    // Asked for others, what they answered stays, and what is there is not to be asked again.
+    ours.work(&id, json!({ "do": "ask", "v": 1, "keep": ["Who?"] }), json!({ "questions": [{ "q": "Who?", "options": ["Nobody"] }, { "q": "Where?", "options": [] }] })).unwrap();
+    assert_eq!(ours.get(&id)["versions"][0]["questions"], json!([{ "q": "Who?", "options": ["Students"] }, { "q": "Where?", "options": [] }]));
+    assert!(ours.read("told").contains("do not ask them again:\n- Who?"));
     let given = json!({ "do": "answer", "v": 1, "answers": [{ "q": "Who?", "said": "Students" }, { "q": "Price?", "how": "suggest" }, { "q": "Where?", "how": "later" }, { "q": "Rivals?", "how": "look up" }] });
     let idea = ours.work(&id, given, json!({ "text": "الطلبة", "change": "c", "lang": "ar-EG", "points": [{ "part": "who", "text": "x", "basis": "said", "quote": "students" }, { "part": "why", "text": "y", "basis": "said", "quote": "Price" }] })).unwrap();
     assert_eq!(idea["open"], json!([{ "q": "Where?", "how": "later" }, { "q": "Rivals?", "how": "look up" }]));
@@ -38,8 +42,17 @@ fn each_kind_of_answer_goes_where_it_belongs() {
     assert_eq!((&made["text"], &made["title"], &idea["lang"]), (&json!("الطلبة"), &json!("c"), &json!("ar")), "no letter is lost on the way");
     assert_eq!(made["words"], json!([{ "said": "تطبيق للطلبة" }, { "asked": "Who?", "said": "Students" }]));
     assert_eq!(all(&made["sheet"]["points"], "basis"), ["said", "guess"], "a question is not the person's words");
+    // What was answered goes along with another change, and what was found takes back nothing the person said, whatever they answered.
+    let (when, reply) = (json!([{ "q": "When?", "said": "In May" }, { "q": "Rivals?", "how": "later" }]), json!({ "text": "t", "gone": [1], "points": [] }));
+    let along = ours.work(&id, json!({ "do": "say", "v": 2, "said": "for girls too", "answers": when }), reply.clone()).unwrap();
+    assert_eq!(along["versions"][2]["words"].as_array().unwrap()[2..], [json!({ "asked": "When?", "said": "In May" }), json!({ "said": "for girls too" })]);
+    assert_eq!((&along["open"][1], all(&along["versions"][2]["sheet"]["points"], "basis")), (&json!({ "q": "Rivals?", "how": "later" }), vec!["guess"]));
+    assert!(ours.read("told").contains("When?\n-> In May\nfor girls too"));
+    ours.change(&id, |idea| { idea["versions"][1]["research"] = json!({ "others": [], "support": [], "against": [], "answers": [], "gap": "" }) });
+    let found = ours.work(&id, json!({ "do": "use", "v": 2, "answers": when }), reply).unwrap();
+    assert_eq!((all(&found["versions"][3]["sheet"]["points"], "basis"), found["versions"][3]["words"].as_array().unwrap().len()), (vec!["said", "guess"], 3));
     let later = ours.act(&id, json!({ "do": "answer", "v": 2, "answers": [{ "q": "When?", "how": "later" }] })).unwrap();
-    assert_eq!(later["versions"].as_array().unwrap().len(), 2, "nothing known, nothing new");
+    assert_eq!(later["versions"].as_array().unwrap().len(), 4, "nothing known, nothing new");
     assert_eq!(ours.act(&id, json!({ "do": "answer", "v": 2, "answers": [{ "q": "When?" }] })).unwrap_err(), "Answer at least one first");
 }
 

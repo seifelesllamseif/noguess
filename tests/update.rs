@@ -6,6 +6,7 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::thread;
 
 /// GitHub: the latest is 9.9.9, and one that is not out yet is written ahead of it.
 const GITHUB: &str = r##"
@@ -58,8 +59,10 @@ fn the_page_puts_the_newest_in_the_place_of_this_one() {
     let new = ours.at.join("new");
     put(&new, &format!("#!/bin/sh\n[ \"$1\" = --version ] && echo 'noguess 9.9.9' || echo \"$$ $*\" > '{}'\n", ours.at.join("became").display()));
     fs::set_permissions(&new, fs::Permissions::from_mode(0o755)).unwrap();
-    ours.does("npm", &format!("echo \"$*\" > \"$HERE/npm\"; mv '{}' '{}'", new.display(), exe.display()));
-    ours.ask("POST /api/update", Some(json!({}))).unwrap();
+    // Two pages ask for it at once: npm would write over itself. One brings it, and the other has no answer from the one that is gone.
+    ours.does("npm", &format!("echo \"$*\" >> \"$HERE/npm\"; sleep 0.5; mv '{}' '{}'", new.display(), exe.display()));
+    let brought = thread::scope(|scope| [(), ()].map(|()| scope.spawn(|| ours.ask("POST /api/update", Some(json!({}))))).map(|page| page.join().is_ok_and(|said| said.is_ok())));
+    assert_eq!(brought.iter().filter(|one| **one).count(), 1);
     assert!(soon(|| !ours.read("became").trim().is_empty()), "the new one was not started: {}", ours.read("said"));
     assert_eq!(ours.read("npm").trim(), "install -g noguess-cli@latest");
     assert_eq!(ours.read("became").trim(), format!("{} --port {}", ours.it.id(), ours.port), "it is not in the same place");

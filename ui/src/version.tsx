@@ -13,7 +13,7 @@ import { Button } from "@/parts/button"
 import { usePrefs } from "@/prefs"
 import { play } from "@/sound"
 import { Step } from "@/step"
-import { GUEST, answer, begin, bringIn, choose, doing, failed, given, leaveStep, quick, run, set, show, take, takeBack, useKept, useLive, useNow, type Job } from "@/store"
+import { GUEST, answer, begin, bringIn, choose, doing, failed, given, leaveStep, quick, run, set, show, take, takeBack, useKept, useLine, useLive, useNow, type Job } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 
@@ -217,7 +217,7 @@ function Verdict({ right, said, by, quite, onRight, onQuite }: { right: boolean;
 /** A line, which opens where it stands to be put right, with its words in it, and folds back. After Pin UI's Edit Prompt (THIRD-PARTY.md). */
 function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: string; /** What the line says while nobody writes in it. */ plain: string; on: boolean; label: string; busy: boolean; onSend: (said: string) => Promise<boolean>; onAway: () => void }) {
   // Kept with its line: a new version that comes meanwhile does not take the words along.
-  const [draft, keep] = useKept<string | null>("line-" + plain, null), said = draft ?? text, same = !said.trim() || said.trim() === plain, opened = useRef(false), away = () => { keep(null); onAway() }
+  const [draft, keep] = useLine<string | null>(plain, null), said = draft ?? text, same = !said.trim() || said.trim() === plain, opened = useRef(false), away = () => { keep(null); onAway() }
   if (on) opened.current = true
   return (
     <div ref={grows} data-hit className={cn("relative -mx-3 -my-2 overflow-clip rounded-xl border border-transparent px-3 py-2 transition-[border-color,background-color,box-shadow] duration-200", on && "border-input bg-background shadow-sm has-[:focus-visible]:border-ring dark:bg-input/30")}>
@@ -252,7 +252,7 @@ export const Remark = ({ h }: { h: Heard }) => (
 )
 
 function Nothing({ part }: { part: Part }) {
-  const { job, idea, me } = useNow(), about = PARTS[part], [text, keep] = useKept("line-" + about, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === about) ?? []
+  const { job, idea, me } = useNow(), about = PARTS[part], [text, keep] = useLine(about, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === about) ?? []
   const send = () => void (GUEST ? answer(about, text.trim()).then(() => keep(null), (e: Error) => setWhy(e.message)) : run("answer", { answers: [{ q: about, said: text.trim() }] }).then((went) => went && keep(null)))
   return (
     <div className="grid gap-2">

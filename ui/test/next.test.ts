@@ -54,6 +54,7 @@ test("the AI asks, searches, and then it is up to the person", () => {
   const looked = v(2, 1, { sheet, research: found });
   assert.equal(does(of(asked, looked)), "found");
   assert.equal(does(of(asked, looked), done, FOUND), "use");
+  assert.equal(does(of(asked, looked), {}, FOUND), "use", "what is open is done first: a guess waits, and what was answered goes along");
   const used = { ...done, [FOUND]: { how: "right" as const } };
   assert.equal(does(of(asked, looked, v(3, 2, { sheet })), used), "ask");
   const again = v(3, 2, { sheet, questions: [{ q: "R", options: [] }] });

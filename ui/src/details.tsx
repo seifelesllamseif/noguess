@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/parts/dropdown-menu"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/parts/tabs"
 import { Segmented } from "@/settings"
-import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useKept, useNow, type Kind, type Tab } from "@/store"
+import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useLine, useNow, type Kind, type Tab } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 import { KEYS, Marked, Points, Remark, Said, Source, guesses, side } from "@/version"
@@ -92,7 +92,7 @@ function Compare({ idea, v }: { idea: Idea; v: Version }) {
 
 /** Something nobody knows yet: what the person says to it goes into the idea, and what a guest says waits for them. */
 function Ask({ q, label, note, drop }: { q: string; label: string; note?: ReactNode; drop?: boolean }) {
-  const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [text, keep] = useKept("line-" + q, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === q) ?? []
+  const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [text, keep] = useLine(q, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === q) ?? []
   const send = () => void (GUEST ? answer(q, text.trim()).then(() => { keep(null); setWriting(false) }, (e: Error) => setWhy(e.message)) : run("answer", { answers: [{ q, said: text.trim() }] }).then((went) => went && keep(null)))
   return (
     <section className="grid gap-2 py-5">

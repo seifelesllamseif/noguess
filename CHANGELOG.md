@@ -20,6 +20,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 - **A search takes back nothing you said.** Only your own new words replace a line that is yours. What was found stands beside it.
 - **What was left out is there to read.** After Work it in, Web begins with the finds your idea does not use, those that speak against it first.
 - **Your words are known as yours.** A line that stands on them says so whatever the AI called it, and keeps them with it. "A lot of my friends" no longer becomes "many people".
+- **Nothing you answered is left behind.** What you have answered so far goes into the next version whatever makes it, **Change it** or a direction too, and **Ask me something else** keeps it. What you write about one idea stays with that idea.
 - **You see what it takes.** Web says how many searches the last one made and how many tokens it took, and a version how many Claude used for it. A search is asked to stay within ten; two had made 16 and 18.
 - **What was found opens.** Each line under **Found** leads to what it counts, what speaks against the idea too, and **Search again** looks anew for an idea that has changed since.
 - **Unlink an idea from its project.** Build it has Unlink beside the project an idea was handed over to. Nothing in the project changes, and handing it over there again, or opening it from nomiss, links the two as they were.

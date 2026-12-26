@@ -86,7 +86,7 @@ pub fn read(v: &Value, found: Option<&Value>, on: &On) -> Result<Made, String> {
 }
 
 /// Rewrites the idea with something new in it.
-pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, on: &On) -> Result<Made, String> {
+pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, spoke: bool, on: &On) -> Result<Made, String> {
     let (all, had) = ([list(&v["words"]), &words].concat(), v["sheet"].is_object());
     let sheet = |more: &str| sheet(more, "the whole idea you wrote above");
     let shape = if had { format!("\"gone\": [numbers of the points that are not right any more and that no new one replaces],\n  {}", sheet("\"replaces\": the number of the point it takes the place of, or null, ")) } else { sheet("") };
@@ -95,13 +95,11 @@ pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, on:
     let (title, change, whole) = (text(&raw["title"]), text(&raw["change"]), text(&raw["text"]));
     if whole.is_empty() { return Err("The answer came back empty".into()) }
     let title = [title, change, "Changed"].into_iter().find(|s| !s.is_empty());
-    // Someone else's words are news, and still take back nothing that the person said.
-    let spoke = words.iter().any(|w| text(&w["by"]).is_empty());
     let sheet = mark(rework(points(v), &raw, &all, found, spoke), whole);
     Ok(Made { name: text(&raw["name"]).into(), lang: code(text(&raw["lang"]), false), it: json!({ "title": title, "change": change, "text": whole, "words": all, "sheet": sheet }) })
 }
 
-pub fn questions(v: &Value, found: Option<&Value>, open: &[Value], on: &On) -> Result<Value, String> {
+pub fn questions(v: &Value, found: Option<&Value>, open: &[Value], on: &On) -> Result<Vec<Value>, String> {
     let how = format!("{HOW}\n\nAsk the two to four questions whose answers would change the idea most. Start from the guesses. Each asks one thing, in words anyone understands, with two to four real answers to pick from. They can always say they do not know, so never offer that, \"it depends\" or \"other\".\n{{ \"questions\": [{{ \"q\": \"...\", \"options\": [\"...\", \"...\"] }}] }}");
     let (raw, _) = ask(&how, &data(v, list(&v["words"]), found, open), on, false)?;
     let asked = list(&raw["questions"]).iter().filter(|q| !text(&q["q"]).is_empty()).take(4);

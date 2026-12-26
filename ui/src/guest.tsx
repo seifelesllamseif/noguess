@@ -11,7 +11,7 @@ import { Speech } from "@/icons"
 import { fades, smooth } from "@/motion"
 import { Button } from "@/parts/button"
 import { Separator } from "@/parts/separator"
-import { answer, current, set, useKept, useNow } from "@/store"
+import { answer, current, set, useLine, useNow } from "@/store"
 import { Swap } from "@/swap"
 import { Quiet } from "@/tip"
 import { World, roomFor } from "@/world"
@@ -70,7 +70,7 @@ function Shown() {
 
 /** What a guest thinks of all of it, in their own words. */
 function Thought({ onSent }: { onSent: () => void }) {
-  const [text, keep] = useKept("thought", ""), [why, setWhy] = useState(""), [busy, setBusy] = useState(false), away = () => set({ card: null })
+  const [text, keep] = useLine("", ""), [why, setWhy] = useState(""), [busy, setBusy] = useState(false), away = () => set({ card: null })
   const send = () => { setBusy(true); setWhy(""); void answer("", text.trim()).then(() => { keep(null); onSent() }, (e: Error) => { setWhy(e.message); setBusy(false) }) }
   return (
     <Card escape label="What do you think?" icon={<Speech />} title="What do you think?" onClose={away}>

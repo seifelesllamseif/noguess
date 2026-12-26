@@ -193,7 +193,8 @@ export type Release = { version: string; date: string | null; says: string }
 export type Newest = { latest: string; newer: boolean; why: string | null; releases: Release[] }
 export const newest = (fresh = false) => call<Newest>("/api/update" + (fresh ? "?fresh=1" : ""))
 /** Puts the latest in the place of the noguess that runs, which goes on as that one a moment later. */
-export const update = () => call<null>("/api/update", {})
+/** Without an answer the new one has begun already: another page had asked for it too. */
+export const update = () => call<null>("/api/update", {}).catch((e: Error) => { if (e.message !== GONE) throw e })
 
 let stopping: AbortController | null = null
 /** What goes on by itself does not begin again right after that. */
@@ -201,17 +202,19 @@ export const stop = () => { setPref("auto", false); stopping?.abort() }
 const leaving = (e: BeforeUnloadEvent) => e.preventDefault()
 
 /** Has the AI do something with the version the person is at, one thing at a time. Says whether it worked. */
-export async function run(what: Work, more: { n?: number } & Record<string, unknown> = {}, on = now.idea, v = on?.current): Promise<boolean> {
+export async function run(what: Work, more: { n?: number; answers?: ReturnType<typeof answers> } & Record<string, unknown> = {}, on = now.idea, v = on?.current): Promise<boolean> {
   if (!on || !v || now.job) return false
   const mine = stopping = new AbortController(), again = () => void run(what, more, on, v)
+  // What they answered goes along with whatever makes a new version: it would stay behind with this one.
+  const own = more.answers ?? [], told = grows(what) ? answers(version(on, v), given({ ...now, idea: on }, v)).filter(({ q }) => !own.some((a) => a.q === q)) : []
   was = "", nth = 0
   see(NONE)
   // What it asks or looks for has the card to itself, where the person is at nothing else.
   set({ job: { what, since: Date.now(), idea: on, v, n: more.n }, card: null, wrong: null, news: null, tab: null, ...(grows(what) ? { part: null, step: null } : (what === "ask" || what === "look") && !now.step && !now.part && { step: WORK }) })
   addEventListener("beforeunload", leaving) // a page that goes away takes the work with it
   try {
-    const idea = await call<Idea>(`/api/ideas/${on.id}`, { do: what, v, ...more }, mine.signal)
-    if (now.idea?.id === on.id) set({ job: null, idea, ...(grows(what) ? idea.current !== v && { part: null, step: null, ahead: [], fresh: idea.current } : now.step === WORK && { step: what === "ask" ? current(idea)?.questions?.[0]?.q ?? null : FOUND }) })
+    const idea = await call<Idea>(`/api/ideas/${on.id}`, { do: what, v, ...more, ...(told.length && { answers: [...told, ...own] }) }, mine.signal)
+    if (now.idea?.id === on.id) set({ job: null, idea, ...(grows(what) ? idea.current !== v && { part: null, step: null, ahead: [], fresh: idea.current } : now.step === WORK && { step: what === "ask" ? unasked(current(idea))?.q ?? null : FOUND }) })
     else set({ job: null, news: { id: on.id, name: idea.name, what: DOING[what][1] } })
     tell(what === "ask" ? "asks" : "done", idea.name, DOING[what][1])
     void refresh()
@@ -272,17 +275,23 @@ export function onward() {
 }
 /** Closes the step: it does not come back by itself. */
 export const leaveStep = () => { play("down"); set({ step: null, held: at() }) }
+/** Closes what went wrong. What the AI failed at would fail once more: it does not begin again by itself. */
+export const leaveWrong = () => set({ wrong: null, ...(now.wrong?.again && { held: at() }) })
 /** Put away: nothing goes on there by itself. */
 export const isAway = (idea: Idea | null) => idea?.state === "parked" || idea?.state === "dropped"
 /** Whether it goes on by itself where the person is: they are at nothing else, and did not close it here. */
 export const goesOn = ({ card, part, tab, building, wrong, held, step, idea } = now) => !isAway(idea) && !card && !part && !tab && !building && !wrong && (!step || step === FOUND) && held !== at(idea?.current, idea)
 /** The AI is at the idea on the screen, or about to go on with it by itself: it is not handed over meanwhile, nor put away. */
 export const atWork = (of = now) => of.job ? of.job.idea.id === of.idea?.id : readPrefs().auto && goesOn(of) && isAI(next(of)?.does ?? "build")
+/** The question of a version to go to: the first without an answer. */
+const unasked = (v?: Version) => v?.questions?.find(({ q }) => !given()[q]) ?? v?.questions?.[0]
 /** The questions there are for them, or has the AI ask. */
 export function ask() {
-  const all = current()?.questions
-  if (all?.length) set({ card: null, part: null, wrong: null, step: (all.find(({ q }) => !given()[q]) ?? all[0]).q }); else void run("ask")
+  const one = unasked(current())
+  if (one) set({ card: null, part: null, wrong: null, step: one.q }); else void run("ask")
 }
+/** Others in the place of those they did not answer. */
+export const askOthers = (all: string[]) => { const had = given(); set({ step: null }); void run("ask", { keep: all.filter((q) => had[q] && had[q].how !== "skip") }) }
 
 /** An idea as it came back, unless that was overtaken: by a new version, or by the next click. */
 const took = (idea: Idea) => { if (now.idea?.id === idea.id && idea.versions.length >= now.idea.versions.length) set({ idea: { ...idea, current: now.idea.current } }) }
@@ -415,3 +424,5 @@ export function useKept<T>(name: string, first: T) {
   const [value, setValue] = useState<T>(() => { try { return JSON.parse(kept("sessionStorage", key)!) ?? first } catch { return first } })
   return [value, (next: T | null) => { keep("sessionStorage", key, next === null ? null : JSON.stringify(next)); setValue(next ?? first) }] as const
 }
+/** The same for what they write about one line of the idea on the screen: another idea can have the same line. */
+export const useLine = <T,>(line: string, first: T) => useKept(`line-${now.idea!.id} ${line}`, first)

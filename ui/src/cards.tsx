@@ -8,7 +8,7 @@ import { swaps } from "@/motion"
 import { WORK } from "@/next"
 import { Choice, type Option } from "@/options"
 import { Button, buttonVariants } from "@/parts/button"
-import { current, grows, run, set, show, useKept, useNow } from "@/store"
+import { current, grows, leaveWrong, run, set, show, useKept, useNow } from "@/store"
 import { play } from "@/sound"
 import { Strip } from "@/timeline"
 import { KEYS } from "@/version"
@@ -21,7 +21,7 @@ const head = (does: string, v: Version) => <span className="flex gap-1"><span cl
 export function Above({ options, back, forth }: { options: Option[]; back?: (() => void) | null; forth?: (() => void) | null }) {
   const { idea, job, card, step, part, wrong, news } = useNow(), v = current(idea)
   if (wrong) return (
-    <Card label="It did not work" icon={<CircleAlert className="text-warning" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{wrong.why}</span>} onClose={() => set({ wrong: null })}>
+    <Card label="It did not work" icon={<CircleAlert className="text-warning" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{wrong.why}</span>} onClose={leaveWrong}>
       {wrong.again && <Foot><span className="ms-auto" />
         {wrong.why === NO_CLAUDE && <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "px-3.5")}>Get it</a>}
         <Button size="lg" onClick={wrong.again} className="px-3.5"><RefreshCw />Try again</Button>

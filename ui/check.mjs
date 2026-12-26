@@ -474,12 +474,20 @@ async function kept() {
   await page.keyboard.press("Escape");
   // An answer that was picked too.
   await button(page, "Back to the version before").click();
+  await rewrite(page, "kept", (v) => { if (v.id === 1) v.questions[0].q = "Who has the key?"; });
   await more(page, "Ask me");
   await sleep(350);
   await page.keyboard.press("1");
   await page.getByText("What may it cost?").waitFor();
   await page.reload();
   await more(page, "Ask me");
+  await page.getByText("What may it cost?").waitFor();
+  // Others in the place of that one: what was answered stays, and goes in with the rest.
+  await button(page, "Ask me something else").click();
+  await page.locator(".node [role=group]").getByRole("heading", { name: "Who holds the list?" }).waitFor();
+  assert.deepEqual(saved("kept").versions[0].questions.map(({ q }) => q), ["Who has the key?", "Who holds the list?", "What may it cost?"]);
+  await sleep(350);
+  await page.keyboard.press("2");
   await page.getByText("What may it cost?").waitFor();
   await sleep(350);
   await page.keyboard.press("2");
@@ -489,7 +497,22 @@ async function kept() {
   await page.keyboard.down("Space"); await sleep(700); await page.keyboard.up("Space");
   await page.getByRole("group", { name: "Version 6, Only tools" }).waitFor();
   const { versions } = JSON.parse(readFileSync(join(temp, "kept.json"), "utf8"));
-  assert.deepEqual(versions.at(-1).words.slice(-2), [{ asked: "Who holds the list?", said: "The landlord" }, { asked: "What may it cost?", said: "A little" }]);
+  assert.deepEqual(versions.at(-1).words.slice(-3), [{ asked: "Who has the key?", said: "The landlord" }, { asked: "Who holds the list?", said: "A neighbour" }, { asked: "What may it cost?", said: "A little" }]);
+  // What is written about a part belongs to that idea, though each has the same parts.
+  const part = page.getByLabel("What must be true, in your own words"), to = async (id) => { idea(id); await page.goto(`${address}#${id}`); await page.getByRole("group", { name: "Version 1, First thought" }).waitFor(); await still(page); await button(page, "What must be true").click(); await part.waitFor(); };
+  await to("this-one");
+  await part.fill("The landlord agrees");
+  await to("that-one");
+  assert.equal(await part.inputValue(), "", "what was written about one idea is in another");
+  await to("this-one");
+  assert.equal(await part.inputValue(), "The landlord agrees");
+  // What was answered so far goes along with any other change: it is not left behind with this version.
+  await page.keyboard.press("Escape");
+  await more(page, "Ask me"); await sleep(350); await page.keyboard.press("1"); await page.getByText("What may it cost?").waitFor(); await button(page, "Close").click();
+  await change("Tools only.");
+  await page.keyboard.press("Enter");
+  await page.getByRole("group", { name: "Version 5, Only tools" }).waitFor();
+  assert.deepEqual(saved("this-one").versions.at(-1).words.slice(-2), [{ asked: "Who holds the list?", said: "The landlord" }, { said: "Tools only." }]);
 }
 
 /** Versions branch, and every way back to one goes there; what is on the screen stays where it was. */
@@ -1427,6 +1450,16 @@ async function going_on() {
   await sleep(2000);
   assert.equal(await page.getByRole("dialog").count(), 0, "it hands over by itself");
   assert.ok(saved("alone").versions.length <= 8, "it goes round and round");
+  // What fails is not begun again by itself once that is closed, only by whoever presses.
+  const bad = await open("fails"), tries = [], closes = bad.getByRole("region", { name: "It did not work" }).getByRole("button", { name: "Close" });
+  bad.on("request", (r) => { if (r.method() === "POST") tries.push(r.url()); });
+  await rewrite(bad, "fails", (v) => { v.text += " BREAK"; delete v.sheet; });
+  await bad.getByRole("switch", { name: "Auto" }).click();
+  await closes.click();
+  await sleep(2500);
+  assert.equal(tries.length, 1, "it fails again and again");
+  await bad.keyboard.press("Space");
+  await closes.waitFor();
 }
 
 /** A project comes in from its nomiss map, and goes back into it: no AI is asked, a guess stays one, and nothing there is written over. */
