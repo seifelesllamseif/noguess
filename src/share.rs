@@ -218,14 +218,15 @@ fn join(body: &Value, link: &str) -> Result<Answer, String> {
 
 /// A name as people have them. What cannot be seen in one would make it look like somebody else's.
 fn named(name: &str) -> Option<String> {
-    let name = flat(name);
+    // Signs that join letters, keep them apart or pick how one looks are in names as Persian, Sinhala or Japanese is typed: the name is read without them.
+    let name = flat(&name.replace(|c| matches!(c, '\u{200c}' | '\u{200d}' | '\u{180b}'..='\u{180f}' | '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}'), ""));
     let fine = |c: char| match c {
         '\0'..='\x7f' => c.is_ascii_alphanumeric() || " '._-".contains(c),
         '’' | '·' | 'ª' | 'º' => true,
         // Signs, blanks, and what shows nothing or turns the words around it.
         '\u{80}'..='\u{bf}' | '×' | '÷' | '\u{2000}'..='\u{2bff}' | '\u{3000}'..='\u{3004}' | '\u{3008}'..='\u{3020}' | '\u{fe00}'..='\u{fe6f}' | '\u{e000}'..='\u{f8ff}' => false,
         '\u{34f}' | '\u{600}'..='\u{605}' | '\u{70f}' | '\u{890}' | '\u{891}' | '\u{8e2}' | '\u{17b4}' | '\u{17b5}' | '\u{110bd}' | '\u{110cd}' | '\u{13430}'..='\u{1343f}' | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' => false,
-        '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180b}'..='\u{180f}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{ffff}' | '\u{1f000}'..='\u{1faff}' | '\u{e0000}'.. => false,
+        '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{ffff}' | '\u{1f000}'..='\u{1faff}' | '\u{e0000}'.. => false,
         _ => !c.is_whitespace() && !c.is_control(),
     };
     (name.chars().count() <= 40 && name.chars().all(fine) && name.chars().any(char::is_alphanumeric)).then_some(name)
@@ -294,6 +295,7 @@ mod tests {
     #[test]
     fn a_name_is_as_people_have_them() {
         for name in ["Lena", " Lena  H ", "O’Brien-Smith Jr.", "محمد أحمد", "प्रिया", "สมศักดิ์", "Adébáyọ̀", "李雷", "Zoë_2", "Mª Carmen", "José Mª"] { assert_eq!(named(name), Some(flat(name)), "{name}") }
-        for name in ["", " ", "<b>", "a\u{200d}b", "\u{202e}anel", " . ", "\u{3164}", "👍 yes", "a\u{fe0f}", "a\nb,c", "Sara\u{34f}", "Sara\u{180b}", "Sara\u{1d173}", &"x".repeat(41)] { assert_eq!(named(name), None, "{name:?}") }
+        for name in ["Ali\u{200c}reza", "\u{200d}Alireza", "Alireza\u{fe0f} ", "Alireza\u{180b}", "Alireza\u{e0100}"] { assert_eq!(named(name).as_deref(), Some("Alireza"), "{name:?}") }
+        for name in ["", " ", "<b>", "\u{200d}", "\u{202e}anel", " . ", "\u{3164}", "👍 yes", "a\nb,c", "Sara\u{34f}", "Sara\u{1d173}", &"x".repeat(41)] { assert_eq!(named(name), None, "{name:?}") }
     }
 }

@@ -156,10 +156,10 @@ fn whoever_has_the_link_says_a_name_first_one_that_nobody_else_there_has() {
     let said = door(&ours, "GET /data", &link, Value::Null);
     assert_eq!((said.code, said.json()), (401, json!({ "error": "What is your name?", "name": "Lend tools" })), "all they know of it is what it is called");
     assert_eq!(door(&ours, "POST /answer", &link, json!({ "about": "", "said": "x" })).code, 401);
-    for name in ["", "<b>", "a\u{200d}b", " . ", &"x".repeat(41)] { assert_eq!(signs(&ours, &link, name, Value::Null).unwrap_err(), "Use a name of up to 40 letters", "{name}") }
+    for name in ["", "<b>", "\u{200d}", " . ", &"x".repeat(41)] { assert_eq!(signs(&ours, &link, name, Value::Null).unwrap_err(), "Use a name of up to 40 letters", "{name}") }
     let lena = signs(&ours, &link, " Lena  H ", "https://evil.example/x.png".into()).unwrap();
     assert_eq!(data(&ours, &lena)["me"], json!({ "name": "Lena H", "answers": true }), "a picture from anywhere is none");
-    for name in ["lena h", "LENA H", "Léna H"] { assert_eq!(signs(&ours, &link, name, Value::Null).unwrap_err(), "Someone here has that name", "{name}") }
+    for name in ["lena h", "LENA H", "Léna H", "Le\u{200d}na H"] { assert_eq!(signs(&ours, &link, name, Value::Null).unwrap_err(), "Someone here has that name", "{name}") }
     assert_eq!(around(&ours, &id)["people"], json!([{ "name": "Lena H", "answers": true, "here": true }]));
     let told = around(&ours, &id).to_string();
     assert!(![&link, &lena].iter().any(|key| told.contains(*key)), "any program on this computer can read that, and could come in by it");

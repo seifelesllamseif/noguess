@@ -26,7 +26,7 @@ export function Build({ onPdf }: { onPdf: () => void }) {
   if (building) last.current = building
   return (
     <Dialog open={!!building && !!v} onOpenChange={(open) => !open && set({ building: null })}>
-      <DialogContent aria-describedby={undefined} className="block max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-2 sm:max-w-2xl">{idea && v && last.current && <div ref={grows} className="relative overflow-clip"><Ways idea={idea} v={v} spot={last.current} onPdf={onPdf} /></div>}</DialogContent>
+      <DialogContent aria-describedby={undefined} className="block rounded-2xl p-2 sm:max-w-2xl">{idea && v && last.current && <div ref={grows} className="relative overflow-clip"><Ways idea={idea} v={v} spot={last.current} onPdf={onPdf} /></div>}</DialogContent>
     </Dialog>
   )
 }

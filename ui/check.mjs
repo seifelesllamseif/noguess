@@ -893,6 +893,11 @@ async function saving() {
 async function naming() {
   const page = await open("naming"), dialog = page.getByRole("dialog"), list = dialog.getByRole("listbox"), on = () => list.getByRole("option", { selected: true }), more = async () => { await dialog.getByRole("radio", { name: "Other…" }).click(); await list.waitFor(); };
   await button(page, "Export").click(); await page.getByRole("menuitem", { name: "More options…" }).click();
+  // On a phone held sideways the window keeps to the screen, and scrolls to what it has no room for.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(() => { const { top, bottom } = document.querySelector("[role=dialog]").getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; });
+  await dialog.getByRole("button", { name: "Close" }).hover({ timeout: 3000 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await more();
   assert.ok(await list.getByRole("option").count() > 50);
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Which language?");
