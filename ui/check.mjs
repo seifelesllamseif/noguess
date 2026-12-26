@@ -2058,7 +2058,8 @@ async function counting() {
   await until(() => number("homes in the building").every((n) => n.high === 90 && n.low === 90 && n.basis === "said"), "both ends in one place are not one number");
   await row(/homes in the building/).first().getByText("Known: ").waitFor({ state: "attached" });
   assert.deepEqual(now().words.at(-1), { asked: "homes in the building", said: "90", counted: true }); await right("known");
-  // From there both ways lead apart again.
+  // From there both ways lead apart again. Firefox sets what was pulled once more right after the hand let go of it.
+  await page.evaluate(() => addEventListener("pointerup", ({ target }) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(target, 70); target.dispatchEvent(new Event("input", { bubbles: true })); }, { once: true }));
   await pull(90, 70); await until(() => number("homes in the building").every((n) => n.low === 70 && n.high === 90 && n.basis === "guess"), "it cannot be pulled apart");
   assert.deepEqual(now().words.filter((w) => w.counted).map((w) => w.said), ["70 to 90"], "it is known still"); await right("apart");
   // With the keys it goes in small steps, and what is written is taken as someone writes it. What is no number changes nothing.

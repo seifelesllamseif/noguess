@@ -36,7 +36,8 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
         <Tip label="Count it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Count it again" disabled={!!job} onClick={() => void run("count")}><RefreshCw /></Button></Tip>
       </Head>
       <h2 className={BIG}>{sum.title}</h2>
-      <div className="printer" onPointerUp={lets} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
+      {/* Firefox sets what was pulled once more right after the hand let go of it. */}
+      <div className="printer" onPointerUp={() => setTimeout(lets)} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
         <div className="slip">
           {sum.lines.map((row, i) => (
             <div key={i} role="group" aria-label={row.name}>
@@ -94,7 +95,7 @@ function Pull({ n, was, pays, onPull, onWrite }: { n: Count; was: Count; pays?: 
     onPull(end === "low" ? [to, Math.max(to, n.high)] : [Math.min(Math.max(to, step), n.low), Math.max(to, step)])
   }
   const end = (which: "low" | "high", name: string) => <input type="range" min={0} max={top} step={step} value={n[which]} aria-label={`${name}, ${n.name}`} aria-valuetext={much({ low: n[which], high: n[which], percent: n.percent })} onChange={pull(which)}
-    onPointerDown={() => { held.current = n.low === n.high ? "either" : which }} onPointerUp={() => { held.current = undefined }} onPointerCancel={() => { held.current = undefined }} />
+    onPointerDown={() => { held.current = n.low === n.high ? "either" : which }} onKeyDown={() => { held.current = undefined }} />
   return (
     <div className="grid gap-2 px-2 pt-1 pb-3">
       <div dir="ltr" className="ends" data-one={n.low === n.high || undefined} style={{ "--a": n.low / top, "--b": n.high / top } as React.CSSProperties}>
@@ -115,6 +116,8 @@ function Pull({ n, was, pays, onPull, onWrite }: { n: Count; was: Count; pays?: 
 function Written({ n, onWrite }: { n: Count; onWrite: (to: Ends) => void }) {
   const [text, setText] = useState<string>(), done = () => { const to = text === undefined ? undefined : read(text, n.percent); setText(undefined); if (to) onWrite(to) }
   return <input dir="ltr" aria-label={`How much, ${n.name}`} value={text ?? much(n)} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onBlur={done} autoComplete="off"
+    // Safari would put the caret between the old digits as one lets go.
+    onMouseDown={(e) => { if (e.currentTarget !== document.activeElement) { e.preventDefault(); e.currentTarget.focus() } }}
     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.stopPropagation(); setText(undefined) } }}
     className="h-7 max-w-full min-w-14 rounded-md border border-input bg-background px-2 text-center font-medium tabular-nums outline-none field-sizing-content focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:text-base dark:bg-input/30" />
 }
