@@ -48,7 +48,8 @@ it found. The card shows one at a time.
 - **1**, **2** and **3** pick an answer, and Enter calls a guess right.
 - **I don't know** is an answer too: the AI takes the likeliest one as a guess and looks for
   it with the next web search.
-- Space goes past what you leave open. A guess you pass by stays one.
+- **Skip** leaves it open, and a guess you skip stays one. Hold Space for a moment and you see
+  Skip fill up; a tap skips nothing.
 - Escape closes what is open, and it stays closed until you press Space again.
 
 Turn on **Auto** and the AI goes on by itself, and waits where only you can answer. It asks

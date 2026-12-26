@@ -4,17 +4,19 @@ import { research } from "@/idea"
 import { Flower } from "@/flower"
 import { mascot } from "@/mascot"
 import { still, swaps } from "@/motion"
-import { FOUND, says } from "@/next"
+import { FOUND, WORK, says, skips } from "@/next"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
 import { setPref, usePrefs } from "@/prefs"
 import { Switch } from "@/settings"
 import { play } from "@/sound"
-import { current, forward, goesOn, isAway, justCame, next, run, set, useNow, waits } from "@/store"
+import { current, forward, given, goesOn, isAway, justCame, next, run, set, useNow, waits } from "@/store"
 import { Tip, taken } from "@/tip"
 
 /** How long it waits before it goes on by itself: long enough to do something else instead, and longer where there is something new to see. And until he shows where it goes on. */
 const SOON = 1400, LOOK = 6000, IDLE = 2600
+/** How long Space is kept pressed to skip something, and how often that clicks. As long as in `.holds`. */
+const HOLD = 460, NOTCHES = 4
 
 /** Whether the person goes from one thing to the next with Tab: Space presses what they are at then. */
 let tabs = false
@@ -26,10 +28,15 @@ const elsewhere = () => tabs || !!document.querySelector("[role=dialog], [role=m
 /** He says it with words once: from then on he only points. */
 let told = false
 
-/** The one button for whatever comes next, always in the same place. Space presses it from anywhere, and where the person wants that it goes on by itself. */
+/** The one button for whatever comes next, always in the same place. Space presses it from anywhere, and where the person wants that it goes on by itself.
+ *  What they are asked is not skipped by a tap: Space is held for a moment, and what fills meanwhile is what is chosen. */
 export function Next() {
-  const now = useNow(), { auto } = usePrefs(), { idea, job, step, fresh, card, part, tab, building } = now, v = current(idea), to = next(now), busy = !to || waits(to, now)
-  const button = useRef<HTMLButtonElement>(null), what = JSON.stringify([idea?.id, v?.id, step, to]), label = busy ? "Working" : says(to, step)
+  const now = useNow(), { auto } = usePrefs(), { idea, job, step, fresh, card, part, tab, building, wrong, news } = now, v = current(idea), to = next(now), mine = step ? given(now)[step] : undefined
+  // As it came up: the word on the button stays while one sees what was picked.
+  const asked = useRef({ step, was: mine })
+  if (asked.current.step !== step) asked.current = { step, was: mine }
+  const skip = !!step && step !== FOUND && step !== WORK && skips(asked.current.was, mine), busy = !to || !skip && waits(to, now)
+  const button = useRef<HTMLButtonElement>(null), what = JSON.stringify([idea?.id, v?.id, step, to]), label = busy ? "Working" : says(to, step, skip)
 
   const itself = auto && !busy && to.does !== "build" && goesOn(now), long = step === FOUND || fresh === v?.id ? LOOK : SOON
   useEffect(() => {
@@ -44,7 +51,7 @@ export function Next() {
   useEffect(() => { if (looks) void run("look") }, [looks])
 
   // Where nothing opens by itself, he comes over once and shows where it goes on.
-  const done = useRef(new Set<string>()), here = `${idea?.id} ${v?.id} ${to?.does}`, idle = !busy && !auto && !step && !card && !part && !tab && !building
+  const done = useRef(new Set<string>()), here = `${idea?.id} ${v?.id} ${to?.does}`, idle = !busy && !auto && !step && !card && !part && !tab && !building && !wrong && !news
   useEffect(() => {
     if (!idle || done.current.has(here)) return
     const t = setTimeout(() => {
@@ -57,32 +64,56 @@ export function Next() {
     return () => { clearTimeout(t); mascot.returns() }
   }, [idle, here])
 
-  const press = useRef(() => {})
-  press.current = () => {
-    if (busy) return
-    play("tap")
-    if (!still()) button.current!.animate({ scale: ["1", "0.96", "1"] }, { duration: 180, easing: "ease-out" })
-    forward()
+  // On a card that says what going on means there, it presses that: one sees what was chosen.
+  const chosen = () => document.querySelector<HTMLElement>("[data-next]"), go = () => { const row = chosen(); if (row) row.click(); else forward() }
+  const press = useRef(() => {}), held = useRef<{ t: number; all: HTMLElement[] }>(null)
+  const lets = (go?: () => void) => {
+    if (!held.current) return
+    clearInterval(held.current.t)
+    for (const el of held.current.all) delete el.dataset.holds
+    held.current = null
+    if (go) go(); else play("down")
   }
+  press.current = () => {
+    if (busy || held.current || !skip && justCame()) return
+    const goes = () => {
+      play("tap")
+      if (!still()) button.current!.animate({ scale: ["1", "0.96", "1"] }, { duration: 180, easing: "ease-out" })
+      go()
+    }, row = chosen()
+    if (!skip || !row) return goes()
+    let n = 0
+    held.current = { all: [button.current!, row], t: window.setInterval(() => { if (++n < NOTCHES) play("tick", n * 3); else lets(goes) }, HOLD / NOTCHES) }
+    for (const el of held.current.all) el.dataset.holds = ""
+    play("tick")
+  }
+  // What was being skipped is not there any more.
+  useEffect(() => () => lets(() => {}), [step])
   useEffect(() => {
     let last = 0
     const key = (e: KeyboardEvent) => {
+      if (e.type === "keyup" ? e.code === "Space" : e.code !== "Space") lets()
       if (e.code !== "Space" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || taken(e) || tabs && document.activeElement?.closest("button, a, summary, [tabindex='0']")) return
       // What was pressed with the pointer has the focus still, and would be pressed again as the key comes up.
       e.preventDefault()
-      if (e.type === "keyup" || e.repeat || performance.now() - last < 160 || justCame()) return
+      if (e.type === "keyup" || e.repeat || performance.now() - last < 160) return
       last = performance.now()
       press.current()
     }
+    // Who does something else meanwhile, or is gone, has let go of it.
+    const other = () => lets()
     addEventListener("keydown", key)
     addEventListener("keyup", key)
-    return () => { removeEventListener("keydown", key); removeEventListener("keyup", key) }
+    addEventListener("pointerdown", other, true)
+    addEventListener("blur", other)
+    return () => { removeEventListener("keydown", key); removeEventListener("keyup", key); removeEventListener("pointerdown", other, true); removeEventListener("blur", other) }
   }, [])
   return (
-    <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && forward()} className="relative w-46 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
+    <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && go()} className="relative w-46 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
+      <span aria-hidden className="holds" />
       {itself && <span key={what} aria-hidden style={{ animationDuration: `${long}ms` }} className="fills absolute inset-0 bg-primary-foreground/20" />}
       <span key={label} ref={swaps} className="relative flex items-center gap-2">
-        {busy && <Flower fills={[0, 0, 0, 0, 0, 0]} working className="size-4" />}{label}{!busy && <Kbd className="bg-primary-foreground/15 text-[11px] text-primary-foreground pointer-coarse:hidden">Space</Kbd>}
+        {busy && <Flower fills={[0, 0, 0, 0, 0, 0]} working className="size-4" />}{label}{!busy && <Kbd className="bg-primary-foreground/15 text-[11px] text-primary-foreground pointer-coarse:hidden">{skip ? "Hold Space" : "Space"}</Kbd>}
       </span>
     </Button>
   )

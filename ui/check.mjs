@@ -478,8 +478,8 @@ async function kept() {
   await page.keyboard.press("2");
   // The guess is left open, and all else is worked in.
   await page.getByRole("group", { name: "A guess" }).waitFor();
-  await sleep(1000);
-  await page.keyboard.press("Space");
+  await sleep(400);
+  await page.keyboard.down("Space"); await sleep(700); await page.keyboard.up("Space");
   await page.getByRole("group", { name: "Version 6, Only tools" }).waitFor();
   const { versions } = JSON.parse(readFileSync(join(temp, "kept.json"), "utf8"));
   assert.deepEqual(versions.at(-1).words.slice(-2), [{ asked: "Who holds the list?", said: "The landlord" }, { asked: "What may it cost?", said: "A little" }]);
@@ -1130,7 +1130,9 @@ async function helping() {
   await is("points"); await is("search");
   await button(page, "Stop").click(); await is("");
   await rewrite(page, "helping", (v) => { v.text = v.text.replace("SLOWLY", "BREAK"); });
-  await more(page, "Directions"); await is("oops");
+  await Promise.all([is("oops"), more(page, "Directions")]);
+  // Nor does he leave it to show the way on: what did not work is what they are at now.
+  await sleep(2800); assert.notEqual(await page.locator(".mascot").getAttribute("data-does"), "points", "he shows the way on over what went wrong");
   // Who wants nothing to move sees the same in his face, and nothing runs.
   const calm = await open("calm", { reducedMotion: "reduce" });
   await is("", calm); await sleep(2500); await is("", calm);
@@ -1239,29 +1241,45 @@ async function updating() {
   assert.equal(await hold.count(), 0);
 }
 
-/** One thing after the other: Space is the way on from anywhere, a number answers, and what is left goes to the AI. */
+/** One thing after the other: Space is the way on from anywhere, a number answers, and what is left goes to the AI. What is asked is not skipped by a tap. */
 async function stepping() {
   const page = await open("stepping"), step = page.locator(".node [role=group]"), asked = (text) => step.getByRole("heading", { name: text }).waitFor();
+  const skip = step.getByRole("button", { name: "Skip" }), next = page.locator(TOOLS).getByRole("button").nth(1), says = async (what) => assert.match(await next.innerText(), what);
+  /** Keeps Space pressed so long. */
+  const hold = async (ms) => { await page.keyboard.down("Space"); await sleep(ms); await page.keyboard.up("Space"); };
   await page.keyboard.press("Space");
   await asked("Asking is quicker, and less awkward.");
   await sleep(400);
   await page.keyboard.press("1");
   await asked("Who holds the list?");
   assert.equal(saved("stepping").versions[0].sheet.points[3].basis, "said", "what was called right is a guess still");
-  // One press is one step, however long it is held, and whoever is quick goes past nothing they did not see.
-  await page.keyboard.press("Space");
+  // A tap skips nothing, nor does who lets go too soon or does something else meanwhile.
+  await still(page); await says(/^Skip\s*Hold Space$/);
+  for (const ms of [0, 0, 0, 250]) { await hold(ms); await sleep(120); }
+  await page.keyboard.down("Space"); await sleep(200); await page.mouse.click(1000, 780); await sleep(600); await page.keyboard.up("Space");
+  await page.keyboard.down("Space"); await sleep(200); await page.evaluate(() => dispatchEvent(new Event("blur"))); await sleep(600); await page.keyboard.up("Space");
   await sleep(300);
   await asked("Who holds the list?");
-  await sleep(900);
-  await page.keyboard.down("Space"); for (let i = 0; i < 5; i++) await page.keyboard.down("Space"); await page.keyboard.up("Space");
+  assert.deepEqual([await skip.getAttribute("aria-pressed"), await page.locator("[data-holds]").count()], ["false", 0], "it is skipped by a tap");
+  // Held, that row and the button fill up, it is ticked, and then it goes on: by one, however long it is held.
+  await page.keyboard.down("Space");
+  await page.locator("[data-next][data-holds]").waitFor(); await next.and(page.locator("[data-holds]")).waitFor();
+  if (process.env.SHOTS) { await sleep(230); await page.screenshot({ path: join(process.env.SHOTS, "skips.png") }); }
+  await step.locator("[data-next][aria-pressed=true]").waitFor();
   await asked("What may it cost?");
-  await sleep(500);
+  for (let i = 0; i < 5; i++) { await page.keyboard.down("Space"); await sleep(60); }
+  await sleep(600);
+  await page.keyboard.up("Space");
   await asked("What may it cost?");
-  // In a field it is a space.
+  await button(page, "The one before").click(); await asked("Who holds the list?");
+  assert.equal(await skip.getAttribute("aria-pressed"), "true", "one does not see that it was skipped");
+  await hold(700); await asked("What may it cost?"); await still(page);
+  // In a field it is a space, and what is written there is no skipping.
   await page.keyboard.press("3");
   await page.getByLabel("In your own words").waitFor();
   await page.keyboard.type("As much as a coffee");
   assert.equal(await page.getByLabel("In your own words").inputValue(), "As much as a coffee");
+  await still(page); await says(/^Work it in\s*Space$/);
   // Closed, it stays closed, and what was written is there again.
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   await step.waitFor({ state: "detached" });

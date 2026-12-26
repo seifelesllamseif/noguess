@@ -394,6 +394,11 @@ button:has(> .rays) { position: relative; }
 .fills { transform-origin: 0; animation: fills linear both; }
 @keyframes fills { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .fills { display: none; } }
+/* It fills for as long as Space is held, and falls back where one lets go before it is full. */
+.holds { position: absolute; inset: 0; overflow: clip; border-radius: inherit; pointer-events: none; }
+.holds::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0.2; transform: scaleX(0); transform-origin: 0; transition: transform 200ms ease-out; }
+.holds:dir(rtl)::before { transform-origin: 100%; }
+[data-holds] > .holds::before { transform: none; transition: transform 460ms linear; }
 
 /* A list that goes on fades out where it is cut. The row one is at is brought clear of that. */
 .goes-on { scroll-padding-block: 1.75rem; }

@@ -1,9 +1,11 @@
 // What an idea needs next, one thing at a time: first what only the person can say, then what the AI can find out for them.
 import { PARTS, fills, research, roots, type Idea, type Part, type Point, type Research, type Version } from "./idea.ts"
 
-/** What someone answered: that a guess is right, what is true in their own words, that they do not know, or nothing as they went past it. */
-export type Given = { said?: string; how?: "right" | "unsure" | "skip" }
+/** What someone answered: that a guess is right, what is true in their own words or in those they picked, that they do not know, or that they skip it. */
+export type Given = { said?: string; how?: "right" | "unsure" | "skip" | "pick" }
 export type All = Record<string, Given>
+/** Whether going on from there skips it: nothing was answered to it as it came up, nor written since. What is picked now goes on by itself. */
+export const skips = (was?: Given, is?: Given) => (!was || was.how === "skip") && (!is?.said || is.how === "pick")
 /** One thing the person is asked: a guess, by its place in the sheet, or a question of the AI. The engine knows it by its `q`. */
 export type Ask = { q: string; options: string[]; point?: Point; n?: number }
 /** What is no question: what was found, that the AI has asked already, and what it is at. */
@@ -57,7 +59,7 @@ export const isAI = (does: Does) => !["answer", "found", "hear", "build"].includ
 /** So many of them. */
 export const some = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : what.endsWith("s") ? "es" : "s"}`
 /** What Next says it does. */
-export const says = ({ does, q, left = 0 }: Todo, step?: string | null) => ({
+export const says = ({ does, q, left = 0 }: Todo, step?: string | null, skip = false) => skip ? "Skip" : ({
   answer: step ? "Next" : q?.startsWith(RIGHT) ? `Check ${some(left, "guess")}` : `Answer ${some(left, "question")}`,
   found: "See what it found", hear: "See what they said", build: "Build it", work: "Work it in", use: "Work it in", read: "Find the guesses", ask: "Ask me", look: "Search the web",
 })[does]

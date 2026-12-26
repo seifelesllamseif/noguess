@@ -796,8 +796,8 @@ function first() {
   over.addEventListener("pointerup", lets)
   over.addEventListener("pointercancel", lets)
   const greets = () => {
-    // What he is at he finishes first; what the AI is at may take long.
-    if (act && !isMood()) return void setTimeout(greets, 200)
+    // What he is at he finishes first, or is on his way to do; what the AI is at may take long.
+    if (act && !isMood() || soon) return void setTimeout(greets, 200)
     let met: string | null = "met", today: string | null = met
     try { met = localStorage.getItem("mascot"); today = sessionStorage.getItem("mascot"); localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met") } catch { /* No room to remember it: he says who he is again. */ }
     const hour = new Date().getHours()

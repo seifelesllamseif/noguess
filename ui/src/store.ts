@@ -252,7 +252,7 @@ export function forward() {
 let came = -1000
 /** What is open came by itself a moment ago: whoever presses Space as they answered means what was there before. */
 export const justCame = () => performance.now() - came < 900
-/** They answered what is open: on to the next thing to answer, and to work it all in after the last. */
+/** They answered what is open, or skipped it: on to the next thing to answer, and to work it all in after the last. */
 export function onward() {
   came = performance.now()
   const to = next()

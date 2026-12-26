@@ -7,8 +7,9 @@ import { Flower, Petal } from "@/flower"
 import { CircleHelp, Globe, RefreshCw } from "@/icons"
 import { mascot } from "@/mascot"
 import { follows, pops } from "@/motion"
-import { FOUND, WORK, asks, finds, news, some, type Ask, type Given } from "@/next"
+import { FOUND, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
 import { Button } from "@/parts/button"
+import { Kbd } from "@/parts/kbd"
 import { Fold } from "@/settings"
 import { play } from "@/sound"
 import { doing, failed, forward, give, given, onward, quick, run, set, useNow, type Job } from "@/store"
@@ -32,7 +33,7 @@ export function Step({ idea, v, step, job }: { idea: Idea; v: Version; step: str
   return <Asked v={v} ask={one} all={all.filter((a) => !a.point === !one.point)} />
 }
 
-interface Answer { says: string; /** It is theirs. */ on?: boolean; does: () => void; /** What opens below it. */ opens?: React.ReactNode; open?: boolean }
+interface Answer { says: string; /** It is theirs. */ on?: boolean; does: () => void; /** What opens below it. */ opens?: React.ReactNode; open?: boolean; /** What Next presses (forward.tsx), and with which keys. */ keys?: string | false; /** It is no answer, and makes its own sound. */ aside?: boolean }
 const MARK = "grid size-6 shrink-0 place-items-center rounded-md border text-xs text-muted-foreground pointer-coarse:[&_[data-n]]:opacity-0 tabular-nums transition-colors group-aria-pressed/row:border-primary group-aria-pressed/row:bg-primary group-aria-pressed/row:text-primary-foreground [&_svg]:size-3.5"
 
 /** Ways to answer, by pointer or by the number they show. Enter is the first one, where that is a yes. */
@@ -52,10 +53,12 @@ function Answers({ all, yes }: { all: Answer[]; yes?: boolean }) {
     <ul onKeyDown={(e) => { if (e.repeat && e.key === "Enter") e.preventDefault() }} className="-mx-2 grid grid-cols-1">
       {all.map((one, i) => (
         <li key={one.says}>
-          <button type="button" data-hit aria-pressed={!!one.on} aria-expanded={one.opens ? !!one.open : undefined} onClick={(e) => e.detail < 2 && pick(one)}
+          <button type="button" data-hit data-next={one.keys ? "" : undefined} data-quiet={one.aside ? "" : undefined} aria-pressed={!!one.on} aria-expanded={one.opens ? !!one.open : undefined} onClick={(e) => e.detail < 2 && pick(one)}
             className="group/row relative flex min-h-10 w-full items-start gap-3 rounded-lg p-2 text-start text-[15px] leading-6 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+            {one.keys && <span aria-hidden className="holds" />}
             <span aria-hidden data-mark className={MARK}><Swap on={!!one.on} from={<span data-n>{i + 1}</span>} to={<Check />} /></span>
-            <span dir="auto" className="min-w-0 flex-1 wrap-anywhere first-letter:uppercase">{one.says}</span>
+            <span dir="auto" className={cn("min-w-0 flex-1 wrap-anywhere first-letter:uppercase", one.aside && "text-muted-foreground")}>{one.says}</span>
+            {one.keys && <Kbd className="mt-0.5 pointer-coarse:hidden">{one.keys}</Kbd>}
           </button>
           {one.opens && <Fold open={!!one.open}>{one.opens}</Fold>}
         </li>
@@ -67,7 +70,7 @@ function Answers({ all, yes }: { all: Answer[]; yes?: boolean }) {
 /** A guess to call right, or a question. What they write counts as it is written: going on takes it along. */
 function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask; all: Ask[] }) {
   const mine = given()[q], own = mine?.said !== undefined && !options.includes(mine.said), at = all.findIndex((a) => a.q === q), { job } = useNow()
-  const [writes, setWrites] = useState(own), [text, setText] = useState(own ? mine!.said! : ""), here = useRef<HTMLDivElement>(null), going = useRef(0)
+  const [writes, setWrites] = useState(own), [text, setText] = useState(own ? mine!.said! : ""), [was] = useState(mine), here = useRef<HTMLDivElement>(null), going = useRef(0)
   useEffect(() => () => clearTimeout(going.current), [])
   useEffect(() => { if (writes) here.current!.querySelector("textarea")!.focus({ preventScroll: true }) }, [writes])
   const right = (on: boolean) => quick("confirm", { n, text: point!.text, on }).catch((e: Error) => { give({ [q]: undefined }); failed(e) })
@@ -89,6 +92,7 @@ function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask
     opens: <div className="pb-1"><Field label={point ? "What is it then?" : "In your own words"} action="Next" focus={false} value={text} onAway={() => { setWrites(false); here.current!.querySelector<HTMLElement>("[aria-expanded]")!.focus({ preventScroll: true }) }}
       onChange={(said) => { setText(said); if (mine?.how === "right") void right(false); give({ [q]: said.trim() ? { said } : undefined }) }} onSend={() => answer({ said: text }, 0)} /></div>,
   }
+  const skip: Answer = { says: "Skip", aside: true, on: mine?.how === "skip", keys: skips(was, mine) && "Hold Space", does: () => { play("tap"); answer({ how: "skip" }, 240) } }
   const unsure: Answer = { says: "I don’t know", on: mine?.how === "unsure", does: () => { mascot.does("think", "I’ll find out"); answer({ how: "unsure" }) } }
   return (
     <div ref={here} role="group" aria-label={point ? "A guess" : "A question"} aria-live="polite">
@@ -99,8 +103,8 @@ function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask
       </Head>
       <h2 dir="auto" className={BIG}>{point?.text ?? q}</h2>
       {point?.url && <div className="-mt-1 mb-3"><Source url={point.url} /></div>}
-      <Answers yes={!!point} all={point ? [{ says: "That’s right", on: mine?.how === "right", does: yes }, writing, unsure]
-        : [...options.map((said): Answer => ({ says: said, on: mine?.said === said, does: () => { play("pick", options.indexOf(said)); answer({ said }) } })), writing, unsure]} />
+      <Answers yes={!!point} all={point ? [{ says: "That’s right", on: mine?.how === "right", does: yes }, writing, unsure, skip]
+        : [...options.map((said): Answer => ({ says: said, on: mine?.said === said, does: () => { play("pick", options.indexOf(said)); answer({ said, how: "pick" }) } })), writing, unsure, skip]} />
     </div>
   )
 }
@@ -118,7 +122,7 @@ function Found({ idea, v }: { idea: Idea; v: Version }) {
         <div key={what} className="contents"><dt className="font-semibold tabular-nums">{n}</dt><dd className="min-w-0">{what}{first && <span dir="auto" className="block truncate text-[13px] text-muted-foreground">{first}</span>}</dd></div>
       ))}</dl>
       <Answers yes all={[
-        { says: "Work it in", does: forward }, { says: "Read it first", does: () => set({ tab: "web" }) },
+        { says: "Work it in", does: forward, keys: "Space" }, { says: "Read it first", does: () => set({ tab: "web" }) },
         { says: "Leave it out", does: () => { give({ [FOUND]: { how: "skip" } }, news(idea, v, (id) => given(undefined, id))?.id); onward() } },
       ]} />
     </div>

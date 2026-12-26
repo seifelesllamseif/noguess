@@ -22,6 +22,8 @@ const MARKS: [sign: ReactNode, name: string, means: string][] = [
   ...(Object.keys(STATES) as State[]).map((s): [ReactNode, string, string] => { const Sign = OF_STATE[s]; return [<Sign key={s} />, STATES[s], STANDS[s]] }),
 ]
 const KEYS: [string, ...string[][]][] = [
+  ["Go on", ["Space"]],
+  ["Skip a question", ["Hold Space"]],
   ["Search", [MOD, "K"]],
   ["Change it", ["C"]],
   ["Back, on again", [MOD, "Z"], REDO],

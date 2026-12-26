@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ASKED, FOUND, answers, asks, marks, says, todo, type All } from "../src/next.ts";
+import { ASKED, FOUND, answers, asks, marks, says, skips, todo, type All } from "../src/next.ts";
 import type { Idea, Part, Point, Version } from "../src/idea.ts";
 
 const point = (part: Part, text: string, basis: Point["basis"] = "guess"): Point => ({ part, text, basis });
@@ -22,6 +22,14 @@ test("one thing after the other, around the flower, and past what has no answer"
   given["Who sets it up?"] = { how: "unsure" };
   assert.equal(go("Who sets it up?").does, "work");
   assert.deepEqual(answers(one, given), [{ q: "Who sets it up?", how: "suggest" }, { q: "Who sets it up?", how: "look up" }]);
+});
+
+test("going on from what has no answer says that it skips it", () => {
+  const said = { said: "In my own words" }, picked = { said: "I do", how: "pick" } as const;
+  assert.ok(skips() && skips({ how: "skip" }), "nothing was answered");
+  assert.ok(skips(undefined, { how: "right" }) && skips(undefined, picked), "what is picked goes on by itself: the word stays as it is meanwhile");
+  assert.ok(!skips(undefined, said) && !skips({ how: "right" }) && !skips(said) && !skips(picked), "there is an answer, and it is kept");
+  assert.equal(says({ does: "look" }, WHO, skips()), "Skip", "the last one, too");
 });
 
 test("one that is left open comes again before anything else happens", () => {
