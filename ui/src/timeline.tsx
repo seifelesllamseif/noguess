@@ -7,6 +7,7 @@ import { CircleAlert, CircleHelp, Done, ListChecks, Path, Reading, Route, Search
 import { follows, smooth } from "@/motion"
 import { WORK } from "@/next"
 import { doing, grows, set, useLive, usePart, type Job, type Search, type Work } from "@/store"
+import { side } from "@/version"
 
 // How the AI's work shows while it goes on, after Pin UI's Thinking Timeline and Code Stream (THIRD-PARTY.md). Nothing in it is
 // made up: a search and its pages are there once they are, and a step once that part of the answer is being written.
@@ -56,7 +57,7 @@ export function Steps({ what, className }: { what: Work; className?: string }) {
           <li key={key} data-on={on || undefined} data-none={none || undefined} className={cn("step grid grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-1.5 pb-2.5 text-[13px] leading-5 last:pb-0", hangs && "hangs ps-6")}>
             {hangs && <svg aria-hidden viewBox="0 0 24 20" className="branch"><Path r={8} pathLength="1" d="M12-8V10H25" /><Path r={8} pathLength="1" d="M12-8V10H25" /></svg>}
             {search ? <Signs all={[<Looking className="looks" />, <Reading />, none ? <CircleAlert className="text-warning" /> : <Done />]} at={!pages ? 0 : on ? 1 : 2} /> : <Signs all={[sign, <Done />]} at={on ? 0 : 1} />}
-            <span dir="auto" className={cn("w-fit max-w-full text-pretty wrap-anywhere", on ? "shimmer" : "text-muted-foreground")}>{says}</span>
+            <span dir={side(says)} className={cn("along w-fit max-w-full text-pretty wrap-anywhere", on ? "shimmer" : "text-muted-foreground")}>{says}</span>
             {search && <Took {...search} />}
             {search && <Pages list={search.pages} />}
             {text !== undefined && <Stream text={text} />}
@@ -93,7 +94,7 @@ function Pages({ list }: { list: Search["pages"] }) {
 /** The text as it is written, each word coming out of a blur. Its room is there from the first word on, so that nothing around it moves. */
 export function Stream({ text }: { text: string }) {
   const words = useMemo(() => text.split(/(?<=\s)/), [text])
-  return <p ref={follows} dir="auto" tabIndex={-1} className="goes-on col-span-2 col-start-2 mt-1 h-30 touch-pan-y overflow-y-auto overscroll-contain text-[13px] leading-5 text-pretty whitespace-pre-line wrap-anywhere text-foreground outline-none">{words.map((w, i) => <span key={i} className="word">{w}</span>)}</p>
+  return <p ref={follows} dir={side(text)} tabIndex={-1} className="goes-on col-span-2 col-start-2 mt-1 h-30 touch-pan-y overflow-y-auto overscroll-contain text-[13px] leading-5 text-pretty whitespace-pre-line wrap-anywhere text-foreground outline-none">{words.map((w, i) => <span key={i} className="word">{w}</span>)}</p>
 }
 
 /** On the toolbar, on one line: that something is being done whose place is not on the map or not in view, for a person who is at something else. Pressed, the card shows it. */

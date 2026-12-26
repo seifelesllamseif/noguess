@@ -127,9 +127,11 @@ const MOVES: Record<string, Keyframe[]> = {
   draw: [{ strokeDasharray: "1 1", strokeDashoffset: 1 }, { strokeDasharray: "1 1", strokeDashoffset: 0 }],
 }
 
+/** The first icon in `el` does what it stands for, or all of them. */
+export function moves(el: Element | null | undefined, all = true) {
+  if (still()) return
+  const parts = [...el?.querySelectorAll(".drawn") ?? []].slice(0, all ? undefined : 1).flatMap((icon) => [...icon.querySelectorAll<SVGElement>("[data-m]")])
+  parts.forEach((part, i) => part.animate(MOVES[part.dataset.m!] ?? MOVES.grow, { duration: 380, delay: i * 50, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "backwards" }))
+}
 // Before the click does its work: a menu closes on it.
-addEventListener("click", (e) => {
-  if (still() || !(e.target instanceof Element)) return
-  const parts = e.target.closest("button, a, [role^=menuitem], [role=tab], [role=option], [role=switch]")?.querySelector(".drawn")?.querySelectorAll<SVGElement>("[data-m]") ?? []
-  parts.forEach((part, i) => part.animate(MOVES[part.dataset.m!], { duration: 380, delay: i * 50, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "backwards" }))
-}, true)
+addEventListener("click", (e) => { if (e.target instanceof Element) moves(e.target.closest("button, a, [role^=menuitem], [role=tab], [role=option], [role=switch]"), false) }, true)

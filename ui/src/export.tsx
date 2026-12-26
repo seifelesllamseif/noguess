@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
-import { Check } from "lucide-react"
+import { Check, LoaderCircle } from "lucide-react"
 import { cn } from "cn"
 import { PARTS, compare, fills, research, roots, since, version, type Find, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
 import { called, into, missing, own, type Label } from "@/words"
@@ -10,12 +10,13 @@ import { bloom } from "@/bloom"
 import { RING, path, type Petal as Shape } from "@/film/flower.ts"
 import { Petal } from "@/flower"
 import { Download, FileDown, ImageDown } from "@/icons"
-import { swaps } from "@/motion"
-import { Button } from "@/parts/button"
+import { Languages } from "@/languages"
+import { mascot } from "@/mascot"
+import { fades, swaps } from "@/motion"
 import { Dialog, DialogContent, DialogTitle } from "@/parts/dialog"
 import { readPrefs, setPref, usePrefs } from "@/prefs"
 import { Fold, Segmented, Switch } from "@/settings"
-import { translate } from "@/store"
+import { drawn, set, translate, useNow } from "@/store"
 import { Swap } from "@/swap"
 import { KEYS, guesses, said, side, site } from "@/version"
 
@@ -25,8 +26,8 @@ import { KEYS, guesses, said, side, site } from "@/version"
  *  and a line can be read from another side than the ones around it. */
 interface Tongue { lang?: string; rtl: boolean; t: (label: Label) => string; say: (line: string) => string; dir: (line: string) => "rtl" | "ltr" }
 const tongues = (idea: Idea, v: Version): Tongue[] => (idea.out?.length ? idea.out : [undefined]).map((lang) => {
-  const say = into(idea, lang), rtl = !!side(say(v.text))
-  return { lang, rtl, t: say, say, dir: (line) => (lang ? rtl : side(line)) ? "rtl" : "ltr" }
+  const say = into(idea, lang), rtl = side(say(v.text)) === "rtl"
+  return { lang, rtl, t: say, say, dir: (line) => lang ? rtl ? "rtl" : "ltr" : side(line) }
 })
 /** What it goes out as, and how the menus call that. */
 export const AS = { md: "Copy as Markdown", pdf: "Save as PDF", png: "Download as PNG", svg: "Download as SVG" }
@@ -197,6 +198,11 @@ function save(href: string, file: string) {
   a.download = file
   a.click()
 }
+function saveFile(what: Blob, file: string) {
+  const url = URL.createObjectURL(what)
+  save(url, file)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 async function savePng(svg: string, name: string) {
   const img = new Image()
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)
@@ -305,31 +311,57 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
   )
 }
 
-function printDoc(idea: Idea, v: Version, base: Version | null) {
+/** The document as it is printed. */
+function paper(idea: Idea, v: Version, base: Version | null) {
   const el = document.createElement("div"), [on] = tongues(idea, v)
   el.id = "paper"
-  document.body.append(el)
   // The idea's name and the page number under every page; a margin of its own also keeps the browser's address out.
   const foot = document.createElement("style"), none = "@bottom-left { content: none; } @bottom-right { content: none; }"
   foot.textContent = `@media print { @page { @bottom-left { content: ${JSON.stringify(on.say(idea.name)).replace(/</g, "\\3c ")}; } @bottom-right { content: counter(page); } }${base ? "" : ` @page :first { margin: 0; ${none} }`} }`
   el.append(foot)
   const root = createRoot(el.appendChild(document.createElement("div")))
   flushSync(() => root.render(<Doc idea={idea} v={v} base={base} />))
-  const title = document.title
+  return { el, gone: () => { root.unmount(); el.remove() } }
+}
+function printDoc(idea: Idea, v: Version, base: Version | null) {
+  const { el, gone } = paper(idea, v, base), title = document.title
+  document.body.append(el)
   document.title = nameOf(idea, v)
-  addEventListener("afterprint", () => { root.unmount(); el.remove(); document.title = title }, { once: true })
+  addEventListener("afterprint", () => { gone(); document.title = title }, { once: true })
   print()
+}
+/** The same as a page that needs nothing else: its words, how they look, and the letters they are set in. */
+async function whole(idea: Idea, v: Version, base: Version | null) {
+  const { el, gone } = paper(idea, v, base), body = el.outerHTML
+  gone()
+  const read = (at: string) => fetch(at).then((r) => r.arrayBuffer()), look = new TextDecoder().decode(await read(document.querySelector<HTMLLinkElement>("link[rel=stylesheet]")!.href)), [letters] = /\/assets\/[^)]+\.woff2/.exec(look)!
+  return `<title>${esc(nameOf(idea, v))}</title><style>@page { size: A4; }${look.replace(letters, `data:font/woff2;base64,${btoa(String.fromCharCode(...new Uint8Array(await read(letters))))}`)}</style>${body}`
+}
+let shown: ReturnType<typeof setTimeout> | undefined
+/** As a file, which a browser of this computer makes and Nod says is there. Where none can, it is printed from here. */
+async function savePdf(idea: Idea, v: Version, base: Version | null) {
+  clearTimeout(shown)
+  set({ pdf: "making" })
+  const file = await whole(idea, v, base).then(drawn, () => null)
+  set({ pdf: file && "made" })
+  if (!file) return printDoc(idea, v, base)
+  saveFile(file, nameOf(idea, v) + ".pdf")
+  mascot.does("glad", "Your PDF is ready")
+  shown = setTimeout(() => set({ pdf: null }), 1600)
+}
+/** On what makes a PDF: that it is at it, and that it is there. */
+export function Making({ icon }: { icon: ReactNode }) {
+  const { pdf } = useNow()
+  return pdf === "making" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Swap on={!!pdf} from={icon} to={<Check />} />
 }
 
 const isDark = () => document.documentElement.classList.contains("dark")
 export async function quickExport(kind: Kind, idea: Idea, v: Version) {
   if (kind === "md") return navigator.clipboard.writeText(markdown(idea, v))
-  if (kind === "pdf") return printDoc(idea, v, null)
+  if (kind === "pdf") return savePdf(idea, v, null)
   const svg = picture(idea, v, null, isDark())
   if (kind === "png") return savePng(svg, nameOf(idea, v))
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }))
-  save(url, nameOf(idea, v) + ".svg")
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveFile(new Blob([svg], { type: "image/svg+xml" }), nameOf(idea, v) + ".svg")
 }
 
 /** One of the files there are to have: what it looks like, and all of it is the button that makes it, once all of it is said. */
@@ -352,6 +384,11 @@ export const ExportDialog = ({ idea, v, open, onClose, onReady }: { idea: Idea |
 )
 
 const EDGE = "rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15"
+/** The first page of it, `--k` times as large as it is printed. */
+export function FirstPage({ idea, v, base = null }: { idea: Idea; v: Version; base?: Version | null }) {
+  const page = useMemo(() => <Doc idea={idea} v={v} base={base} first />, [idea, v, base])
+  return <div className={`relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden bg-white has-[.cover]:bg-[#0a0a0a] ${EDGE}`}><div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{page}</div></div>
+}
 
 function Export({ idea, at, wants, onReady }: { idea: Idea; at: number; wants?: Kind; onReady: (kind: Kind) => void }) {
   const [id, setId] = useState(String(at)), [other, setWith] = useState("none"), [saved, setSaved] = useState(false), { legend } = usePrefs()
@@ -378,22 +415,24 @@ function Export({ idea, at, wants, onReady }: { idea: Idea; at: number; wants?: 
   useEffect(() => () => work.current?.abort(), [])
   useEffect(() => { if (wants && !asks && ready(idea, v, wants)) onReady(wants) }, [idea])
 
-  const drawn = useMemo(() => picture(idea, v, base, isDark()), [idea, v, base, legend]), page = useMemo(() => <Doc idea={idea} v={v} base={base} first />, [idea, v, base])
-  const png = async () => { await savePng(drawn, nameOf(idea, v)); setSaved(true); setTimeout(() => setSaved(false), 1200) }
+  const svg = useMemo(() => picture(idea, v, base, isDark()), [idea, v, base, legend]), { pdf } = useNow(), [listing, setListing] = useState(false)
+  const png = async () => { await savePng(svg, nameOf(idea, v)); setSaved(true); setTimeout(() => setSaved(false), 1200) }
   const names = idea.versions.map((x) => [String(x.id), String(x.id)] as [string, string]), key = `${id} ${other} ${idea.out} ${seen}`
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />{wants ? AS[wants] : "Export"}</DialogTitle>
-      <div className="grid grid-cols-2 gap-2">
-        <Tile id={key} label={AS.pdf} icon={<FileDown />} off={!all} dim={!seen} onClick={() => printDoc(idea, v, base)}>
-          <div className={`relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden bg-white has-[.cover]:bg-[#0a0a0a] ${EDGE}`}><div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{page}</div></div>
-        </Tile>
-        <Tile id={key + legend} label={AS.png} icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} off={!seen} dim={!seen} onClick={() => void png()}>
-          <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(drawn)} className={`max-h-full max-w-full ${EDGE}`} />
-        </Tile>
+      {/* Which language takes the place of what it is for: nothing grows, and all of them have room. */}
+      <div className="relative">
+        <div inert={listing} className={cn("grid grid-cols-2 gap-2 transition-opacity duration-200", listing && "opacity-0")}>
+          <Tile id={key} label={AS.pdf} icon={<Making icon={<FileDown />} />} off={!all || pdf === "making"} dim={!seen} onClick={() => void savePdf(idea, v, base)}><FirstPage idea={idea} v={v} base={base} /></Tile>
+          <Tile id={key + legend} label={AS.png} icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} off={!seen} dim={!seen} onClick={() => void png()}>
+            <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)} className={`max-h-full max-w-full ${EDGE}`} />
+          </Tile>
+        </div>
+        {listing && <div ref={fades} className="absolute inset-0 animate-in overflow-clip rounded-xl bg-muted/50 animation-duration-200 fade-in-0"><Languages picked={wanted ?? []} onAway={() => setListing(false)} onPick={(lang) => { setListing(false); void speak([lang]) }} /></div>}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] p-1 ps-3 text-muted-foreground">
-        <Speaks idea={idea} asks={asks} going={going} wrong={wrong} onPick={(to) => void speak(to)} />
+        <Speaks idea={idea} asks={asks} going={going} wrong={wrong} listing={listing} onList={() => setListing(true)} onPick={(to) => { setListing(false); void speak(to) }} />
         <Fold open={!asks && !wants}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2">
             {idea.versions.length > 1 && <>
@@ -409,33 +448,21 @@ function Export({ idea, at, wants, onReady }: { idea: Idea; at: number; wants?: 
 }
 
 /** Which language it goes out in: as it is, in the idea's own, in another one, or in both. Asked first where the idea is not in ours. */
-function Speaks({ idea, asks, going, wrong, onPick }: { idea: Idea; asks: boolean; going?: { to: string[]; since: number }; wrong: string; onPick: (to: string[]) => void }) {
-  const [typing, setTyping] = useState(false), [name, setName] = useState("")
+function Speaks({ idea, asks, going, wrong, listing, onList, onPick }: { idea: Idea; asks: boolean; going?: { to: string[]; since: number }; wrong: string; /** The list of all languages is open. */ listing: boolean; onList: () => void; onPick: (to: string[]) => void }) {
   const mine = own(idea), out = going?.to ?? idea.out
   // The other one: what this idea was put into before, or ours. No language is offered that they neither wrote it in nor picked for it.
   const second = [...(out ?? []), ...Object.keys(idea.told ?? {}), "en"].find((l) => l !== mine)
   const value = !out ? mine === "en" ? mine : "" : !out.length ? "as" : out.length > 1 ? "both" : out[0], known = (lang: string) => called(lang) ?? lang
-  const pick = (value: string) => {
-    if (value === "more") return setTyping(true)
-    setTyping(false)
-    onPick(value === "as" ? [] : value === "both" ? [mine, second!] : [value])
-  }
-  const send = () => { const to = name.trim(); setTyping(false); setName(""); onPick([to]) }
+  const pick = (value: string) => value === "more" ? onList() : onPick(value === "as" ? [] : value === "both" ? [mine, second!] : [value])
   return (
     <div className="grid grid-cols-[minmax(0,1fr)]">
       <Fold open={asks && !going}><p className="pt-1 pb-3 text-[15px] leading-6 font-medium text-foreground">Which language do you want?</p></Fold>
       <div className="flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="shrink-0">Language</span>
-        <Segmented label="Language" value={typing ? "more" : value} onChange={pick} className="max-w-full overflow-x-auto"
+        <Segmented label="Language" value={listing ? "more" : value} onChange={pick} className="max-w-full flex-wrap rounded-[1.125rem]"
           options={[...(mine === "en" ? [] : [["as", "As is"] as [string, string]]), [mine, known(mine)], ...(second ? [[second, known(second)], ["both", "Both"]] as [string, string][] : []), ["more", "Other…"]]} />
         {going && <span role="status" className="flex animate-in items-center gap-2 animation-duration-200 fade-in-0"><span className="shimmer">Translating</span><Seconds since={going.since} /></span>}
       </div>
-      <Fold open={typing}>
-        <form className="flex gap-2 p-1 pt-2 ps-0" onSubmit={(e) => { e.preventDefault(); if (name.trim()) send() }}>
-          <input aria-label="Which language?" placeholder="Which language?" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} ref={(el) => { if (typing) el?.focus() }} autoComplete="off" className="h-9 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30" />
-          <Button type="submit" size="lg" disabled={!name.trim()} className="px-3.5">Translate</Button>
-        </form>
-      </Fold>
       <Wrong>{wrong}</Wrong>
     </div>
   )

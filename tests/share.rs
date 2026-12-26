@@ -78,7 +78,7 @@ fn lending(ours: &Ours) -> String {
             "words": [{ "said": "MY OTHER WORDS" }, { "said": "BEFORE", "by": "Mia" }], "directions": [{ "title": "A DIRECTION", "change": "", "text": "", "cost": "" }],
             "sheet": { "next": ["Count the drills"], "points": [{ "part": "who", "text": "Neighbours", "basis": "guess", "mark": "Neighbours" }, { "part": "why", "text": "It is free", "basis": "guess" }, { "part": "what", "text": "Drills only", "basis": "said", "from": "map" }, { "part": "risk", "text": "They come back", "basis": "said", "by": "Omar" },
                 { "part": "problem", "text": "Drills stand unused", "basis": "said", "quote": "MY OWN WORDS" }, { "part": "instead", "text": "They ask around", "basis": "found", "url": "https://a.example/", "date": "2020-02-16", "quote": "we ask around" }] },
-            "cost": 0.31, "research": { "at": "2026-12-20T09:00:00.000Z", "others": [], "support": [], "against": [{ "text": "Few lend", "url": "https://g.example", "quote": "few do" }], "answers": [], "gap": "", "searches": 9, "cost": 0.28 } }));
+            "cost": 0.31, "tokens": 40100, "research": { "at": "2026-12-20T09:00:00.000Z", "others": [], "support": [], "against": [{ "text": "Few lend", "url": "https://g.example", "quote": "few do" }], "answers": [], "gap": "", "searches": 9, "tokens": 40000, "cost": 0.28 } }));
     });
     id
 }
@@ -95,7 +95,7 @@ fn a_guest_gets_the_idea_as_it_is_now_and_nothing_else_there_is() {
     assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][5], json!({ "part": "instead", "text": "They ask around", "basis": "found", "url": "https://a.example/", "date": "2020-02-16", "quote": "we ask around" }), "the words of a page are anyone's to read");
     assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][0]["mark"], "Neighbours", "it is in the text they have");
     assert_eq!(seen["idea"]["versions"][0]["research"]["against"][0]["quote"], "few do");
-    for secret in ["cost", "searches", "MY OWN", "MY OTHER", "FIRST TEXT", "WHY IT", "TOLD", "OMAR", "Omar", "BEFORE", "Mia", "secret", "map", "DIRECTION", "parked", "look up", "ANOTHER"] { assert!(!got.text().contains(secret), "{secret}: {}", got.text()) }
+    for secret in ["cost", "tokens", "searches", "MY OWN", "MY OTHER", "FIRST TEXT", "WHY IT", "TOLD", "OMAR", "Omar", "BEFORE", "Mia", "secret", "map", "DIRECTION", "parked", "look up", "ANOTHER"] { assert!(!got.text().contains(secret), "{secret}: {}", got.text()) }
     assert_eq!((got.header("Strict-Transport-Security"), got.header("X-Robots-Tag"), got.header("Server")), ("max-age=31536000", "noindex", ""));
     let tag = seen["tag"].as_str().unwrap();
     assert_eq!(door(&ours, &format!("GET /data?tag={tag}"), &sara, Value::Null).code, 204, "what they have is not sent again");

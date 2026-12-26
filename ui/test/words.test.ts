@@ -25,6 +25,7 @@ test("Arabic has all that stands around an idea, and an idea needs nothing said 
   const english = idea({}, v(1, "Socks vanish", { sheet }));
   assert.deepEqual(missing(english, "en", english.versions[0]), { seen: [], rest: [] });
   assert.equal(into(english, "fr")("constructor"), "constructor", "what was never said stays as it is");
+  assert.deepEqual(["بسعر £14.99 شهريًا", "for £14.99 a month"].map(into(english)), ["بسعر \u2066£14.99\u2069 شهريًا", "for £14.99 a month"], "a price keeps its sign before it");
 });
 
 test("only what was never said in a language is asked for, what one sees first", () => {

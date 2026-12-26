@@ -3,7 +3,7 @@ import { LOOKS } from "@/acts"
 import { FOUND, WORK, finds, some } from "@/next"
 import { lives, mascot, type Mood } from "@/mascot"
 import { usePrefs } from "@/prefs"
-import { current, useLive, useNow } from "@/store"
+import { current, knows, learns, useLive, useNow } from "@/store"
 
 /** Where he lives, in a drawing: a unit of it is half as wide as he is. */
 export function Home({ at }: { at?: string }) {
@@ -22,26 +22,26 @@ export const Plain = () => <Sign d={oval(0, 0.1, 0.55)} />
 
 /** He does what the AI does, and is glad about all that comes of it. Apart from all else: what the AI does changes many times a second. */
 export function Company() {
-  const { idea, job, wrong, share, step } = useNow(), { searched, at, text, names } = useLive(), v = current(idea)
-  const mood: Mood = wrong ? "oops" : !job || job.idea.id !== idea?.id ? "rest"
+  const { idea, job, wrong, share, step, pdf } = useNow(), { searched, at, text, names } = useLive(), v = current(idea)
+  const mood: Mood = wrong ? "oops" : pdf === "making" ? "write" : !job || job.idea.id !== idea?.id ? "rest"
     : at || text || names.length ? job.what === "read" ? "read" : "write"
     : !searched.length ? "think" : searched.every((s) => s.pages) ? "read" : "search"
   useEffect(() => mascot.be(mood), [mood])
-  // One more version, more to answer or to read: whatever the idea is, that it goes on is good.
-  const was = useRef({ idea: idea?.id, versions: 0, asked: v?.questions, web: v?.research })
+  // One more version, or more to read for this one: whatever the idea is, that it goes on is good.
+  const was = useRef({ idea: idea?.id, v: v?.id, versions: 0, web: v?.research })
   useEffect(() => {
-    const had = was.current, now = { idea: idea?.id, versions: idea?.versions.length ?? 0, asked: v?.questions, web: v?.research }
+    const had = was.current, now = { idea: idea?.id, v: v?.id, versions: idea?.versions.length ?? 0, web: v?.research }
     was.current = now
     if (had.idea !== now.idea || !had.versions) return
     if (now.versions > had.versions) mascot.does("glad", `Version ${v!.id} is here`)
-    else if (now.web !== had.web && JSON.stringify(now.web) !== JSON.stringify(had.web)) mascot.does(finds(now.web) ? "glad" : "oops", finds(now.web) ? `Found ${some(finds(now.web), "thing")}` : "Nothing there")
+    else if (now.v === had.v && now.web !== had.web && JSON.stringify(now.web) !== JSON.stringify(had.web)) mascot.does(finds(now.web) ? "glad" : "oops", finds(now.web) ? `Found ${some(finds(now.web), "thing")}` : "Nothing there")
   }, [idea])
-  // The first of those to answer is shown to them: from then on they know where to look.
+  // The first question of all is shown to them: from then on they know where to look.
   const asks = !!step && step !== FOUND && step !== WORK
   useEffect(() => {
-    if (!asks) return
+    if (!asks || knows("answer")) return
     // Once it is where it will be.
-    const t = setTimeout(() => mascot.does("points", undefined, document.querySelector(".node [role=group] h2") ?? undefined), 500)
+    const t = setTimeout(() => { learns("answer"); mascot.does("points", undefined, document.querySelector(".node [role=group] h2") ?? undefined) }, 500)
     return () => { clearTimeout(t); mascot.returns() }
   }, [asks])
   // Someone who was let in is there.

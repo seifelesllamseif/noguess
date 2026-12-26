@@ -28,8 +28,10 @@ export const doing = (what: Work) => DOING[what][0]
 export const grows = (what?: Work) => what === "say" || what === "answer" || what === "take" || what === "use" || what === "hear"
 
 export interface Job { what: Work; since: number; idea: { id: string; name: string }; v: number; /** Which direction. */ n?: number }
-export type Card = "change"
+export type Card = "change" | "options"
 export type Tab = "idea" | "compare" | "parts" | "next" | "ways" | "web" | "heard" | "words"
+/** What a search found, by what it says to the idea. */
+export type Kind = "against" | "answers" | "others" | "support"
 interface Now {
   rows: Row[] | null
   /** None while a new one is being written. */
@@ -50,6 +52,8 @@ interface Now {
   held: string | null
   /** What the dialog shows of the version the person is at. */
   tab: Tab | null
+  /** The finds it opens at. */
+  kind: Kind | null
   /** Where the version the person is at goes, as the dialog that hands it over to nomiss begins. */
   building: Spot | null
   /** The new one is a project with a map: those there are. */
@@ -66,6 +70,8 @@ interface Now {
   ahead: number[]
   /** The version that was just made: what is new in it is marked for a moment. */
   fresh: number | null
+  /** A PDF is being made, or was a moment ago. */
+  pdf: "making" | "made" | null
   /** Another one for each idea that is opened; one that is started goes on in the card it was written in. */
   scene: number
 }
@@ -74,7 +80,7 @@ const kept = (where: "localStorage" | "sessionStorage", key: string) => { try { 
 const keep = (where: "localStorage" | "sessionStorage", key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value) } catch { /* it is there until the page goes */ } }
 const GIVEN = "noguess-given"
 
-let now: Now = { rows: null, idea: null, job: null, card: null, wrong: null, news: null, part: null, step: null, given: JSON.parse(kept("sessionStorage", GIVEN) ?? "{}") as Record<string, All>, held: null, tab: null, building: null, from: null, share: null, me: null, door: null, called: "", ahead: [], fresh: null, scene: 0 }
+let now: Now = { rows: null, idea: null, job: null, card: null, wrong: null, news: null, part: null, step: null, given: JSON.parse(kept("sessionStorage", GIVEN) ?? "{}") as Record<string, All>, held: null, tab: null, kind: null, building: null, from: null, share: null, me: null, door: null, called: "", ahead: [], fresh: null, pdf: null, scene: 0 }
 const listeners = new Set<() => void>()
 export const set = (next: Partial<Now>) => { now = { ...now, ...next }; listeners.forEach((l) => l()) }
 export const useNow = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => now)
@@ -143,7 +149,7 @@ const refresh = () => call<Row[]>("/api/ideas").then((rows) => {
 }, () => {})
 
 const LAST = "noguess-last"
-const CLEAN = { card: null, wrong: null, part: null, step: null, held: null, tab: null, building: null, from: null, share: null, ahead: [], fresh: null }
+const CLEAN = { card: null, wrong: null, part: null, step: null, held: null, tab: null, kind: null, building: null, from: null, share: null, ahead: [], fresh: null }
 function open(idea: Idea | null, scene = now.scene + 1) {
   set({ idea, scene, ...CLEAN, news: now.news?.id === idea?.id ? null : now.news })
   history.replaceState(null, "", idea ? "#" + idea.id : location.pathname)
@@ -249,6 +255,11 @@ export function forward() {
     if (went && now.idea?.id === idea.id && now.idea.current === v.id) give(Object.fromEntries([...all.map(({ q }) => q), ASKED].map((q) => [q, { how: "skip" }])))
   })
 }
+/** What Nod shows somebody, once in their life here: not what they found by themselves, nor anything to who has been here before. */
+type Way = "next" | "answer"
+const KNOWN = "noguess-known", known = () => kept("localStorage", KNOWN) ?? ((now.rows?.length ?? 0) > 1 ? "next answer" : "")
+export const knows = (way: Way) => known().includes(way)
+export const learns = (way: Way) => { if (!knows(way)) keep("localStorage", KNOWN, `${known()} ${way}`) }
 let came = -1000
 /** What is open came by itself a moment ago: whoever presses Space as they answered means what was there before. */
 export const justCame = () => performance.now() - came < 900
@@ -289,6 +300,8 @@ export async function translate(v: number, out: string[], compared?: number, sig
   took(idea)
   return idea
 }
+/** A page as a PDF, by a browser of this computer that makes one without a window: null where there is none that can. */
+export const drawn = (html: string) => fetch("/api/pdf", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ html }) }).then((r) => r.ok ? r.blob() : null).catch(() => null)
 export function failed(e: Error) { set({ wrong: { why: e.message } }) }
 
 /** Hands the version the person is at over to nomiss: where to is known before it is asked. */

@@ -6,10 +6,12 @@ import { EASE, rolls, smooth, still, swaps } from "@/motion"
 import { Tip } from "@/tip"
 
 /** The one card above the toolbar: what the person wants to change, or what came of it. */
-export function Card({ label, icon, title, escape, onClose, children }: {
+export function Card({ label, icon, title, more, escape, onClose, children }: {
   label: string
-  icon: React.ReactNode
+  icon?: React.ReactNode
   title: React.ReactNode
+  /** Small buttons beside the one that closes it. */
+  more?: React.ReactNode
   /** The person opened it: Escape closes it, and gives the focus back. */
   escape?: boolean
   onClose?: () => void
@@ -32,8 +34,9 @@ export function Card({ label, icon, title, escape, onClose, children }: {
   return (
     <section ref={smooth} data-edge="" aria-label={label} aria-live="polite" className="card-in relative mb-2 flex overflow-clip max-h-[min(38rem,calc(100dvh-9rem))] w-[min(34rem,var(--room))] flex-col gap-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
       <header className="flex min-h-8 shrink-0 items-center gap-3 ps-2 text-[13px] leading-5 text-muted-foreground">
-        <span className="grid size-6 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>
+        {icon && <span className="grid size-6 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>}
         <p className="min-w-0 flex-1 text-pretty wrap-anywhere">{title}</p>
+        {more}
         {onClose && <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X /></Button>}
       </header>
       {children}
@@ -63,7 +66,7 @@ export function Field({ label, hint = label, action = "Send", value, most = 4000
     if (was && was !== tall.current && !still()) el.closest(".bar")!.animate({ height: [was + "px", tall.current + "px"] }, { duration: 180, easing: EASE })
   }, [value])
   return (
-    <form data-hit className="relative p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend() }}>
+    <form data-hit dir="ltr" className="relative p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend() }}>
       <div className="bar">
         <label className="relative min-w-0 flex-1 cursor-text py-3 ps-4 text-base leading-6 sm:text-[15px]">
           <textarea ref={field} aria-label={label} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={most} dir="auto" enterKeyHint="send" className="block field-sizing-content max-h-45 w-full resize-none overscroll-contain bg-transparent outline-none"

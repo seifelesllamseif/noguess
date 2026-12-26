@@ -39,8 +39,8 @@ export type Direction = { title: string; change: string; text: string; cost: str
 export type Find = { text: string; url: string; quote?: string; /** The last day the page says it was written or changed. */ date?: string; name?: string; q?: string }
 export type Research = {
   at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[]
-  /** How many searches the last run made, and its price in dollars, where Claude Code names one. */
-  searches?: number; cost?: number
+  /** How many searches the last run made, and how many tokens it took. */
+  searches?: number; tokens?: number
 }
 
 export type Version = {
@@ -57,8 +57,8 @@ export type Version = {
   research?: Research
   /** Made from what a search found: its lines do not tell, all of it may be left out. */
   used?: boolean
-  /** The price in dollars of all that Claude did for it so far. */
-  cost?: number
+  /** What all that Claude did for it so far took. */
+  tokens?: number
 }
 
 export const STATES = { shaping: "Shaping", parked: "Parked", dropped: "Dropped", building: "Building" } as const
@@ -154,7 +154,8 @@ export function left(web: Research, v: Version): Find[] {
 
 /** How old a page is, as short as it can be said: Feb 2020. */
 export const aged = (date: string) => new Date(date).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" })
-export const price = (dollars: number) => (dollars < 0.005 ? "under $0.01" : `$${dollars.toFixed(2)}`)
+/** 940, 184k or 1.2M tokens. */
+export const tokens = (n: number) => `${n < 1e3 ? n : n < 999_500 ? `${Math.round(n / 1e3)}k` : `${(n / 1e6).toFixed(1)}M`} tokens`
 
 /** What one version says that another does not: what is new in it, what was a guess and is known now, and what is gone. */
 export function since(was: Version, now: Version) {

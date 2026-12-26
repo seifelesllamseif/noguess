@@ -67,7 +67,7 @@ export function Opened({ v, room, spot, step, job, ...points }: { v: Version; ro
       <div className="pointer-events-none! shrink-0" style={room.stacked ? { height: spot.y + spot.size + 14 } : { width: COLUMN, height: HIGH }} />
       {/* Not `relative`: what goes stays where it was on the card, while what comes finds its own middle. */}
       <div className={cn("min-w-0", !room.stacked ? "flex-1 self-center py-10 pe-10" : tight(room) ? "px-4 pb-5" : "px-8 pb-8")}>
-        <div key={idea ? part ?? step ?? "text" : from ? "from" : "new"} ref={swaps} dir={side(v.text)}>
+        <div key={idea ? part ?? step ?? "text" : from ? "from" : "new"} ref={swaps} dir={idea && !(step && !part) ? side(v.text) : undefined}>
           {!idea ? from ? <FromNomiss /> : <NewIdea /> : part ? <OnePart v={v} part={part} /> : step ? <Step idea={idea} v={v} step={step} job={job} /> : <Words v={v} job={job} {...points} />}
         </div>
       </div>
@@ -80,8 +80,9 @@ export function Opened({ v, room, spot, step, job, ...points }: { v: Version; ro
   )
 }
 
-/** For the `dir` of what is around a text: what belongs to Arabic or Hebrew stands on its side, also when it starts with a name in other letters. */
-export const side = (text: string) => { const of = (letters: RegExp) => text.match(letters)?.length ?? 0; return of(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g) * 2 > of(/\p{L}/gu) ? "rtl" : undefined }
+/** The `dir` of what a person or the AI wrote, and of what is around only that: Arabic and Hebrew are read from the right, also where a line starts with a name in other letters. What the page itself says is English, and stands on the left.
+ *  A line in a row of the page goes where the row does (`along`), whichever side it is read from. */
+export const side = (text: string) => { const of = (letters: RegExp) => text.match(letters)?.length ?? 0; return of(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g) * 2 > of(/\p{L}/gu) ? "rtl" : "ltr" }
 export const NAME = "text-[22px] leading-7 font-semibold tracking-tight text-balance wrap-anywhere"
 
 const EDGE = "-mx-px rounded-[0.2em] px-px no-underline"
@@ -109,7 +110,7 @@ export function Said({ v, pieces, pointed = null, onPoint, onPick, className }: 
     const i = KEYS.indexOf(part)
     return <mark data-part={i} data-hit={onPick && ""} onClick={onPick && (() => onPick(part))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))}>{children}</mark>
   }, [!!onPick])
-  return <p ref={lands} dir="auto" data-marked={keys.length ? pointed ?? "" : undefined} className={cn("said", className)}>{keys.length || pieces ? <Marked pieces={bits} fresh Key={Key} /> : text}</p>
+  return <p ref={lands} dir={side(text)} data-marked={keys.length ? pointed ?? "" : undefined} className={cn("said", className)}>{keys.length || pieces ? <Marked pieces={bits} fresh Key={Key} /> : text}</p>
 }
 
 /** What it is called and what it says. What is new in a version is marked as it comes, and the mark goes by itself. A long text ends where one has seen what it is about. */
@@ -131,7 +132,7 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
     <Button variant="outline" size="sm" data-hit onClick={go}>{icon}{label}<span className="text-muted-foreground"><Rolling n={n} /></span></Button>
   )
   return <>
-    <h2 key={idea!.name} ref={swaps} dir="auto" className={cn(NAME, "pe-8")}>{idea!.name}</h2>
+    <h2 key={idea!.name} ref={swaps} dir={side(idea!.name)} className={cn(NAME, "along")}>{idea!.name}</h2>
     <p className="mt-1 text-sm text-pretty text-muted-foreground"><span className="tabular-nums">{v.id}</span> <bdi>{v.title}</bdi></p>
     <div ref={text} data-cut={long || undefined} className="cut mt-4"><Said v={v} pieces={pieces} {...points} className="text-[15px] leading-6.5 text-pretty whitespace-pre-line wrap-anywhere" /></div>
     {long && <Button variant="outline" size="sm" data-hit onClick={() => set({ tab: "idea" })} className="relative mx-auto -mt-6 flex rounded-full bg-card dark:bg-card"><FileText />Read all</Button>}
@@ -165,7 +166,7 @@ export const Source = ({ url }: { url: string }) => (
 
 const LINE = "text-[15px] leading-6 text-pretty wrap-anywhere"
 function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
-  const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [why, setWhy] = useState(""), sign = useRef<HTMLSpanElement>(null), quite = useRef<HTMLButtonElement>(null)
+  const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [why, setWhy] = useState(""), quite = useRef<HTMLButtonElement>(null)
   // What was opened gives the focus back.
   useEffect(() => { if (!writing && document.activeElement === document.body) quite.current?.focus({ preventScroll: true }) }, [writing])
   const guess = point.basis === "guess", heard = idea!.heard?.filter((h) => h.about === point.text) ?? [], mine = GUEST ? heard[0] : undefined
@@ -175,7 +176,7 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
   const failed = (e: Error) => setWhy(e.message)
   const press = () => {
     setWhy("")
-    if (!right) { play("right"); pops(sign.current!.firstElementChild!, sign.current!) }
+    if (!right) play("right")
     void (GUEST ? right ? takeBack(mine!.at) : answer(point.text) : quick("confirm", { n, text: point.text, on: !right })).catch(failed)
   }
   const send = async (said: string) => {
@@ -189,21 +190,27 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
       {writing ? null : point.basis === "found" ? <Source url={point.url!} />
         : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span ref={sign} className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>
-            {may && (
-              <span key={right ? "right" : "open"} ref={swaps} className="flex items-center gap-1.5">
-                {right ? <Button variant="ghost" size="sm" data-hit onClick={press} className="text-muted-foreground"><Undo2 />Take it back</Button> : <>
-                  <Button variant="outline" size="sm" data-hit onClick={press}><Check />That’s right</Button>
-                  <Button ref={quite} variant={mine?.said ? "secondary" : "ghost"} size="sm" data-hit onClick={() => setWriting(true)} className={cn(!mine?.said && "text-muted-foreground")}><PencilLine />Not quite</Button>
-                </>}
-              </span>
-            )}
+            {may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
+              : <span className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>}
             {!GUEST && <Agreed all={heard.filter((h) => !h.said)} />}
           </div>
         )}
       {!writing && heard.filter((h) => h.said).map((h) => <Remark key={h.by + h.at} h={h} />)}
       <Wrong>{why}</Wrong>
     </li>
+  )
+}
+
+/** Whether a guess is right. The petal of the line lies between the two answers and leans to the one a hand is near; called right it fills, and the other answer folds away until that is taken back. */
+function Verdict({ right, said, by, quite, onRight, onQuite }: { right: boolean; /** A guest wrote what it is instead. */ said: boolean; by?: string; quite: React.RefObject<HTMLButtonElement | null>; onRight: () => void; onQuite: () => void }) {
+  const knob = useRef<HTMLSpanElement>(null), was = useRef(right)
+  useEffect(() => { if (right && !was.current) pops(knob.current!.firstElementChild!, knob.current!); was.current = right }, [right])
+  return (
+    <span dir="ltr" data-right={right || undefined} data-said={said || undefined} className="verdict">
+      <span className="other" inert={right}><button ref={quite} type="button" data-hit onClick={onQuite}>Not quite</button></span>
+      <span ref={knob} aria-hidden className="knob">{by ? <Face name={by} className="size-4" /> : <Petal fill={right ? 1 : 0} className="size-4" />}</span>
+      <Tip label={right ? "Take it back" : "It is known then"} offset={6}><button type="button" data-hit aria-pressed={right} onClick={onRight}>That’s right</button></Tip>
+    </span>
   )
 }
 
@@ -223,7 +230,7 @@ function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: strin
             }} className={cn(LINE, "block w-full resize-none field-sizing-content bg-transparent outline-none max-sm:text-base max-sm:leading-6")} />
           <div className="flex justify-end gap-1.5 pt-2"><Button variant="ghost" size="sm" onClick={away} className="text-muted-foreground">Cancel</Button><Button type="submit" size="sm" disabled={same || busy}>Send</Button></div>
         </form>
-      ) : <p dir="auto" className={cn(LINE, opened.current && "opens")}>{plain}</p>}
+      ) : <p dir={side(plain)} className={cn(LINE, opened.current && "opens")}>{plain}</p>}
     </div>
   )
 }
@@ -241,7 +248,7 @@ function Agreed({ all }: { all: Heard[] }) {
 
 /** What someone else says to a line. */
 export const Remark = ({ h }: { h: Heard }) => (
-  <div ref={fades} className="flex items-start gap-2 text-[13px] leading-5"><Face name={h.by} face={h.face} className="lands size-5" /><div className="min-w-0 flex-1 text-pretty wrap-anywhere"><p className="text-muted-foreground">{GUEST ? "You said" : <bdi>{h.by}</bdi>}</p><p dir="auto">{h.said}</p></div></div>
+  <div ref={fades} className="flex items-start gap-2 text-[13px] leading-5"><Face name={h.by} face={h.face} className="lands size-5" /><div className="min-w-0 flex-1 text-pretty wrap-anywhere"><p className="text-muted-foreground">{GUEST ? "You said" : <bdi>{h.by}</bdi>}</p><p dir={side(h.said)}>{h.said}</p></div></div>
 )
 
 function Nothing({ part }: { part: Part }) {

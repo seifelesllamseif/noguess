@@ -1,4 +1,4 @@
-//! What this computer has: its folders, its own window to choose one, and nomiss.
+//! What this computer has: its folders, its own window to choose one, a browser that makes a PDF, and nomiss.
 use crate::helpers::{held, secret};
 use crate::run::{NEVER, STARTS, find, run, says};
 use std::env::{home_dir, temp_dir};
@@ -57,6 +57,28 @@ pub fn choose(title: &str, from: &Path, gone: &AtomicBool) -> Result<Option<Stri
         None => says("kdialog", &["--title", title, "--getexistingdirectory", &from], None, gone),
         picked => Ok(picked),
     }
+}
+
+/// What can draw a page into a file by itself, without a window: by name where the computer finds programs so, and where a Mac keeps them.
+const BROWSERS: [&str; 10] = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", "/Applications/Chromium.app/Contents/MacOS/Chromium"];
+/// Said ahead of all else on that page: no script runs there, and nothing is asked of the web.
+const ONLY: &str = r#"<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'">"#;
+
+/// A page as a PDF, drawn by a browser this computer has. It begins as a new one each time, in a folder of its own that goes with it: nothing
+/// the person has in theirs is in there.
+pub fn pdf(html: &str) -> Result<Vec<u8>, String> {
+    let browser = BROWSERS.iter().find(|browser| find(browser).is_some()).ok_or("No browser here can make one by itself")?;
+    let dir = temp_dir().join(format!("noguess-{}", secret()));
+    let (page, file, own) = (dir.join("page.html"), dir.join("page.pdf"), dir.join("own"));
+    let failed = |e: io::Error| format!("The PDF was not made: {e}");
+    let made = DirBuilder::new().mode(0o700).create(&dir).and_then(|()| fs::write(&page, [ONLY, html].concat())).map_err(failed)
+        .and_then(|()| run(browser, &["--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-breakpad", "--disable-background-networking",
+            "--disable-component-update", "--use-mock-keychain", "--password-store=basic", "--host-resolver-rules=MAP * ~NOTFOUND", "--no-pdf-header-footer",
+            &format!("--user-data-dir={}", own.display()), &format!("--print-to-pdf={}", file.display()), &page.to_string_lossy()], "", Duration::from_secs(40), &NEVER, &mut |_| {}))
+        .and_then(|_| fs::read(&file).map_err(failed));
+    let _ = fs::remove_dir_all(dir);
+    made
 }
 
 /// Puts nomiss on this computer, once the person pressed the button that says so.

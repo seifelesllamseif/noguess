@@ -21,8 +21,8 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
     };
     let spent = Cell::default();
     let on = On { gone, seen: Some(&seen), spent: &spent };
-    // It goes with the version it was for. Where Claude Code names no price there is none.
-    let paid = |v: &mut Value| { let cost = v["cost"].as_f64().unwrap_or(0.0) + spent.get(); if cost > 0.0 { v["cost"] = cost.into() } };
+    // It goes with the version it was for. Where Claude Code counts none there is none.
+    let paid = |v: &mut Value| { let all = v["tokens"].as_u64().unwrap_or(0) + spent.get(); if all > 0 { v["tokens"] = all.into() } };
     let (idea, n) = (store::get(id)?, body["v"].as_i64().unwrap_or(0));
     let (v, words) = (version(&idea, n)?, |key: &str| text(&body[key]));
     let (found, open) = (research(&idea, v), list(&idea["open"]));
@@ -101,7 +101,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             Ok(())
         }),
         "turn" => {
-            let ways = think::directions(v, found, &on)?;
+            let ways = think::directions(v, found, words("part"), &on)?;
             change(id, |idea| { let v = version_mut(idea, n)?; v["directions"] = ways; paid(v); Ok(()) })
         }
         "take" => {

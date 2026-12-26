@@ -67,8 +67,8 @@ function points(kind: Kind) {
 /** A hand with its fingers up, about the middle of its palm. The thumb is on the left. */
 const fingers = ([a, b, c, thumb, apart]: number[]) => ["M-.15-.06Q-.2 .24 0 .25Q.2 .24 .15-.06Z", ...[a, b, c].map((out, i) => { const lean = (i - 1) * (0.1 + 0.26 * apart), long = 0.06 + 0.36 * out; return `M${f((i - 1) * 0.155)}-.1l${f(sin(lean) * long)} ${f(-cos(lean) * long)}` }), `M-.13 .1l${f(-sin(1.02) * (0.07 + 0.27 * thumb))} ${f(-cos(1.02) * (0.07 + 0.27 * thumb))}`].join("")
 
-/** After how long without anyone he falls asleep, and after how long he lies still. How often he thinks of something to do. */
-const TIRED = 8 * 60_000, STILL = 60_000, OFTEN = 2600
+/** After how long without anyone he falls asleep, and after how long he lies still. How often he blinks, and how often that is more: whoever reads is left to it. */
+const TIRED = 8 * 60_000, STILL = 60_000, OFTEN = 2600, PLAYS = 0.05, GLANCES = 0.25
 /** Away for longer than that is worth a wave; he says so once in a while only. */
 const AWAY = 2000, AGAIN = 60_000
 /** In pixels a second: how he falls, from when on he was thrown, and how fast he flies at most. */
@@ -572,13 +572,13 @@ function later() {
     const quietly = now - stirred
     if (!act && mood === "rest" && now > reading + 4000 && !low()) {
       if (quietly > TIRED) starts("sleep", his.REACTS.sleep)
-      else if (random() < 0.5) {
+      else if (random() < PLAYS) {
         const next = one(Object.keys(his.ACTS).filter((k) => !lately.includes(k))), words = his.ACTS[next].says
         lately.push(next)
         if (lately.length > 7) lately.shift()
         starts(next, his.ACTS[next])
-        if (words && random() < 0.45) setTimeout(() => { if (name === next) says(one(words)) }, 1100)
-      } else if (quietly > 4000) { const { x, y } = spot(), a = random() * TAU; sees = { x: x + cos(a) * 300, y: y - 80 + sin(a) * 200, until: now + 900 + random() * 900 } }
+        if (words && random() < 0.3) setTimeout(() => { if (name === next) says(one(words)) }, 1100)
+      } else if (quietly > 4000 && random() < GLANCES) { const { x, y } = spot(), a = random() * TAU; sees = { x: x + cos(a) * 300, y: y - 80 + sin(a) * 200, until: now + 900 + random() * 900 } }
     }
     blink()
     s.curl.v += (random() - 0.5) * 1400

@@ -165,6 +165,8 @@
   & [dir="rtl"] :is(h1, h2, strong) { letter-spacing: 0; }
 
   & .cover { position: relative; overflow: hidden; display: flex; flex-direction: column; height: var(--page, 100vh); padding: 22mm 20mm 18mm; background: #0a0a0a; color: #fafafa; break-after: page; }
+  /* A page is a hair longer than it says it is: the rest of it stayed white. */
+  & .cover { outline: 3px solid #0a0a0a; }
   & .cover:last-child { break-after: auto; }
   & .cover > img { position: absolute; top: 20mm; inset-inline-end: 20mm; width: 52mm; }
   & .cover :is(h1, .about) { max-width: 112mm; }
@@ -213,10 +215,26 @@
 .sheet > .paper:not(:has(> .cover)) { padding: 18mm; }
 @media print {
   @page { margin: 18mm 18mm 20mm; font: 8pt "Inter", system-ui, sans-serif; color: #737373; }
+  /* A page's margins have the colour of the scheme, whatever lies on it: in the dark they were black around white paper. */
+  html { color-scheme: light !important; }
   html, body { background: #fff !important; }
   body > *:not(#paper) { display: none !important; }
   #paper { display: block; }
 }
+
+/* What nomiss makes of an idea, as a picture (build.tsx): one step after the other comes, and the arrows run while it is handed over. */
+.tomap {
+  & rect { fill: var(--card); stroke: var(--border); }
+  & .whole { fill: color-mix(in oklab, var(--foreground) 14%, transparent); stroke: none; }
+  & .done { fill: var(--foreground); stroke: none; }
+  & circle { stroke: color-mix(in oklab, var(--foreground) 45%, transparent); stroke-width: 1.3; stroke-dasharray: 1.6 1.1; }
+  & circle[data-fill] { fill: var(--foreground); stroke: none; }
+  & path { stroke: color-mix(in oklab, var(--foreground) 40%, transparent); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  & .line { stroke: color-mix(in oklab, var(--foreground) 16%, transparent); stroke-width: 3; }
+  & .stop { animation: card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) calc(0.1s + var(--i) * 28ms) both; }
+  &[data-busy] g > path:first-child { stroke-dasharray: 3 3; animation: runs 0.4s linear infinite; }
+}
+@keyframes runs { to { stroke-dashoffset: -6; } }
 
 .card-in { animation: card-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
@@ -229,7 +247,7 @@
 .leaving, .leaving * { animation: none !important; }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
+@media (prefers-reduced-motion: reduce) { .tomap *, .option, .tool, .fanned i, .petal-pick .flower, .knob, .verdict .other, .auto > *, .auto path, .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > * { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
 
 /* What the AI does, step by step on one rail (timeline.tsx), and a line that is edited where it stands (version.tsx). After Pin UI (THIRD-PARTY.md). */
 .step { position: relative; animation: rises 0.24s var(--ease-soft) both; }
@@ -484,6 +502,68 @@ button:has(> .rays) { position: relative; }
 .sign .leaf[data-none] .line { stroke-dasharray: 1.6 1.5; }
 .flower[data-working] .leaf { animation: breathe 1.7s ease-in-out calc(var(--i) * 0.13s) infinite; }
 @keyframes breathe { 45% { transform: scale(0.72); opacity: 0.4; } }
+
+/* A line that goes where its row does, whichever side its own language is read from. */
+.along { text-align: -webkit-match-parent; text-align: match-parent; }
+
+/* What can be done with the idea (options.tsx): a picture of each, which comes alive under a hand. */
+.option { transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s, scale 0.15s; }
+.option:active { scale: 0.98; }
+.option:disabled { opacity: 0.5; }
+.option[aria-expanded="true"] { border-color: var(--ring); }
+.thing { position: relative; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; flex-shrink: 0; border-radius: 0.875rem; background: var(--muted); }
+.tool { position: absolute; right: -0.3125rem; bottom: -0.3125rem; width: 1.375rem !important; height: 1.375rem !important; padding: 0.25rem; border-radius: 9999px; background: var(--card); box-shadow: 0 0 0 1px var(--border); transition: translate 0.35s var(--ease-swing), rotate 0.35s var(--ease-swing), scale 0.35s var(--ease-swing); }
+.fanned { position: relative; width: 2rem; height: 1.625rem; }
+.fanned i { position: absolute; bottom: 0; left: 0.5rem; width: 1rem; height: 1.375rem; border: 1.5px solid; border-radius: 0.1875rem; background: var(--muted); transform-origin: 50% 130%; transition: rotate 0.4s var(--ease-swing); }
+.fanned i:first-child { rotate: -24deg; }
+.fanned i:nth-child(2) { rotate: 24deg; }
+@media (hover: hover) {
+  .option:enabled:hover { border-color: var(--ring); box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); }
+  .option:enabled:hover .tool { translate: -0.25rem -0.25rem; rotate: -12deg; scale: 1.2; }
+  .option:enabled:hover .fanned i:first-child { rotate: -40deg; }
+  .option:enabled:hover .fanned i:nth-child(2) { rotate: 40deg; }
+}
+.petal-pick { display: flex; align-items: center; gap: 0.5rem; min-width: 0; height: 2.25rem; padding-inline: 0.5rem 0.625rem; border-radius: var(--radius-lg); font-size: 13px; font-weight: 500; outline: none; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+.petal-pick .flower { transition: scale 0.35s var(--ease-swing), rotate 0.35s var(--ease-swing); }
+.petal-pick:hover { background: var(--muted); }
+.petal-pick:hover .flower { scale: 1.2; rotate: -10deg; }
+.petal-pick:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.petal-pick[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+
+/* Whether a guess is right (version.tsx): the petal leans to the answer a hand is near, and fills with it. The other answer folds away. */
+.verdict { position: relative; isolation: isolate; display: inline-flex; align-items: center; height: 2rem; padding: 0.1875rem; border-radius: 9999px; background: var(--muted); font-size: 13px; font-weight: 500; transition: background-color 0.3s; }
+.verdict button { height: 1.625rem; padding-inline: 0.6875rem; border-radius: 9999px; color: var(--muted-foreground); white-space: nowrap; outline: none; transition: color 0.2s, box-shadow 0.2s; }
+.verdict button:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.verdict .other { display: grid; grid-template-columns: 1fr; transition: grid-template-columns 0.4s var(--ease-spring), opacity 0.2s; }
+.verdict .other button { min-width: 0; overflow: clip; }
+.knob { position: relative; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; flex-shrink: 0; border-radius: 9999px; background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent); transition: translate 0.4s var(--ease-swing), rotate 0.4s var(--ease-swing); }
+.verdict[data-said] .other button { color: var(--foreground); }
+.verdict[data-said] .knob { translate: -0.25rem 0; rotate: -24deg; }
+@media (hover: hover) {
+  .verdict button:hover { color: var(--foreground); }
+  .verdict:not([data-right]):has(.other button:hover) .knob { translate: -0.3125rem 0; rotate: -30deg; }
+  .verdict:not([data-right]):has(> button:hover) .knob { translate: 0.3125rem 0; rotate: 30deg; }
+  .verdict:not([data-right]):has(> button:hover) .full { transform: scale(0.55) !important; }
+}
+.verdict[data-right] { background: var(--primary); }
+.verdict[data-right] .other { grid-template-columns: 0fr; opacity: 0; }
+.verdict[data-right] .other button { padding-inline: 0; }
+.verdict[data-right] > button, .verdict[data-right] > button:hover { color: var(--primary-foreground); }
+
+/* Auto (forward.tsx): a wheel of petals on a short road. Off it is closed; on it has rolled to the other end, and turns for as long as something goes on. */
+.auto { --open: 0.42; position: relative; width: 5rem; height: 2rem; flex-shrink: 0; border-radius: 9999px; background: color-mix(in oklab, var(--muted-foreground) 16%, transparent); color: color-mix(in oklab, var(--muted-foreground), var(--foreground) 30%); font-weight: 500; outline: none; transition: background-color 0.35s, color 0.35s, box-shadow 0.2s; }
+.auto > * { position: absolute; transition: translate 0.55s var(--ease-swing), rotate 0.55s var(--ease-swing); }
+.auto > span { top: 0.375rem; right: 0.6875rem; line-height: 1.25rem; }
+.auto > svg { top: 0.25rem; left: 0.25rem; width: 1.5rem; height: 1.5rem; padding: 0.1875rem; border-radius: 9999px; background: var(--background); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.auto path { transform: rotate(calc(var(--n) * 60deg)) scale(var(--open)); transition: transform 0.5s var(--ease-swing) calc(var(--n) * 28ms); }
+.auto:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.auto:disabled { opacity: 0.5; }
+.auto[aria-checked="true"] { --open: 1; background: var(--primary); color: var(--primary-foreground); }
+.auto[aria-checked="true"] > svg { translate: 3rem 0; rotate: 240deg; }
+.auto[aria-checked="true"] > span { translate: -1.75rem 0; }
+.auto[data-turns] > svg { animation: wheels 2.6s linear 0.5s infinite; }
+@keyframes wheels { from { rotate: 240deg; } to { rotate: 600deg; } }
+@media (hover: hover) { .auto:enabled:hover { --open: 0.62; } .auto[aria-checked="true"]:enabled:hover { --open: 0.9; } }
 
 /* Each part of an icon moves about its own middle; what turns, about the icon's. */
 .drawn [data-m] { transform-box: fill-box; transform-origin: center }

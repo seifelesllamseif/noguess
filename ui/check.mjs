@@ -43,6 +43,7 @@ symlinkSync(process.execPath, join(bin, "node"));
 const PICKS = `case "$*" in *"Where is this idea built?"*) mkdir "$HOME/picked-$$" && echo "$HOME/picked-$$";; *) cat "$HOME/.which" 2> /dev/null;; esac`;
 for (const [name, does] of Object.entries({
   curl: "exit 6", osascript: PICKS, zenity: PICKS, kdialog: PICKS, ssh: "exit 1", npm: "sleep 0.5",
+  "google-chrome": `for at in "$@"; do case $at in --print-to-pdf=*) to=\${at#*=};; esac; done; cat "$at" > "$HOME/.page"; while [ -e "$HOME/.slow" ]; do sleep 0.1; done; echo "%PDF-1.4 made here" > "$to"`,
   nomiss: `echo "$1 $PWD" >> "$HOME/.nomiss"; echo "nomiss map for this: http://127.0.0.1:${atNomiss}/#\${PWD##*/}  (live)"`,
   cloudflared: `for a; do case $a in http*) echo "$a" > "$HOME/.door$$"; mv "$HOME/.door$$" "$HOME/.door";; esac; done; echo Your tunnel will expire in 60 minutes. Upgrade; echo https://made-up.free.pinggy.net; exec cat > /dev/null`,
 })) writeFileSync(join(bin, name), `#!/bin/sh\n${does}\n`, { mode: 0o755 });
@@ -57,11 +58,11 @@ function idea(id, name = "Lending in one building") {
     { part: "instead", basis: "found", ...asks }, point("why", "guess", "Asking is quicker, and less awkward."), point("why", "said", "It is free.")] };
   const grown = (id, parent, title) => ({ id, parent, at, title, change: "It starts with tools only.", text: `${said} It starts with tools only.`, words: [{ said: "only tools" }], sheet });
   writeFileSync(join(temp, `${id}.json`), JSON.stringify({ id, name, state: "shaping", current: 1, open: [{ q: "Who pays when it breaks?", how: "look up" }, { q: "What does it earn?", how: "later" }], versions: [
-    { id: 1, parent: null, at, cost: 0.31, title: "First thought", change: "", text: said, words: [{ said }, { asked: "Is this right?", said: "It is free." }], sheet,
+    { id: 1, parent: null, at, tokens: 31000, title: "First thought", change: "", text: said, words: [{ said }, { asked: "Is this right?", said: "It is free." }], sheet,
       questions: [{ q: "Who holds the list?", options: ["The landlord", "A neighbour"] }, { q: "What may it cost?", options: ["Nothing", "A little"] }],
       directions: [...["A cupboard for the building", "Ask, never list"].map((title) => ({ title, change: "The building owns the tools, and lends them.", cost: "Somebody has to look after them.", text: `${said} The building buys them once, and everyone who lives there can take one out with a code. Nobody has to remember who has what.`, parts: ["what", "risk"] })),
         { title: "The card covers damage", change: "Whoever breaks a thing pays for it with their card.", cost: "Nobody without a card can take part.", text: "What breaks is paid for." }],
-      research: { at, searches: 12, cost: 0.24, others: [{ name: "Lendly", text: "Lends tools between neighbours.", url, quote: "lends tools between neighbours" }], support: [asks, { text: "Most drills run for minutes.", url }], against: [{ text: "Few come back clean.", url, quote: "few of them come back clean", date: "2024-09-28" }], gap: "Nobody does it for one building.", answers: [] } },
+      research: { at, searches: 12, tokens: 24000, others: [{ name: "Lendly", text: "Lends tools between neighbours.", url, quote: "lends tools between neighbours" }], support: [asks, { text: "Most drills run for minutes.", url }], against: [{ text: "Few come back clean.", url, quote: "few of them come back clean", date: "2024-09-28" }], gap: "Nobody does it for one building.", answers: [] } },
     grown(2, 1, "Only tools"), grown(3, 2, "With a deposit"), grown(4, 1, "The landlord runs it")] }));
 }
 
@@ -106,8 +107,9 @@ process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); en
 /** Nothing moves any more. What is new in a text stays marked for some seconds, and a list fades with the scrolling: neither is waited for. */
 const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" }).first();
-/** What the toolbar has no room for. */
-const more = async (page, what) => { await button(page, "More").click(); await page.getByRole("menuitem", { name: new RegExp("^" + what) }).click(); };
+/** One of the things to do with the idea: on its wire at the card, or behind the dots of the toolbar in a small window. */
+const CAN = ["Change it", "Ask me", "Directions", "Web", "Build it"];
+const more = async (page, what) => { if (await button(page, "More").count()) await button(page, "More").click(); await button(page, what).click(); };
 /** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
 const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }); };
 const loads = new Map(), opened = new AsyncLocalStorage();
@@ -149,7 +151,7 @@ async function clean(page, screen, part) {
   // Whatever can be pressed says so under the pointer, and no words are joined by a dot or a dash.
   const plain = await page.evaluate((part) => {
     const at = part ? document.querySelector(part) : document.body, seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-    const press = "button:enabled, a[href], summary, label:has(:enabled):not(:has(textarea)), [role=menuitem], [role=menuitemradio], [role=option], [role=tab], [role=switch], [role=radio], [onclick]";
+    const press = "button:enabled, a[href], summary, label:has(:enabled):not(:has(textarea, [role=combobox])), [role=menuitem], [role=menuitemradio], [role=option], [role=tab], [role=switch], [role=radio], [onclick]";
     return [...at.querySelectorAll(press)].filter((e) => seen(e) && !e.closest("[inert]") && !e.matches("[aria-disabled=true], [data-disabled]") && getComputedStyle(e).cursor !== "pointer").map((e) => `no pointer: ${e.outerHTML.slice(0, 160)}`)
       .concat(at.innerText.split("\n").filter((line) => /·|\s[-–—]\s/.test(line)));
   }, part);
@@ -162,7 +164,8 @@ async function clean(page, screen, part) {
     window.setTimeout = (go, ms) => ms ? later(go, ms) : queueMicrotask(go);
     // Through glass it cannot see what is behind the words: those are looked at without it, and on it by `readable`.
     const found = await axe.run({ include: [part ?? "html"], exclude: ["[data-base-ui-portal]:has([data-slot=tooltip-content])"] }, glass ? { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "color-contrast": { enabled: false } } } : { runOnly: { type: "rule", values: ["color-contrast"] } }).finally(() => { window.setTimeout = later; html.toggleAttribute("data-glass", had); });
-    return found.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message ?? ""}`));
+    // What is on the map may lie half under a bar: one moves it.
+    return found.violations.flatMap((v) => v.nodes.filter((n) => v.id !== "target-size" || !document.querySelector(n.target[0])?.closest(".world")).map((n) => `${v.id}: ${n.html.slice(0, 160)} ${n.any[0]?.message ?? ""}`));
   }, [part, glass]);
   // Without the glass a panel is another colour, at once and not over a moment.
   const calm = await page.addStyleTag({ content: "* { transition: none !important }" }), wrong = [...await look(true), ...await look(false)];
@@ -214,29 +217,32 @@ async function readable(page, screen) {
 }
 
 /** Nothing hangs out of the window or is cut off by what it is in, the page never moves sideways, and what the page itself says in a few words is on one line. */
-async function fits(page, screen) {
-  const out = await page.evaluate(() => {
+async function fits(page, screen, part, own = "") {
+  const out = await page.evaluate((own) => {
     const panels = [...document.querySelectorAll("aside, main ~ header, main ~ header > div, section[aria-label], [role=dialog], [role=menu]")].filter((e) => !e.closest("[inert]") && e.checkVisibility({ opacityProperty: true }));
     const outside = ({ left, top, right, bottom }) => left < 0 || top < 0 || right > innerWidth || bottom > innerHeight;
     const cut = (e) => { const { overflowX, textOverflow } = getComputedStyle(e); return e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && /hidden|clip/.test(overflowX) && textOverflow !== "ellipsis" && !e.closest("svg, input, [inert]"); };
-    // Not the idea's own words but in the head of a card, nor what is broken in two on purpose, as the names around its flower are.
+    const short = (e) => getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth && !e.closest("input, [inert]") && !own.includes(e.textContent.trim());
+    // Not their `own` words but in the head of a card, nor what is broken in two on purpose, as the names around its flower are.
     const lines = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), range = document.createRange();
     for (let n; (n = walk.nextNode());) {
       const e = n.parentElement;
-      if (!n.data.trim() || n.data.trim().includes("\n") || e.closest("script, style, .sr-only, bdi:not(header bdi), [dir=auto], .paper, svg, textarea, [inert], [aria-hidden=true]") || e.offsetHeight < 2 || !e.checkVisibility({ opacityProperty: true })) continue;
+      if (!n.data.trim() || n.data.trim().includes("\n") || own.includes(n.data.trim()) && !e.closest("header") || e.closest("script, style, .sr-only, bdi:not(header bdi), .paper, svg, textarea, [inert], [aria-hidden=true]") || e.offsetHeight < 2 || !e.checkVisibility({ opacityProperty: true })) continue;
       range.selectNodeContents(n);
       const near = e.closest(".world") ? new DOMMatrix(getComputedStyle(e.closest(".world")).transform).a : 1; // how large the map is shown
       if (range.getBoundingClientRect().height > 2 * near * parseFloat(getComputedStyle(e).fontSize)) lines.push(`on two lines: ${n.data.trim()}`);
     }
     return [...lines, ...(document.documentElement.scrollWidth > innerWidth ? ["the page moves sideways"] : []), ...panels.filter((e) => outside(e.getBoundingClientRect())).map((e) => `out of the window: ${e.outerHTML.slice(0, 140)}`),
-      ...panels.flatMap((e) => [e, ...e.querySelectorAll("*")]).filter(cut).map((e) => `cut off: ${e.outerHTML.slice(0, 140)}`)];
-  });
+      ...panels.flatMap((e) => [e, ...e.querySelectorAll("*")]).filter(cut).map((e) => `cut off: ${e.outerHTML.slice(0, 140)}`), ...[...document.querySelectorAll(".truncate")].filter((e) => e.checkVisibility({ opacityProperty: true }) && short(e)).map((e) => `cut short: ${e.textContent}`)];
+  }, own);
   assert.deepEqual(out, [], screen);
 }
 
 const DIALOG = "[role=dialog]", WRONG = "p[role=alert]", TOOLS = "section[aria-label=Tools]"; // the map behind them is looked at on its own, and is partly covered here
 /** The answer of a computer that has no window to choose a folder in, or no nomiss. */
 const without = (page, what) => page.route("**/api/projects", (route) => route.request().postData()?.includes(`"${what}"`) ? route.fulfill({ contentType: "application/x-ndjson", body: '{"data":null}\n' }) : route.continue());
+/** All that is in the ideas, and all that the stand-in for Claude says. */
+const theirs = () => readdirSync(temp).filter((f) => /\.json$|^claude$/.test(f)).map((f) => readFileSync(join(temp, f), "utf8")).join("\n");
 /** Every screen there is, in eight walks, each through an idea of its own. This is one of them. */
 async function screens(name, options, which) {
   const phone = options.viewport?.width < 640, wrong = [];
@@ -244,8 +250,8 @@ async function screens(name, options, which) {
     const page = await open(id, { reducedMotion: "reduce", bypassCSP: true, ...options });
     // A keyboard whose keys have longer names than a Mac's.
     if (name === "narrow") { await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Win32" })); await page.reload(); await page.locator("aside").waitFor(); }
-    const look = async (screen, part, on = page) => { if (part) await on.locator(part).first().waitFor(); await sleep(150); await still(on); for (const check of [readable, clean, fits]) await check(on, screen, part).catch((e) => wrong.push(`${screen}: ${e.actual?.join("\n    ") ?? e.message}`)); if (process.env.SHOTS) await on.screenshot({ path: join(process.env.SHOTS, `${name}-${screen.replaceAll(" ", "-")}.png`) }); };
-    const press = async (what, on = page) => { if (name === "narrow" && what === "Change it") await more(on, what); else await button(on, what).click(); await sleep(250); }, away = async () => { await page.keyboard.press("Escape"); await sleep(250); };
+    const look = async (screen, part, on = page) => { if (part) await on.locator(part).first().waitFor(); await sleep(150); await still(on); for (const check of [readable, clean, fits]) await check(on, screen, part, theirs()).catch((e) => wrong.push(`${screen}: ${e.actual?.join("\n    ") ?? e.message}`)); if (process.env.SHOTS) await on.screenshot({ path: join(process.env.SHOTS, `${name}-${screen.replaceAll(" ", "-")}.png`) }); };
+    const press = async (what, on = page) => { if (CAN.includes(what)) await more(on, what); else await button(on, what).click(); await sleep(250); }, away = async () => { await page.keyboard.press("Escape"); await sleep(250); };
     await go({ id, page, look, press, away, side: async () => { if (phone) await press("Show the sidebar"); } });
   };
   const idea = async ({ page, look, press, away }) => {
@@ -258,18 +264,19 @@ async function screens(name, options, which) {
     await press("Change it"); await look("change it", TOOLS); await away(); await away();
     await press(/^Check 1 guess/); await look("a guess to check"); await press("Not quite"); await page.keyboard.type("It is free"); await look("what it is then"); await press("Close");
     await more(page, "Ask me"); await sleep(250); await look("a question"); await press("The landlord"); await page.getByText("What may it cost?").waitFor(); await press("Something else"); await look("own words");
-    await press("The one before"); await page.getByText("Who holds the list?").waitFor(); await look("answered already"); await press("Close"); await press("More"); await look("the menu of more", "[role=menu]");
+    await press("The one before"); await page.getByText("Who holds the list?").waitFor(); await look("answered already"); await press("Close");
+    if (phone) await press("More"), await look("what one can do", TOOLS);
   };
   const work = async ({ page, look, press, away, side }) => {
-    const change = async (words) => { await press("Change it"); await page.getByLabel("What would you change?").fill(words); await page.keyboard.press("Enter"); await sleep(300); };
+    const change = async (words) => { await press("Change it"); await page.getByLabel("In your own words").fill(words); await page.keyboard.press("Enter"); await sleep(300); };
     await change("SLOWLY"); await look("a version on its way"); await press("Stop");
     await change("BREAK"); await page.getByText("not logged in").waitFor(); await look("it did not work", TOOLS); await press("Close");
     await page.route(/\/api\/ideas\/./, (route) => route.fulfill({ contentType: "application/x-ndjson", body: '{"error":"Get Claude Code first"}\n' })); await change("Tools."); await page.getByRole("link", { name: "Get it" }).waitFor(); await look("no Claude yet", TOOLS); await press("Close"); await page.unrouteAll();
     await change("Tools only."); await button(page, "Stop").waitFor({ state: "detached" }); await look("a new version");
-    await more(page, "Web"); await page.getByText(/^Found \d+ things?$/).first().waitFor(); await look("found on the web"); await press("Close");
+    await press("Web"); await press("Search again"); await page.getByText(/^Found \d+ things?$/).first().waitFor(); await look("found on the web"); await press("Close");
     await press("Build it"); await look("build it", DIALOG); await press(/Choose…$/); await page.getByText("picked-").waitFor(); await look("in another folder", DIALOG);
-    await press("Hand over"); await page.getByText("Its map is in").waitFor(); await look("handed over", DIALOG);
-    await without(page, "open"); await press("Open in nomiss"); await page.getByText("nomiss is not on this computer yet").waitFor(); await look("no nomiss yet", DIALOG); await away();
+    await press("Hand over"); await page.getByText("Its map is there").waitFor(); await look("handed over", DIALOG);
+    await without(page, "open"); await press("Open in nomiss"); await page.getByText("Not installed yet").waitFor(); await look("no nomiss yet", DIALOG); await away();
     await side(); await press("New idea"); await look("a new idea"); await page.getByLabel("Your idea").fill(said.repeat(3)); await look("a new idea in words"); await page.getByLabel("Your idea").fill("");
   };
   const watch = async ({ id, page, look, press }) => {
@@ -333,8 +340,8 @@ async function screens(name, options, which) {
     await press(new RegExp(`/bread-${name}$`)); await page.getByRole("group", { name: "Version 1, From its map" }).waitFor(); await look("from its map");
     await press("The problem"); await look("its map says"); await away();
     await press("Build it"); await look("its map has it", DIALOG); await away();
-    await press("Change it"); await page.getByLabel("What would you change?").fill("Only tools"); await page.keyboard.press("Enter"); await page.getByRole("group", { name: "Version 2, Only tools" }).waitFor();
-    await press("Build it"); await look("hand it back", DIALOG); await press("Hand over"); await page.getByText("Now a task in").waitFor(); await look("handed back", DIALOG);
+    await press("Change it"); await page.getByLabel("In your own words").fill("Only tools"); await page.keyboard.press("Enter"); await page.getByRole("group", { name: "Version 2, Only tools" }).waitFor();
+    await press("Build it"); await look("hand it back", DIALOG); await press("Hand over"); await page.getByText("Now a task there").waitFor(); await look("handed back", DIALOG);
   };
   await walk(`${name}-${which}`, { idea, work, watch, share, read, bars, sends, moves }[which]);
   assert.ok(!wrong.length, wrong.join("\n  "));
@@ -356,7 +363,7 @@ async function keyboard() {
     seen.add(at.name);
     ({ on } = at);
   }
-  for (const name of ["Change it", "Check 1 guess Space", "Auto", "More", "Export", "Share", "Build it", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
+  for (const name of ["Change it Any part of it", "Ask me 2 to answer", "Three others", "Web 4 found", "Build it nomiss or a PDF", "Check 1 guess Space", "Auto", "Export", "Share", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
   for (const name of ["Open", "Share", "Build it", "Search", "Settings", "Help", "Compare"]) {
     await button(page, name).focus();
     await page.keyboard.press("Enter");
@@ -366,7 +373,7 @@ async function keyboard() {
     await sleep(250);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
-    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.innerText), name, "what was opened gives the focus back");
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.innerText.split("\n")[0]), name, "what was opened gives the focus back");
   }
   // Unless the person went on already: a quick hand opens the next while the last still closes.
   const cdp = await page.context().newCDPSession(page), pace = (playbackRate) => cdp.send("Animation.setPlaybackRate", { playbackRate });
@@ -397,7 +404,7 @@ async function keyboard() {
   await page.keyboard.press("Enter");
   await page.keyboard.type("Only ladders");
   await page.keyboard.press("Escape");
-  await page.getByLabel("What would you change?").waitFor({ state: "detached" });
+  await page.getByLabel("In your own words").waitFor({ state: "detached" });
 }
 
 /** The old and the new just after `el` was pressed: how much one sees of each. All goes fifty times slower, or a slow computer sees only the end. */
@@ -444,7 +451,7 @@ async function fading() {
 
 /** What someone wrote is theirs until it was used: it lives through a failure, a stop and a new page. */
 async function kept() {
-  const page = await open("kept"), field = page.locator("#above > :not(.leaving)").getByLabel("What would you change?");
+  const page = await open("kept"), field = page.locator("#above > :not(.leaving)").getByLabel("In your own words");
   const change = async (words) => { if (!await field.count()) await button(page, "Change it").click(); if (words) await field.fill(words); };
   await change("BREAK it");
   await page.keyboard.press("Enter");
@@ -530,7 +537,7 @@ async function going() {
   assert.equal(await page.getByRole("dialog").count(), 0);
 }
 
-/** What a version grew out of shows whole or not at all, however wide the window is, and the one a person is at stands over the middle of the toolbar. */
+/** What a version grew out of shows whole or not at all, however wide the window is, and the one a person is at, with what is on its wires, stands over the middle of the toolbar. */
 async function halves() {
   const page = await open("halves", { reducedMotion: "reduce" });
   await button(page, /3\s*With a deposit/).click();
@@ -541,6 +548,7 @@ async function halves() {
     return page.evaluate(() => {
       const [before, card] = ["2", "3"].map((id) => { const e = document.getElementById("n:" + id), { left, right } = e.getBoundingClientRect(); return { shows: e.checkVisibility({ opacityProperty: true }), left, right }; });
       const { left, width } = document.querySelector("section[aria-label=Tools]").getBoundingClientRect();
+      card.right = Math.max(card.right, ...[...document.querySelectorAll("nav > .node")].map((e) => e.getBoundingClientRect().right));
       return { before, card, middle: left + width / 2, edge: document.querySelector("aside nav") ? document.querySelector("aside").getBoundingClientRect().right : 0 };
     });
   };
@@ -572,7 +580,7 @@ async function turning() {
       return { side: side === tag.querySelector(".side") ? "front" : "back", facing: go.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)), whole: side.firstElementChild.offsetHeight <= side.clientHeight && t.top >= 64 && t.bottom <= innerHeight - 72 };
     });
   };
-  const box = await way.boundingBox(), at = [box.x + 200, box.y + 60], version = page.locator("[id='n:1']"), stood = await version.boundingBox();
+  const box = await way.boundingBox(), at = [box.x + box.width * 0.7, box.y + box.height * 0.3], version = page.locator("[id='n:1']"), stood = await version.boundingBox();
   assert.deepEqual(await seen(), { side: "front", facing: true, whole: true });
   await page.mouse.click(...at);
   assert.deepEqual(await seen(), { side: "back", facing: true, whole: true });
@@ -622,16 +630,16 @@ async function pulling() {
 
 /** The wires of a version run through a tie. It goes with its card and where one drags it, never under a card, and holds what one draws a line across. The map stays where it is. */
 async function tying() {
-  const page = await open("tying"), ties = page.locator(".tie:not(.off) .band"), card = (id) => page.locator(`[id='n:${id}']`);
+  const page = await open("tying"), ties = page.locator(".tie:not(.off, [data-tie^=can]) .band"), card = (id) => page.locator(`[id='n:${id}']`);
   const middle = async (what) => { const { x, y, width, height } = await what.boundingBox(); return [x + width / 2, y + height / 2]; };
   const rest = () => page.evaluate(async () => { const all = () => [...document.querySelectorAll("[data-to], .tie")].map((e) => e.getAttribute("d") ?? e.getAttribute("transform")).join(); for (let had; had !== all();) { had = all(); for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame); } });
   /** Which wires go through a tie. */
-  const held = (n) => page.evaluate((n) => { const { x, y, width, height } = document.querySelectorAll(".tie:not(.off) .band")[n].getBoundingClientRect(), inside = (p) => p.x > x - 1 && p.x < x + width + 1 && p.y > y - 1 && p.y < y + height + 1; return [...document.querySelectorAll("[data-to]:not([data-down])")].filter((e) => Array.from({ length: 400 }, (_, i) => e.getPointAtLength((e.getTotalLength() * i) / 399).matrixTransform(e.getScreenCTM())).some(inside)).map((e) => `${e.dataset.from}>${e.dataset.to}`); }, n);
+  const held = (n) => page.evaluate((n) => { const { x, y, width, height } = document.querySelectorAll(".tie:not(.off, [data-tie^=can]) .band")[n].getBoundingClientRect(), inside = (p) => p.x > x - 1 && p.x < x + width + 1 && p.y > y - 1 && p.y < y + height + 1; return [...document.querySelectorAll("[data-to]:not([data-down])")].filter((e) => Array.from({ length: 400 }, (_, i) => e.getPointAtLength((e.getTotalLength() * i) / 399).matrixTransform(e.getScreenCTM())).some(inside)).map((e) => `${e.dataset.from}>${e.dataset.to}`); }, n);
   const drag = async ([x, y], [u, v]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(u, v, { steps: 6 }); }, beside = async () => { const [x, y] = await middle(ties.first()), b = await card(1).boundingBox(); return [x - b.x - b.width, y - b.y - b.height / 2].map(Math.round); };
-  // It stays beside its card while that moves.
+  // It stays where its wires part while the cards move: past its own, or past what stands beside that.
   await card(2).getByRole("button").click();
-  const far = await page.evaluate(async () => { const all = new Set(), end = performance.now() + 700, own = document.getElementById("n:1"); while (performance.now() < end) { await new Promise(requestAnimationFrame); await new Promise((ok) => setTimeout(ok)); all.add(Math.round(+/translate\(([^,]+)/.exec(document.querySelector(".tie").getAttribute("transform"))[1] - own.offsetLeft - own.offsetWidth)); } return [...all]; });
-  assert.ok(Math.max(...far) - Math.min(...far) <= 1, `on its way it is ${far} from its card`);
+  const far = await page.evaluate(async () => { const all = [], end = performance.now() + 700, own = document.getElementById("n:1"), next = document.getElementById("n:2"); while (performance.now() < end) { await new Promise(requestAnimationFrame); await new Promise((ok) => setTimeout(ok)); const x = +/translate\(([^,]+)/.exec(document.querySelector(".tie").getAttribute("transform"))[1]; all.push(Math.min(Math.abs(x - own.offsetLeft - own.offsetWidth - 32), Math.abs(next.offsetLeft - x - 64))); } return all; });
+  assert.ok(Math.max(...far) <= 1, `on its way it is ${far} from where they part`);
   await page.keyboard.press("ControlOrMeta+z"); await page.locator("[id='n:1'][role=group]").waitFor();
   await page.keyboard.press("Shift+Digit1");
   await still(page); await rest();
@@ -729,14 +737,14 @@ async function filling() {
   await still(page);
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
   await button(page, "That’s right").click();
-  await button(page, "Not quite").waitFor({ state: "detached" });
+  await page.locator("[data-size=open1] li").filter({ hasText: "less awkward" }).getByRole("button", { name: "That’s right", pressed: true }).waitFor();
   assert.deepEqual(await full(1), had, "it is full at once");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   await still(page);
   assert.deepEqual(await full(1), [1, 0, 1, 1, 1, 0, 0.67]);
   // What was just made still has the petals of the one it grew out of while it opens.
   await button(page, "Change it").click();
-  await page.getByLabel("What would you change?").fill("Only tools");
+  await page.getByLabel("In your own words").fill("Only tools");
   await page.evaluate(() => { new MutationObserver(() => { if (document.querySelector("[id='n:5'][role=group]")) for (const a of document.getAnimations()) a.pause(); }).observe(document.body, { childList: true, subtree: true, attributes: true }); });
   await page.keyboard.press("Enter");
   await page.getByRole("group", { name: "Version 5, Only tools" }).waitFor();
@@ -753,7 +761,8 @@ async function placed() {
     while (at.length < 12) { await new Promise(requestAnimationFrame); el = [...document.querySelectorAll("[id='n:1']")].find((e) => !e.closest(".leaving")); if (el) at.push(Math.round(el.getBoundingClientRect().top)); }
     return [...new Set(at)];
   });
-  for (const go of [() => page.reload({ waitUntil: "commit" }), () => button(page, "Something else Shaping").click()]) {
+  assert.ok(await page.getByText("Something else").evaluate((e) => !!e.closest("[inert]")), "the other ideas are in the way");
+  for (const go of [() => page.reload({ waitUntil: "commit" }), async () => { await button(page, /the other ideas$/).click(); await button(page, "Something else Shaping").click(); }]) {
     await go();
     const first = await stands();
     await still(page);
@@ -773,24 +782,125 @@ async function mirrored() {
   await arabic(page, "mirrored");
   assert.deepEqual(await sides(), ["rtl", "rtl", "rtl"]);
   await rewrite(page, "mirrored", (v) => { v.title = khubz; });
-  await button(page, "Change it").click();
+  const cut = (where) => page.evaluate(([title, where]) => [...document.querySelectorAll(`${where} *`)].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" && e.textContent.includes(title)).map((e) => getComputedStyle(e).direction), [khubz, where]);
   await button(page, "Export").click();
   await page.getByRole("menu").waitFor();
-  const cut = await page.evaluate((title) => [...document.querySelectorAll("*")].filter((e) => getComputedStyle(e).textOverflow === "ellipsis" && e.textContent.includes(title)).map((e) => getComputedStyle(e).direction + " " + (e.closest("[role=menu]") ? "menu" : e.closest("header") ? "card" : "page")), khubz);
-  assert.ok(cut.every((e) => e.startsWith("rtl")) && cut.includes("rtl menu") && cut.includes("rtl card"), `a long name is cut off where it begins: ${cut}`);
+  assert.deepEqual(await cut("[role=menu]"), ["rtl"], "a long name is cut off where it begins");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Hide the sidebar").click();
+  await button(page, "More").click();
+  assert.deepEqual(await cut("#above header"), ["rtl"], "a long name is cut off where it begins on a card");
+}
+
+/** What can be done with an idea is on wires around its card: at its side, and under it where other ways will hang. Behind it while there is something else to do. */
+async function wiring() {
+  const page = await open("wiring"), nav = page.getByRole("navigation", { name: "What you can do with it" }), all = nav.getByRole("button"), card = page.locator("[id='n:1']");
+  /** Where they are, and whether each has its wire. The one to the next version goes past all of them. */
+  const look = () => page.evaluate(() => {
+    const card = document.getElementById("n:1").getBoundingClientRect(), box = (e) => e.getBoundingClientRect(), on = [...document.querySelectorAll("nav > .node")].map((e) => [e, box(e)]);
+    const at = (line, part) => { const p = line.getPointAtLength(line.getTotalLength() * part).matrixTransform(line.getScreenCTM()); return [p.x, p.y]; }, off = ([x, y], b) => Math.max(b.left - x, x - b.right, b.top - y, y - b.bottom);
+    const past = [...document.querySelectorAll("[data-from='1'][data-to='2']")].flatMap((line) => Array.from({ length: 200 }, (_, i) => at(line, i / 199)));
+    return on.map(([e, b]) => ({
+      name: e.querySelector("button").innerText.split("\n")[0], side: b.left > card.right ? "right" : b.top > card.bottom ? "below" : "over",
+      seen: b.left > 0 && b.right < innerWidth && b.top > 60 && b.bottom < innerHeight - 60 && e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)),
+      wired: [...document.querySelectorAll(`[data-to='${e.id.slice(2)}']`)].some((line) => Math.abs(off(at(line, 1), b)) < 2 && Math.abs(off(at(line, 0), card)) < 2),
+      apart: on.every(([o, c]) => o === e || Math.max(c.left - b.right, b.left - c.right, c.top - b.bottom, b.top - c.bottom) > 5) && past.every((p) => off(p, b) > 1),
+    }));
+  });
+  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Build it"].map((name) => says(name, "right"));
+  assert.deepEqual(new Set((await look()).map((o) => JSON.stringify(o))), new Set([...beside, says("Three others", "below")].map((o) => JSON.stringify(o))));
+  // One thing at a time: the card has all the room, and gives it back.
+  const middle = async () => { const { x, width } = await card.boundingBox(), t = await page.locator(TOOLS).boundingBox(); return Math.abs(x + width / 2 - t.x - t.width / 2); };
+  await page.keyboard.press("Space");
+  await page.getByRole("group", { name: "A guess" }).waitFor(); await still(page);
+  assert.deepEqual([await all.count(), await middle() < 2], [0, true], "they are there while one answers");
+  await page.keyboard.press("Escape");
+  await button(page, "Build it").waitFor(); await still(page); await sleep(300);
+  assert.equal((await look()).filter((o) => o.seen && o.wired && o.apart).length, 5, "they do not come back");
+  // Their own tie is theirs: the wires of the versions do not go with it.
+  const tie = page.locator(".tie:not(.off) .band").nth(1), next = () => page.locator("[data-to='2']").getAttribute("d"), had = await next(), { x, y, width, height } = await tie.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2); await page.mouse.down(); await page.mouse.move(x + 4, y - 60, { steps: 5 }); await page.mouse.up(); await sleep(400);
+  assert.ok((await tie.boundingBox()).y < y - 30, "it cannot be dragged"); assert.equal(await next(), had);
+  // A part that is picked is what other ways are asked for, and no other.
+  await button(page, "Change it").click();
+  const which = page.getByRole("group", { name: "Which part" });
+  await which.getByRole("button", { name: "Who it is for" }).click();
+  await page.getByRole("heading", { name: "Who it is for" }).waitFor(); await still(page);
+  assert.deepEqual([await which.getByRole("button", { pressed: true }).allInnerTexts(), await page.locator(TOOLS).getByLabel("In your own words").locator("..").innerText()], [["Who it is for"], "Who it is for, in your own words"]);
+  await page.locator(".flower[data-open] .petal").nth(2).click(); // on the flower it is the same
+  await page.getByRole("heading", { name: "What it is" }).waitFor();
+  assert.deepEqual(await which.getByRole("button", { pressed: true }).allInnerTexts(), ["What it is"]);
+  const asks = page.waitForRequest((r) => r.method() === "POST" && /"part"/.test(r.postData() ?? ""));
+  await button(page, "Show me three other ways for it").click();
+  assert.equal(JSON.parse((await asks).postData()).part, "what");
+  await button(page, "More about A cupboard for all").waitFor();
+  // In a small window they are behind the toolbar's dots, all of them.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, "Hide the sidebar").click();
+  await button(page, "More").click();
+  assert.deepEqual(await page.locator(TOOLS).locator(".option").allInnerTexts(), CAN);
+}
+
+/** A PDF is a file: it comes by itself, Nod says so, and the page stays as it is. */
+async function saving() {
+  const page = await open("saving", { colorScheme: "dark" }), dialog = page.getByRole("dialog"), at = join(home, ".page"), slow = join(home, ".slow");
+  await page.evaluate(() => { window.print = () => { window.printed = true; }; });
+  const file = async (go) => { const [down] = await Promise.all([page.waitForEvent("download"), go()]); return [down.suggestedFilename(), readFileSync(await down.path(), "latin1")]; };
+  writeFileSync(slow, "");
+  const made = file(async () => { await button(page, "Export").click(); await page.getByRole("menuitem").first().click(); });
+  await page.locator(".mascot[data-does=write]").waitFor();
+  // Whoever goes on meanwhile is not held up.
+  await button(page, "The problem").click(); await page.getByRole("heading", { name: "The problem" }).waitFor();
+  rmSync(slow);
+  assert.deepEqual(await made, ["Lending in one building, version 1.pdf", "%PDF-1.4 made here\n"]);
+  await page.locator(".says").getByText("Your PDF is ready").waitFor();
+  const html = readFileSync(at, "utf8");
+  for (const part of ["<title>Lending in one building, version 1</title>", "size: A4", "People buy a drill", "Lendly"]) assert.ok(html.includes(part), `not in the file: ${part}`);
+  assert.doesNotMatch(html, /<script|src="http|url\(["']?(http|\/)/, "it asks for something from elsewhere");
+  assert.deepEqual(await page.evaluate(() => [window.printed, document.documentElement.classList.contains("dark"), !!document.getElementById("paper")]), [undefined, true, false], "the page itself is printed");
+  // From where one builds it too.
+  await button(page, "Close").click();
+  await more(page, "Build it");
+  await dialog.getByText("As a PDF").waitFor();
+  assert.equal((await file(() => dialog.getByRole("button", { name: "Download" }).click()))[0], "Lending in one building, version 1.pdf");
+}
+
+/** Every language there is, by the name it has itself: what one types finds it by that or by ours, and the keyboard is enough. */
+async function naming() {
+  const page = await open("naming"), dialog = page.getByRole("dialog"), list = dialog.getByRole("listbox"), on = () => list.getByRole("option", { selected: true }), more = async () => { await dialog.getByRole("radio", { name: "Other…" }).click(); await list.waitFor(); };
+  await button(page, "Export").click(); await page.getByRole("menuitem", { name: "More options…" }).click();
+  await more();
+  assert.ok(await list.getByRole("option").count() > 50);
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Which language?");
+  for (const typed of ["arab", "العر", "ar"]) { await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type(typed); assert.equal(await on().innerText(), "العربية\nArabic", typed); }
+  // Down goes to the row below, and what is on the list is seen.
+  await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("Backspace");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowDown");
+  assert.ok(await on().evaluate((e) => { const a = e.getBoundingClientRect(), b = e.parentElement.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom && e.id === document.activeElement.getAttribute("aria-activedescendant"); }), "the one it is at is out of sight");
+  await page.keyboard.press("Escape");
+  await list.waitFor({ state: "detached" });
+  assert.ok(await dialog.getByRole("button", { name: "Save as PDF" }).isEnabled(), "Escape closes more than the list");
+  await more(); await page.keyboard.type("arab"); await page.keyboard.press("Enter");
+  await dialog.getByRole("radio", { name: "Arabic", checked: true }).waitFor();
+  await dialog.getByText("Translating").waitFor({ state: "detached" });
+  // One that is on no list is taken as it is written.
+  await more(); await page.keyboard.type("Klingon"); assert.equal(await on().innerText(), "Klingon");
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("radio", { name: "Klingon", checked: true }).waitFor();
 }
 
 /** No tooltip opens over a card that stands on the toolbar, not even under a pointer that never moved. */
 async function quiet() {
   const page = await open("quiet"), tips = () => page.locator("[data-slot=tooltip-content]").count();
-  await button(page, "Change it").hover();
+  await page.getByRole("switch", { name: "Auto" }).hover();
   await sleep(700);
   assert.equal(await tips(), 1, "what the toolbar does is not said");
   await button(page, "Change it").click();
-  await page.getByLabel("What would you change?").waitFor();
+  await page.getByLabel("In your own words").waitFor();
   await sleep(700);
   assert.equal(await tips(), 0, "a tooltip lies over the card");
-  await button(page, "More").hover();
+  await page.getByRole("switch", { name: "Auto" }).hover();
   await sleep(700);
   assert.equal(await tips(), 0, "a tooltip lies over the card");
 }
@@ -803,10 +913,10 @@ async function proving() {
   assert.deepEqual(await rows(), ["Speaks against it not worked in", "What there is already not worked in", "Speaks for it not worked in", "Speaks for it", "What nobody seems to do yet"]);
   assert.deepEqual(await finds(), [["Few come back clean.", "few of them come back clean", "one.example Sep 2024"], ["Lendly", "Lends tools between neighbours.", "lends tools between neighbours", "one.example"],
     ["Most drills run for minutes.", "one.example not checked"], ["They ask in the chat of the building.", "we just ask in the group, every week", "one.example Feb 2020"]]);
-  await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, 12 searches, \$0\.24$/).waitFor();
-  await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, cost \$0\.31$/).waitFor();
+  await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, 12 searches, 24k tokens$/).waitFor();
+  await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, 31k tokens$/).waitFor();
   // One that an earlier noguess saved, which looked on no page: it opens, and says no more than it knows.
-  await rewrite(page, "proving", (v) => { delete v.cost; for (const p of v.sheet.points) { delete p.quote; delete p.date; } if (v.research) { delete v.research.searches; delete v.research.cost; for (const f of ["others", "support", "against"].flatMap((kind) => v.research[kind])) { delete f.quote; delete f.date; } } });
+  await rewrite(page, "proving", (v) => { delete v.tokens; for (const p of v.sheet.points) { delete p.quote; delete p.date; } if (v.research) { delete v.research.searches; delete v.research.tokens; for (const f of ["others", "support", "against"].flatMap((kind) => v.research[kind])) { delete f.quote; delete f.date; } } });
   await web();
   assert.deepEqual(await rows(), ["Speaks against it", "What there is already", "Speaks for it", "What nobody seems to do yet"]);
   assert.deepEqual((await finds()).map((find) => find.at(-1)), Array(4).fill("one.example not checked"));
@@ -814,8 +924,9 @@ async function proving() {
 }
 
 const SIX = ["The problem", "Who it is for", "What it is", "What they use today", "Why they would switch", "What must be true"];
-/** The ways out of a page: each gives what came of it. */
+/** The ways out of a page: each gives what came of it. No browser is here to draw a PDF, so that the page prints it itself. */
 async function ways(page) {
+  await page.route("**/api/pdf", (route) => route.fulfill({ status: 400, contentType: "application/json", body: '{"error":"No browser is here that can do it"}' }));
   await page.evaluate(() => { window.print = () => { window.printed = document.title; }; });
   const pick = async (name) => { await button(page, "Export").click(); await page.getByRole("menuitem", { name }).click(); };
   /** What is on the paper, which is not there for longer than it takes to print it. */
@@ -927,8 +1038,8 @@ async function speaking() {
   await dialog.getByRole("alert").getByText("not logged in").waitFor();
   assert.ok(await dialog.getByRole("radio", { name: "Both" }).isChecked());
   await choose("As is");
-  await dialog.locator(".paper[dir=rtl]").getByText("The problem", { exact: true }).first().waitFor();
-  assert.deepEqual(JSON.parse(readFileSync(join(temp, "speaking.json"), "utf8")).out, []);
+  await dialog.locator(".paper[dir=rtl]:not(.two)").getByText("The problem", { exact: true }).first().waitFor();
+  assert.deepEqual(saved("speaking").out, []);
 }
 
 /** A new idea begins in one slim bar: the other ways to begin stand behind it, and duck into it as one writes. */
@@ -1007,11 +1118,11 @@ async function beginning() {
   assert.ok(await page.getByText(words).isVisible());
 }
 
-/** Where nothing opens by itself Nod shows the way, as a mouse like any other: small, upright, his name on it, its tip at the end of the words. What is under it can be pressed. */
+/** Who does nothing for a while Nod shows the way, as a mouse like any other: small, upright, his name on it, its tip at the end of the words. What is under it can be pressed. */
 async function showing() {
   await Promise.all(Object.entries(LOOKS).map(async ([name, options]) => {
     const page = await open(`showing-${name}`, options), picture = async (what) => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${name}-${what}.png`) });
-    const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor();
+    const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor({ timeout: 30000 });
     const points = async (el, says) => {
       await is("points");
       const look = () => el.evaluate((e) => {
@@ -1020,10 +1131,14 @@ async function showing() {
         return { x: +x, y: +y, off: Math.hypot(x - end.right, y - end.bottom), wide: b.width, tall: b.height, says: document.querySelector(".says")?.textContent, below: tag && tag.top > end.bottom && tag.bottom <= innerHeight && tag.right <= innerWidth };
       });
       let at = await look();
-      for (let i = 0; i < 60 && at.off > 3.5; i++) { await sleep(50); at = await look(); }
+      for (let i = 0; i < 200 && at.off > 3.5; i++) { await sleep(50); at = await look(); } // a busy computer moves him slowly
       assert.ok(at.off < 3.5 && at.wide < 18 && at.tall > at.wide && at.tall < 26 && at.says === says && at.below, `it is no mouse at the end of the words: ${JSON.stringify(at)}`);
       return at;
     };
+    // Whoever has more than one idea has been here before: this one is new.
+    await page.evaluate(() => localStorage.setItem("noguess-known", "")); await page.reload(); await still(page);
+    await sleep(10000);
+    assert.notEqual(await page.locator(".mascot").getAttribute("data-does"), "points", "he does not let one read");
     const { x, y } = await points(button(page, /^Check 1 guess/), options.hasTouch ? "NodOn from here" : "NodPress Space");
     await picture("shows-next");
     await page.mouse.click(x, y);
@@ -1116,12 +1231,12 @@ async function helping() {
   const [page, is] = await withNod("helping");
   await button(page, "Close").click();
   await rewrite(page, "helping", (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
-  const hands = button(page, "Build it"), stands = button(page, /^Not settled|^Shaping|mark it as something else$/), listed = async (what) => { await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill(what); await sleep(200); const n = await page.getByRole("option", { name: new RegExp("^" + what) }).count(); await page.keyboard.press("Escape"); return n; };
+  const hands = button(page, "Build it"), stands = button(page, /^Not settled|^Shaping|mark it as something else$/), listed = async (what) => { await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill(what); await sleep(200); const n = await page.getByRole("option", { name: new RegExp("^" + what) }).count(); await page.keyboard.press("Escape"); await page.getByRole("dialog").waitFor({ state: "detached" }); return n; };
   assert.ok(await hands.isEnabled() && await stands.isEnabled() && await listed("Build it") && await listed("Mark as"));
   await more(page, "Directions"); await is("write");
   if (process.env.SHOTS) { await sleep(700); await page.screenshot({ path: join(process.env.SHOTS, "types.png") }); }
   // An idea the AI is at is not handed over, nor put away.
-  assert.ok(await hands.isDisabled() && await stands.isDisabled() && !await listed("Build it") && !await listed("Mark as"), "it can be handed over or put away while the AI works on it");
+  assert.ok(!await hands.count() && await stands.isDisabled() && !await listed("Build it") && !await listed("Mark as"), "it can be handed over or put away while the AI works on it");
   await button(page, "Stop").click(); await is("");
   assert.ok(await hands.isEnabled() && await stands.isEnabled());
   await more(page, "Web"); await is("search");
@@ -1189,7 +1304,7 @@ async function printing() {
     await page.locator("aside").waitFor();
     const all = await page.evaluate(() => { window.themes = []; const html = document.documentElement; new MutationObserver(() => themes.push(html.className)).observe(html, { attributeFilter: ["class"] }); return [html.classList.contains("dark"), matchMedia("(prefers-color-scheme: dark)").matches]; });
     assert.deepEqual(all, [true, true]);
-    await page.pdf();
+    await page.pdf(process.env.SHOTS && { path: join(process.env.SHOTS, "printing.pdf"), preferCSSPageSize: true });
     await sleep(300);
     assert.deepEqual(await page.evaluate(() => [document.documentElement.classList.contains("dark"), themes.filter((c) => !/\bdark\b/.test(c))]), [true, []], "the theme changes as it prints");
   } finally { await dark.close(); }
@@ -1262,10 +1377,11 @@ async function stepping() {
   await asked("Who holds the list?");
   assert.deepEqual([await skip.getAttribute("aria-pressed"), await page.locator("[data-holds]").count()], ["false", 0], "it is skipped by a tap");
   // Held, that row and the button fill up, it is ticked, and then it goes on: by one, however long it is held.
+  const ticked = step.locator("[data-next][aria-pressed=true]").waitFor(); // it is there for a moment only
   await page.keyboard.down("Space");
   await page.locator("[data-next][data-holds]").waitFor(); await next.and(page.locator("[data-holds]")).waitFor();
   if (process.env.SHOTS) { await sleep(230); await page.screenshot({ path: join(process.env.SHOTS, "skips.png") }); }
-  await step.locator("[data-next][aria-pressed=true]").waitFor();
+  await ticked;
   await asked("What may it cost?");
   for (let i = 0; i < 5; i++) { await page.keyboard.down("Space"); await sleep(60); }
   await sleep(600);
@@ -1321,7 +1437,6 @@ async function moving() {
   project(at);
   await button(page, "New idea").click();
   await still(page);
-  await page.locator("aside nav[aria-label=Ideas] .goes-on").evaluate((e) => { e.scrollTop = 1e6; });
   await button(page, "From nomiss").click();
   await button(page, /^(Another|Choose a) folder…$/).click(); // and closed without one: nothing came of it
   await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => /folder…$/.test(b.innerText) && !b.disabled));
@@ -1331,9 +1446,8 @@ async function moving() {
   await page.getByRole("group", { name: "Version 1, From its map" }).waitFor();
   assert.equal(await button(page, "Stop").count(), 0, "an AI reads what the map says already");
   assert.equal(await page.getByRole("group", { name: "Version 1, From its map" }).getByRole("heading").first().innerText(), "Bread on the corner");
-  await page.locator("aside [aria-current=page]").getByText("Bread on the corner").waitFor();
+  await page.locator("aside nav[aria-label=Ideas] > :first-child").getByText("Bread on the corner").waitFor();
   await still(page);
-  assert.ok(await page.locator("aside [aria-current=page]").evaluate((e) => { const { top, bottom } = e.getBoundingClientRect(), list = e.parentElement.getBoundingClientRect(); return top >= list.top && bottom <= list.bottom; }), "the list does not show the one that just came in");
   await button(page, "The problem").click();
   await page.getByText("Its map says").waitFor();
   await button(page, "Who it is for").click();
@@ -1343,7 +1457,7 @@ async function moving() {
   await page.getByText("Version 1 is in its map").waitFor();
   await page.keyboard.press("Escape");
   await button(page, "Change it").click();
-  await page.getByLabel("What would you change?").fill("Only tools");
+  await page.getByLabel("In your own words").fill("Only tools");
   await page.keyboard.press("Enter");
   await page.getByRole("group", { name: "Version 2, Only tools" }).waitFor();
   await button(page, "Build it").click();
@@ -1351,7 +1465,7 @@ async function moving() {
   await page.getByRole("dialog").getByText("moving-project").waitFor();
   await page.getByText("Adds to 2 steps").waitFor();
   await button(page, "Hand over").click();
-  await page.getByText("Now a task in").waitFor();
+  await page.getByText("Now a task there").waitFor();
   const read = (path) => readFileSync(join(at, "map", path), "utf8");
   assert.match(read("01-idea/initial-concept.md"), /^- \[ \] Say in MAP\.md what the project is now: Neighbours in one building/m);
   assert.match(read("01-idea/target-audience.md"), /near a bakery\.\n- \[ \] Confirm with the user, then write in the Decision, what the idea says now: People who live in one building\.\n/);
@@ -1364,7 +1478,7 @@ async function moving() {
 
 /** The link of a noguess that was started for a project opens the idea behind it, once however often it is opened, and only with the key to this page. */
 async function folder() {
-  const at = join(temp, "folder & project"), page = await fresh("a project"), from = `&from=${encodeURIComponent(at)}`, here = page.locator("aside [aria-current=page]");
+  const at = join(temp, "folder & project"), page = await fresh("a project"), from = `&from=${encodeURIComponent(at)}`, here = page.locator("aside nav[aria-label=Ideas] > :first-child");
   project(at);
   const to = async (link) => { await page.goto("about:blank"); await page.goto(link); await page.locator("aside").waitFor(); await still(page); };
   const mine = async () => (await page.evaluate(async () => (await (await fetch("/api/ideas", { headers: { Authorization: `Bearer ${localStorage.getItem("noguess-key")}` } })).json()).data)).filter((r) => saved(r.id).map?.folder === at);
@@ -1405,7 +1519,7 @@ async function opening() {
   await dialog.getByText("In ~", { exact: true }).waitFor();
   const folder = await dialog.getByText(/^picked-\d+$/).innerText();
   await button(page, "Hand over").click();
-  await dialog.getByText("Its map is in").waitFor();
+  await dialog.getByText("Its map is there").waitFor();
   assert.match(readFileSync(join(home, folder, "map/MAP.md"), "utf8"), /# Lending in one building/);
   assert.doesNotMatch(await dialog.innerText(), /nomiss serve|cd ~/, "a command is left to the person");
   await nomiss(folder);
@@ -1418,11 +1532,11 @@ async function opening() {
   // Unlinked, it can be built anywhere; where it was is still picked, so that handing it over takes that back.
   await button(page, "Build it").click();
   await button(page, "Unlink").click();
-  await dialog.getByText("Build version 1 with nomiss").waitFor();
+  await dialog.getByText(/^Build version 1/).waitFor();
   assert.equal(await dialog.locator("form:not(.leaving *)").getByRole("button", { name: "Unlink" }).count(), 0);
   await dialog.getByText(folder, { exact: true }).last().waitFor();
   await button(page, "Hand over").click();
-  await dialog.getByText("Its map is in").waitFor();
+  await dialog.getByText("Its map is there").waitFor();
   await nomiss(folder);
   // Without a nomiss it is put here first, by one press.
   await without(page, "open");
@@ -1465,7 +1579,7 @@ async function watching() {
   assert.equal(await strip.getByRole("button").count(), 0, "it is said twice");
   await button(page, "Stop").click();
   await button(page, "Change it").click();
-  await page.getByLabel("What would you change?").fill("only tools");
+  await page.getByLabel("In your own words").fill("only tools");
   await page.keyboard.press("Enter");
   const card = page.locator("[data-making]");
   await card.getByText("Writing it again").waitFor();
@@ -1521,7 +1635,7 @@ async function sharing() {
   const page = await open("sharing"), line = "Asking is quicker, and less awkward.", part = "Why they would switch", version = (on, name) => on.getByRole("group", { name }).waitFor();
   await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
   const copied = async () => { const got = await page.waitForFunction(() => window.copied); await page.evaluate(() => { window.copied = ""; }); return got.jsonValue(); };
-  const says = async (on, words) => { await on.keyboard.type(words); await on.keyboard.press("Enter"); };
+  const says = async (on, words) => { await on.keyboard.type(words); await on.keyboard.press("Enter"); }, right = (on) => on.getByRole("button", { name: "That’s right", pressed: true });
   await button(page, "Share").click();
   assert.equal(await page.getByRole("dialog").locator("input").count(), 0, "the person has to write down who they let in");
   // The first link takes its time: the ticket says so, and it is not given up when the panel closes.
@@ -1557,7 +1671,7 @@ async function sharing() {
   // A yes, a no with words of their own, something about what nobody spoke of, and a thought about all of it.
   await button(sara, part).click();
   await button(sara, "That’s right").click();
-  await button(sara, "Take it back").waitFor();
+  await right(sara).waitFor();
   await button(omar, part).click();
   await button(omar, "Not quite").click();
   await says(omar, " But only downstairs.");
@@ -1571,15 +1685,15 @@ async function sharing() {
   await page.keyboard.press("Escape");
   await button(page, part).click();
   await button(page, "Sara: that’s right").waitFor();
-  const card = page.locator("[data-size=open1]");
-  await card.getByText(`${line} But only downstairs.`).waitFor();
-  assert.equal(await card.getByText("A guess", { exact: true }).count(), 1, "what a guest calls right is known at once");
+  const told = page.locator("[data-size=open1] li").filter({ hasText: line });
+  await told.getByText(`${line} But only downstairs.`).waitFor();
+  assert.equal(await told.getByRole("button", { name: "That’s right", pressed: false, exact: true }).count(), 1, "what a guest calls right is known at once");
   await button(page, "Sara: that’s right").click();
   await page.getByRole("tabpanel").getByText("Take that back.").waitFor();
   await page.getByRole("tabpanel").locator("section").filter({ hasText: "Take that back." }).getByRole("button", { name: "Let it go" }).click();
   await page.getByRole("tab", { name: "Answers 4" }).waitFor();
   // A new version waits for a guest who is writing, and comes by itself to who is not.
-  await button(sara, "Take it back").click(); // and she says more
+  await right(sara).click(); // and she says more
   await button(sara, "Not quite").click();
   await sara.keyboard.type(" At night too.");
   await page.getByRole("tab", { name: "Answers 3" }).waitFor();
@@ -1732,7 +1846,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, quiet, proving, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

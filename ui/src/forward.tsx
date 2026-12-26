@@ -1,20 +1,19 @@
 import { useEffect, useRef } from "react"
 import { cn } from "cn"
 import { research } from "@/idea"
-import { Flower } from "@/flower"
+import { Flower, LEAF } from "@/flower"
 import { mascot } from "@/mascot"
 import { still, swaps } from "@/motion"
 import { FOUND, WORK, says, skips } from "@/next"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
 import { setPref, usePrefs } from "@/prefs"
-import { Switch } from "@/settings"
 import { play } from "@/sound"
-import { current, forward, given, goesOn, isAway, justCame, next, run, set, useNow, waits } from "@/store"
+import { atWork, current, forward, given, goesOn, isAway, justCame, knows, learns, next, run, set, useNow, waits } from "@/store"
 import { Tip, taken } from "@/tip"
 
 /** How long it waits before it goes on by itself: long enough to do something else instead, and longer where there is something new to see. And until he shows where it goes on. */
-const SOON = 1400, LOOK = 6000, IDLE = 2600
+const SOON = 1400, LOOK = 6000, IDLE = 20_000
 /** How long Space is kept pressed to skip something, and how often that clicks. As long as in `.holds`. */
 const HOLD = 460, NOTCHES = 4
 
@@ -24,9 +23,6 @@ addEventListener("keydown", (e) => { if (e.key === "Tab") tabs = true }, true)
 addEventListener("pointerdown", () => { tabs = false }, true)
 
 const elsewhere = () => tabs || !!document.querySelector("[role=dialog], [role=menu]")
-
-/** He says it with words once: from then on he only points. */
-let told = false
 
 /** The one button for whatever comes next, always in the same place. Space presses it from anywhere, and where the person wants that it goes on by itself.
  *  What they are asked is not skipped by a tap: Space is held for a moment, and what fills meanwhile is what is chosen. */
@@ -50,22 +46,21 @@ export function Next() {
   const looks = auto && !job && !!idea && !!v?.sheet && to?.does === "answer" && !!step && step !== FOUND && !research(idea, v)
   useEffect(() => { if (looks) void run("look") }, [looks])
 
-  // Where nothing opens by itself, he comes over once and shows where it goes on.
-  const done = useRef(new Set<string>()), here = `${idea?.id} ${v?.id} ${to?.does}`, idle = !busy && !auto && !step && !card && !part && !tab && !building && !wrong && !news
+  // Who has never gone on yet, and has been here for a while without doing a thing, is shown once how that goes. Whoever only reads is left alone.
+  const idle = !busy && !auto && !step && !card && !part && !tab && !building && !wrong && !news
   useEffect(() => {
-    if (!idle || done.current.has(here)) return
+    if (!idle || knows("next")) return
     const t = setTimeout(() => {
       // Not to who is on their way with Tab, or has something open: that is what they are at.
       if (elsewhere()) return
-      done.current.add(here)
-      mascot.does("points", to!.does === "build" ? "Ready to build" : told ? undefined : matchMedia("(pointer: coarse)").matches ? "On from here" : "Press Space", button.current!)
-      told = true
+      learns("next")
+      mascot.does("points", to!.does === "build" ? "Ready to build" : matchMedia("(pointer: coarse)").matches ? "On from here" : "Press Space", button.current!)
     }, IDLE)
     return () => { clearTimeout(t); mascot.returns() }
-  }, [idle, here])
+  }, [idle, what])
 
   // On a card that says what going on means there, it presses that: one sees what was chosen.
-  const chosen = () => document.querySelector<HTMLElement>("[data-next]"), go = () => { const row = chosen(); if (row) row.click(); else forward() }
+  const chosen = () => document.querySelector<HTMLElement>("[data-next]"), go = () => { const row = chosen(); learns("next"); if (row) row.click(); else forward() }
   const press = useRef(() => {}), held = useRef<{ t: number; all: HTMLElement[] }>(null)
   const lets = (go?: () => void) => {
     if (!held.current) return
@@ -109,7 +104,7 @@ export function Next() {
     return () => { removeEventListener("keydown", key); removeEventListener("keyup", key); removeEventListener("pointerdown", other, true); removeEventListener("blur", other) }
   }, [])
   return (
-    <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && go()} className="relative w-46 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
+    <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && go()} className="relative w-50 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
       <span aria-hidden className="holds" />
       {itself && <span key={what} aria-hidden style={{ animationDuration: `${long}ms` }} className="fills absolute inset-0 bg-primary-foreground/20" />}
       <span key={label} ref={swaps} className="relative flex items-center gap-2">
@@ -119,12 +114,15 @@ export function Next() {
   )
 }
 
-/** The AI goes on by itself, one thing after the other, and stops where only the person can go on. */
+/** The AI goes on by itself, one thing after the other, and stops where only the person can go on. A wheel of petals: closed while it is off, it rolls over and opens, and turns for as long as something goes on. */
 export function Auto() {
-  const { auto } = usePrefs(), { idea } = useNow(), away = isAway(idea)
+  const { auto } = usePrefs(), now = useNow(), away = isAway(now.idea), on = auto && !away
   return (
     <Tip label="It goes on by itself, and asks only what you alone know">
-      <label className={cn("flex h-8 items-center gap-2 rounded-lg px-2 font-medium transition-colors", (!auto || away) && "text-muted-foreground")}>Auto<Switch label="Auto" on={auto && !away} disabled={away} onChange={(on) => { setPref("auto", on); set({ held: null }) }} /></label>
+      <button type="button" role="switch" aria-checked={on} disabled={away} data-turns={on && atWork(now) || undefined} onClick={() => { play(on ? "down" : "run", 4); setPref("auto", !on); set({ held: null }) }} className="auto">
+        <span>Auto</span>
+        <svg aria-hidden viewBox="-12 -12 24 24" fill="currentColor">{[0, 1, 2, 3, 4, 5].map((n) => <path key={n} style={{ "--n": n } as React.CSSProperties} d={LEAF} />)}</svg>
+      </button>
     </Tip>
   )
 }

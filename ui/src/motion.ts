@@ -16,6 +16,15 @@ export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleD
 
 /** For the `ref` of what comes and goes: it leaves the way it came. */
 export const fades = (el: HTMLElement | null) => goes(el, 10)
+/** For what was drawn out from behind something, so far to the right and down: it is wound back there. */
+export const winds = (x: number, y: number) => (el: HTMLElement | null) => () => {
+  const { offsetParent: parent, offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = el!
+  queueMicrotask(() => {
+    if (!parent?.isConnected || el!.isConnected) return
+    leave(el!, parent as HTMLElement, { left: left + "px", top: top + "px", width: width + "px", height: height + "px" }, 0, 1, 260)
+    if (!still()) el!.parentElement!.animate({ translate: ["0 0", `${-x}px ${-y}px`] }, { duration: 260, easing: "cubic-bezier(0.5, 0, 0.8, 0.4)", fill: "forwards" })
+  })
+}
 /** Where something was just taken away, until the end of React's commit, which puts the next one there. */
 let left: Element[] = []
 /** For the words that take the place of others: the old ones fade, the new ones rise into their place. What has no other before it is just there. */

@@ -38,6 +38,9 @@ Fixes go into the latest release. `noguess --version` says which one you have, a
   and looks at that again each time a page sends it on. It runs no script, keeps no cookie, and
   each time it asks it waits 10 seconds at most and takes a few MB. Claude gets the text without
   any tool.
+- To make a PDF noguess starts the Chrome, Edge, Brave or Chromium on your computer, without a
+  window. It begins with an empty profile, in a folder only your account can read that is gone a
+  moment later, runs no script on the page and has no way to the internet.
 - That a line is yours or was found is checked by the words it stands on, which are in what you
   wrote or on that page, not by what they mean. A page can be wrong, and an answer can read more
   into it than it says.

@@ -60,9 +60,9 @@ not mind being poked.
 
 - **One small program.** Under 0.7 MB to download, about 1 MB on disk with its page in it, and
   2 MB of memory while it runs. It needs no runtime and no packages.
-- **A cent an answer.** An answer reads about 2,000 tokens, writes about 500 and takes about
-  five seconds. A web search is the large one: about 27 cents and 40 seconds.
-  [What it costs, measured](docs/usage.md#what-it-costs).
+- **Small answers.** An answer reads about 2,000 tokens, writes about 500 and takes about
+  five seconds. A web search is the large one: about 190,000 tokens and 40 seconds.
+  [What it uses, measured](docs/usage.md#what-it-uses).
 - **Claude cannot reach your files.** noguess runs the Claude Code you have, through your own
   login, with web search or no tools at all and none of your settings.
 
@@ -118,12 +118,12 @@ you work it in. [How it works](docs/usage.md#sharing-it).
 **Build it** hands the version you are at to [nomiss](https://github.com/seifelesllamseif/nomiss),
 which keeps what a project has decided from idea to retirement: each guess goes over as
 something to confirm. A new idea **From nomiss** goes the other way and makes one of a
-project's map. You need neither: an idea also goes out as Markdown, PDF, PNG or SVG, with
+project's map. You need neither: an idea also goes out as a PDF, a picture or Markdown, with
 nothing of noguess in it.
 
 ## Docs
 
-→ **[Using noguess](docs/usage.md)**: what the page does, what counts as known, sharing, exports, nomiss, what it costs<br>
+→ **[Using noguess](docs/usage.md)**: what the page does, what counts as known, sharing, exports, nomiss, what it uses<br>
 → **[Install, update, uninstall](docs/install.md)**: every way to install it, and how to remove it cleanly<br>
 → **[Security](SECURITY.md)**: what it contacts, and its known limits<br>
 → **[Changelog](CHANGELOG.md)**: what changed in each release

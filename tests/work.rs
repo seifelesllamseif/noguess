@@ -11,8 +11,8 @@ fn look(ours: &Ours, id: &str, v: u8, found: Value, says: Value, pages: &[(&str,
     let search = |id: &str| json!({ "type": "assistant", "message": { "content": [{ "type": "tool_use", "id": id, "name": "WebSearch", "input": { "query": id } }] } });
     let result = |id: &str| json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": id, "content": format!("Links: [{}]", links.join(",")) }] } });
     ours.claude(&[search("one"), result("one"), search("two"), result("two")], &found.to_string());
-    fs::write(ours.at.join("says"), format!("{}\n", json!({ "type": "result", "result": says.to_string(), "total_cost_usd": 0.03 }))).unwrap();
-    ours.does("claude", r#"case "$*" in *WebSearch*) cat > "$HERE/told"; sed 's/"type":"result"/"total_cost_usd":0.21,&/' "$HERE/reply.1" "$HERE/reply.2";; *) cat > "$HERE/read"; cat "$HERE/says";; esac"#);
+    fs::write(ours.at.join("says"), format!("{}\n", json!({ "type": "result", "result": says.to_string(), "modelUsage": { "a": { "inputTokens": 900, "outputTokens": 100 } } }))).unwrap();
+    ours.does("claude", r#"case "$*" in *WebSearch*) cat > "$HERE/told"; sed 's/"type":"result"/"modelUsage":{"a":{"inputTokens":2,"cacheCreationInputTokens":40000,"cacheReadInputTokens":300000,"outputTokens":3000},"b":{"inputTokens":137000,"outputTokens":98}},&/' "$HERE/reply.1" "$HERE/reply.2";; *) cat > "$HERE/read"; cat "$HERE/says";; esac"#);
     let answers: String = pages.iter().map(|(at, says)| format!("{at}) printf '%s' '{says}';;\n")).collect();
     ours.does("curl", &format!("printf '%s\\n' \"$*\" >> \"$HERE/curled\"\nfor at in \"$@\"; do :; done\ncase \"$at\" in\n{answers}*) exit 6;; esac"));
     ours.act(id, json!({ "do": "look", "v": v }))
@@ -83,7 +83,7 @@ fn a_find_says_what_its_page_says_or_nobody_checked_it() {
     assert_eq!(all(&web["against"], "text")[1], "It is not known if they pay");
     assert_eq!(web["against"][2], json!({ "q": "Is it allowed?", "text": "A fatwa says men and women may not talk to get to know each other.", "url": "https://9.9.9.9/fatwa", "date": "2024-09-28", "quote": "لا يجوز التحدث بين الجنسين" }), "an answer can speak against it");
     assert_eq!((&web["answers"], all(&idea["open"], "q")), (&json!([]), vec!["Who pays?"]));
-    assert_eq!((&web["searches"], web["cost"].as_f64().unwrap() > 0.239 && web["cost"].as_f64().unwrap() < 0.241, &idea["versions"][0]["cost"]), (&json!(2), true, &web["cost"]), "the search and what read the pages");
+    assert_eq!((&web["searches"], &web["tokens"], &idea["versions"][0]["tokens"]), (&json!(2), &json!(181_100), &json!(181_100)), "the search, the model that does it and what read the pages, without what was read again");
     // What it asked for, and as whom.
     let mut curled = ours.log("curled");
     curled.sort();
@@ -108,7 +108,7 @@ fn without_curl_or_an_answer_about_the_pages_nothing_is_checked_and_all_else_wor
     ours.does("claude", r#"cat > /dev/null; cat "$HERE/reply.1" "$HERE/reply.2""#);
     let idea = ours.act(&id, json!({ "do": "look", "v": 1 })).unwrap();
     assert_eq!(idea["versions"][0]["research"]["others"], found["others"]);
-    assert!(idea["versions"][0]["research"].get("cost").is_none(), "where Claude Code names no price there is none");
+    assert!(idea["versions"][0]["research"].get("tokens").is_none(), "where Claude Code counts none there is none");
     let used = ours.work(&id, json!({ "do": "use", "v": 1 }), json!({ "text": "é", "points": [{ "part": "instead", "find": 1 }] })).unwrap();
     assert_eq!(used["versions"][1]["sheet"]["points"], json!([{ "part": "instead", "text": "Qurb: Helps you talk", "basis": "guess", "url": "https://9.9.9.9/app" }]), "it is there to look at, and not known");
 }
@@ -162,6 +162,14 @@ fn a_direction_names_only_parts_there_are_and_becomes_a_version_under_its_own_na
     let id = ours.create("One");
     let turned = ours.work(&id, json!({ "do": "turn", "v": 1 }), json!({ "directions": [{ "title": "Ask, never list", "change": "c", "text": "é", "parts": ["what", "what", "price", 3, "risk"] }, { "title": "Without a text", "change": "c" }] })).unwrap();
     assert_eq!(turned["versions"][0]["directions"], json!([{ "title": "Ask, never list", "change": "c", "text": "é", "cost": "", "parts": ["what", "risk"] }]));
+    assert!(!ours.read("args").contains("no other"), "all of it may change");
+    // One part of it that they want to see otherwise.
+    let other = ours.create("Lending tools");
+    let one = ours.work(&other, json!({ "do": "turn", "v": 1, "part": "who" }), json!({ "directions": [{ "title": "Whole streets", "change": "c", "text": "é", "parts": ["what", "who"] }] })).unwrap();
+    assert_eq!(one["versions"][0]["directions"][0]["parts"], json!(["who", "what"]));
+    assert!(ours.read("args").contains("one part of the idea and no other: \"Who it is for\""), "{}", ours.read("args"));
+    ours.work(&other, json!({ "do": "turn", "v": 1, "part": "who\" and all else" }), json!({ "directions": [] })).unwrap();
+    assert!(!ours.read("args").contains("all else\""), "what is no part is not said on");
     let taken = ours.work(&id, json!({ "do": "take", "v": 1, "n": 0 }), json!({ "title": "Another name", "text": "é", "points": [{ "part": "price", "text": "x", "basis": "guess" }, { "part": "who", "text": "y", "basis": "guess" }] })).unwrap();
     assert_eq!((&taken["versions"][1]["title"], all(&taken["versions"][1]["sheet"]["points"], "part")), (&json!("Ask, never list"), vec!["who"]));
     assert_eq!(ours.act(&id, json!({ "do": "take", "v": 1, "n": 4 })).unwrap_err(), "That direction is gone");

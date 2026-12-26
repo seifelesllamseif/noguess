@@ -1,6 +1,6 @@
 //! This computer's own: where its projects are, its window to pick a folder, and nomiss.
 mod common;
-use common::{Ours, all, put, runs, soon};
+use common::{Ours, all, ask, put, runs, soon};
 use serde_json::{Value, json};
 use std::fs;
 use std::io::Write;
@@ -144,4 +144,29 @@ fn nomiss_is_put_here_when_they_say_so() {
     assert_eq!((install(), ours.log("log")), (Ok(Value::Null), vec!["install --global nomiss".to_string()]));
     ours.does("npm", "echo \"npm error code EACCES\nnpm error Error: EACCES: permission denied, mkdir '/usr/lib/node_modules/nomiss'\nnpm error A complete log of this run can be found in: /tmp/x.log\" >&2; exit 1");
     assert_eq!(install().unwrap_err(), "npm: EACCES: permission denied, mkdir '/usr/lib/node_modules/nomiss'");
+}
+
+#[test]
+fn a_pdf_is_drawn_by_a_browser_in_a_private_folder_that_goes_with_it() {
+    let ours = Ours::new("pdf");
+    let draw = || ask(ours.port, "POST /api/pdf", &[("Authorization", &format!("Bearer {}", ours.key))], Some(&json!({ "html": "<title>Tools</title><p>é" })));
+    let open = r#"printf '%s\n' "$@" > "$HERE/args"; for at in "$@"; do case $at in --print-to-pdf=*) to=${at#*=};; esac; done; ls -ld "$(dirname "$to")" > "$HERE/room"; cat "$at" > "$HERE/drawn""#;
+    ours.does("google-chrome", &format!("{open}\nprintf '%%PDF é' > \"$to\""));
+    let got = draw();
+    assert_eq!((got.code, got.header("content-type"), got.header("cache-control"), got.text().as_str()), (200, "application/pdf", "no-store", "%PDF é"));
+    let (args, drawn) = (ours.read("args"), ours.read("drawn"));
+    let meta = drawn.find("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'\">").unwrap();
+    assert!(meta < drawn.find("<title>Tools").unwrap() && drawn.ends_with("<p>é"), "it says what may not happen there before anything else: {drawn}");
+    assert!(ours.read("room").starts_with("drwx------"), "somebody else here can look into it: {}", ours.read("room"));
+    assert!(!args.contains(&ours.key) && args.contains("--headless\n") && args.contains("--host-resolver-rules=MAP * ~NOTFOUND\n") && !args.contains("--no-sandbox"), "{args}");
+    let room = || fs::read_dir(&ours.at).unwrap().filter(|f| f.as_ref().unwrap().file_name().to_string_lossy().starts_with("noguess-")).count();
+    assert_eq!(room(), 0, "what was drawn is still lying there");
+    // One that ends without a file, and one that fails: the page prints it itself then.
+    for (does, why) in [("", "The PDF was not made: "), ("echo 'no display' >&2; exit 1", "google-chrome: no display")] {
+        ours.does("google-chrome", &format!("{open}\n{does}"));
+        let got = draw();
+        assert!(got.code == 400 && got.json()["error"].as_str().unwrap().starts_with(why), "{}", got.text());
+        assert_eq!(room(), 0);
+    }
+    assert_eq!(ask(ours.port, "POST /api/pdf", &[], Some(&json!({ "html": "" }))).code, 401);
 }

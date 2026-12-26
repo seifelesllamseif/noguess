@@ -57,7 +57,7 @@ const SPRING = 600, spring = (ms: number) => 1 - Math.exp(-0.0108 * ms) * (Math.
 const steps = (line: SVGPathElement, lead: number) => { const long = line.getTotalLength() - lead; return Array.from({ length: 41 }, (_, i): P => { const { x, y } = line.getPointAtLength(lead + (long * i) / 40); return [x, y] }) }
 const make = <K extends keyof SVGElementTagNameMap>(name: K, is: string, on: Element) => { const el = document.createElementNS("http://www.w3.org/2000/svg", name); el.setAttribute("class", is); on.append(el); return el }
 
-/** Ties the wires beside `layer`: every path there with where it is from and to. */
+/** Ties the wires beside `layer`: every path there with where it is from and to, and of which kind where not all of one side belong together. */
 export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   /** Nothing for a line that is no wire. */
   ends: (line: SVGPathElement) => Ends | undefined
@@ -76,8 +76,8 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
   let held = -1, frame = 0, until = 0, last = 0 // `held`: which finger has hold of it, one at a time
 
   const wires = () => [...svg.querySelectorAll<SVGPathElement>("[data-to]")].flatMap((el): Wire[] => {
-    const at = ends(el), { from, to } = el.dataset
-    return at ? [{ ...at, el, side: from + (at.out > 0 ? ">" : "<"), key: `${from}>${to}` }] : []
+    const at = ends(el), { from, to, kind = from } = el.dataset
+    return at ? [{ ...at, el, side: kind + (at.out > 0 ? ">" : "<"), key: `${from}>${to}` }] : []
   })
   const light = (some: Wire[] = []) => svg.querySelectorAll("[data-to]").forEach((el) => el.toggleAttribute("data-lit", some.some((w) => w.el === el)))
   /** From the nearest end of its wires: where that goes, it goes too. */
@@ -103,7 +103,7 @@ export function ties(layer: SVGGElement, { ends, cards, kept, keep, play }: {
       const as = hand?.tie.key === key ? hand.as : saved[key], by = ws.find((w) => w.key === as?.by), [x, y] = by ? [by.a, by.b][as!.end!] : ws[0].a
       const at = clear(by ? [x + as!.x, y + as!.y] : [x + REACH * ws[0].out, y], tall(ws.length) / 2 + 4, stand), had = live.get(key)
       const tie: Tie = had ?? { key, el: make("g", "tie", layer), wires: ws, at, late: [0, 0], speed: [0, 0] }
-      if (!had) { live.set(key, tie); make("rect", "near", tie.el); make("rect", "band", tie.el) }
+      if (!had) { live.set(key, tie); tie.el.dataset.tie = key; make("rect", "near", tie.el); make("rect", "band", tie.el) }
       for (const i of [0, 1] as const) {
         // Its wires come after it, go too far and swing back.
         let late = Math.max(-SLACK, Math.min(SLACK, tie.late[i] + tie.at[i] - at[i])), speed = tie.speed[i]

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aged, compare, confirmed, fills, lanes, left, price, research, type Idea, type Research, type Version } from "../src/idea.ts";
+import { aged, compare, confirmed, fills, lanes, left, research, tokens, type Idea, type Research, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -28,9 +28,9 @@ test("what was found and is not in the idea is listed, what speaks against it fi
   assert.deepEqual(left(old, v(2, 1, sheet(line("guess", { url: "https://b.example" })))), old.against);
 });
 
-test("a page says its age in a month, and a price is never nothing", () => {
+test("a page says its age in a month, and what was used is a number one can read", () => {
   assert.deepEqual(["2020-02-01", "2024-12-31"].map(aged), ["Feb 2020", "Dec 2024"]);
-  assert.deepEqual([0.0004, 0.005, 0.2351, 12].map(price), ["under $0.01", "$0.01", "$0.24", "$12.00"]);
+  assert.deepEqual([940, 2310, 181_100, 999_499, 999_500].map(tokens), ["940 tokens", "2k tokens", "181k tokens", "999k tokens", "1.0M tokens"]);
 });
 
 test("compare gives back both texts", () => {

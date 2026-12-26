@@ -3,7 +3,7 @@
 use crate::act::{act, project};
 use crate::helpers::{held, text};
 use crate::http::{Answer, Door, Request, head};
-use crate::{handover, page, share, store, update};
+use crate::{handover, local, page, share, store, update};
 use serde_json::{Value, json};
 use std::io::{self, ErrorKind, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -67,6 +67,11 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
             (folder, _) => handover::bring(folder).and_then(store::receive),
         }, 400),
         ("POST", ["ideas", id]) => return stream_of(stream, |gone, say| act(id, &body, gone, say)),
+        // The page says all that is on it, and gets the file.
+        ("POST", ["pdf"]) => match local::pdf(word("html")) {
+            Ok(file) => Answer::new(200, "application/pdf", file).with("Cache-Control", "no-store"),
+            Err(why) => Answer::said(Err(why), 400),
+        },
         ("POST", ["projects"]) => return stream_of(stream, |gone, _| project(&body, gone)),
         // Gives the link to it, or changes what someone may do, or puts them out. Without a name that goes for whoever has the link.
         ("POST", ["share"]) => Answer::said(match word("do") {

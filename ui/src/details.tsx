@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, aged, compare, fills, left, price, research, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
+import { PARTS, aged, compare, fills, left, research, tokens, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
 import { Field, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { Flower, Logo, Petal } from "@/flower"
 import { Go } from "@/go"
-import { Copy, FileText, Globe, History, ListChecks, PencilLine, Route, Scale, Speech, UserRound, type Icon } from "@/icons"
+import { Copy, FileText, Globe, History, ListChecks, PencilLine, RefreshCw, Route, Scale, Speech, UserRound, type Icon } from "@/icons"
 import { fades, grows, swaps } from "@/motion"
 import { Button } from "@/parts/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/parts/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/parts/dropdown-menu"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/parts/tabs"
 import { Segmented } from "@/settings"
-import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useKept, useNow, type Tab } from "@/store"
+import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useKept, useNow, type Kind, type Tab } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 import { KEYS, Marked, Points, Remark, Said, Source, guesses, side } from "@/version"
@@ -21,13 +21,13 @@ import { KEYS, Marked, Points, Remark, Said, Source, guesses, side } from "@/ver
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const day = (at: string) => { const d = new Date(at); return `${String(d.getFullYear()).slice(2)} ${MONTH[d.getMonth()]} ${d.getDate()}` }
 /** When a search was made, and what it took. */
-const took = ({ at, searches, cost }: Research) => [day(at), searches && `${searches} ${searches === 1 ? "search" : "searches"}`, cost && price(cost)].filter(Boolean).join(", ")
-const KINDS = [["against", "Speaks against it"], ["answers", "What you asked"], ["others", "What there is already"], ["support", "Speaks for it"]] as const
+const took = ({ at, searches, tokens: used }: Research) => [day(at), searches && `${searches} ${searches === 1 ? "search" : "searches"}`, used && tokens(used)].filter(Boolean).join(", ")
+const KINDS: [Kind, string][] = [["against", "Speaks against it"], ["answers", "What you asked"], ["others", "What there is already"], ["support", "Speaks for it"]]
 const TEXT = "max-w-[42rem] py-6 text-[17px] leading-8 text-pretty whitespace-pre-line wrap-anywhere"
 const READ = "text-[15px] leading-7 text-pretty wrap-anywhere"
 
-const Row = ({ title, children }: { title: ReactNode; children: ReactNode }) => (
-  <section className="grid grid-cols-1 gap-3 py-6"><h3 className="flex items-start gap-2.5 text-[17px] leading-6 font-semibold tracking-tight text-pretty [&_svg]:mt-0.5 [&_svg]:size-5 [&_svg]:shrink-0">{title}</h3>{children}</section>
+const Row = ({ title, kind, children }: { title: ReactNode; kind?: Kind; children: ReactNode }) => (
+  <section data-kind={kind} className="grid scroll-mt-4 grid-cols-1 gap-3 py-6 first:scroll-mt-40"><h3 className="flex items-start gap-2.5 text-[17px] leading-6 font-semibold tracking-tight text-pretty [&_svg]:mt-0.5 [&_svg]:size-5 [&_svg]:shrink-0">{title}</h3>{children}</section>
 )
 
 /** What the dialog shows of a version, tab by tab: what it holds, how much that is, and what can be done with all of it. A tab with nothing in it is not there. */
@@ -46,18 +46,18 @@ function useTabs(idea: Idea, v: Version) {
     </> },
     { tab: "ways", label: "Directions", icon: Route, n: v.directions?.length, there: !!v.directions?.length, body: () => v.directions!.map((way, i) => (
       <Row key={way.title} title={way.title}>
-        <p dir="auto" className={cn(READ, "max-w-[42rem]")}>{way.text}</p>
-        <p className="flex max-w-[42rem] items-start gap-2.5 leading-6 text-muted-foreground"><Scale className="mt-1 size-4 shrink-0" /><span className="sr-only">What it costs: </span><span dir="auto" className="text-pretty">{way.cost}</span></p>
+        <p dir={side(way.text)} className={cn(READ, "max-w-[42rem]")}>{way.text}</p>
+        <p className="flex max-w-[42rem] items-start gap-2.5 leading-6 text-muted-foreground"><Scale className="mt-1 size-4 shrink-0" /><span className="sr-only">What it costs: </span><span dir={side(way.cost)} className="along text-pretty">{way.cost}</span></p>
         <Go says="Go this way" onGo={() => run("take", { n: i })} room={256} disabled={!!job} className="mt-1 w-fit" />
       </Row>
     )) },
-    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button>}</>, body: () => web && <>
-      {[true, false].map((not) => KINDS.map(([kind, title]) => { const list = (web[kind] as Find[]).filter((f) => out.includes(f) === not); return list.length > 0 && <Row key={kind + not} title={<span className="flex flex-wrap gap-x-2.5"><span>{title}</span>{not && <span className="text-[13px] font-normal tracking-normal text-muted-foreground">not worked in</span>}</span>}><Finds list={list} /></Row> }))}
-      {web.gap && <Row title="What nobody seems to do yet"><p dir="auto" className={cn(READ, "max-w-[42rem]")}>{web.gap}</p></Row>}
+    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <><Button variant="ghost" disabled={!!job} onClick={() => void run("look")} className="text-muted-foreground"><RefreshCw />Search again</Button><Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button></>}</>, body: () => web && <>
+      {[true, false].map((not) => KINDS.map(([kind, title]) => { const list = (web[kind] as Find[]).filter((f) => out.includes(f) === not); return list.length > 0 && <Row key={kind + not} kind={kind} title={<span className="flex flex-wrap gap-x-2.5"><span>{title}</span>{not && <span className="text-[13px] font-normal tracking-normal text-muted-foreground">not worked in</span>}</span>}><Finds list={list} /></Row> }))}
+      {web.gap && <Row title="What nobody seems to do yet"><p dir={side(web.gap)} className={cn(READ, "max-w-[42rem]")}>{web.gap}</p></Row>}
     </> },
     { tab: "heard", label: GUEST ? "Your answers" : "Answers", icon: UserRound, n: heard.length, there: heard.length > 0, action: !GUEST && <>{heard.length > 1 && <LetGo heard={heard} />}<Button disabled={!!job} onClick={() => void hear()}>Work them in</Button></>, body: () => heard.map((h) => <Told key={h.by + h.at} h={h} />) },
     { tab: "words", label: v.words.some((w) => w.by) ? "What was said" : "Your words", icon: Speech, there: !GUEST, body: () => v.words.map((w, i) => (
-      <div key={i} className="grid gap-1 py-5">{w.by && <p className="flex items-center gap-2 leading-6 font-medium"><Face name={w.by} className="size-5" /><bdi>{w.by}</bdi></p>}{w.asked && <p dir="auto" className="leading-6 text-pretty text-muted-foreground">{w.asked}</p>}<p dir="auto" className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{w.said}</p></div>
+      <div key={i} className="grid gap-1 py-5">{w.by && <p className="flex items-center gap-2 leading-6 font-medium"><Face name={w.by} className="size-5" /><bdi>{w.by}</bdi></p>}{w.asked && <p dir={side(w.asked)} className="leading-6 text-pretty text-muted-foreground">{w.asked}</p>}<p dir={side(w.said)} className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{w.said}</p></div>
     )) },
   ]
   return tabs.filter((t) => t.there)
@@ -77,14 +77,14 @@ function Compare({ idea, v }: { idea: Idea; v: Version }) {
   const [from, to] = other.id < v.id ? [other, v] : [v, other], pieces = useMemo(() => compare(from.text, to.text), [from.text, to.text])
   return (
     <div className="grid gap-5 py-6">
-      <div ref={row} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div ref={row} dir="ltr" className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-muted-foreground">With</span>
         {others.length > 1 ? <Segmented label="Compare with version" value={id} onChange={setId} options={others.map((x) => [String(x.id), String(x.id)])} className="max-w-full overflow-x-auto" /> : <span className="-me-1 text-muted-foreground tabular-nums">{id}</span>}
         <bdi key={id} ref={swaps} className="min-w-0 text-pretty">{other.title}</bdi>
       </div>
       <div key={id} ref={swaps} className="grid gap-3">
-        {from.id === to.parent && to.change && <p dir="auto" className="max-w-[42rem] text-[15px] leading-6 text-pretty text-muted-foreground">{to.change}</p>}
-        <p dir="auto" className={cn(TEXT, "py-0")}><Marked pieces={pieces} /></p>
+        {from.id === to.parent && to.change && <p dir={side(to.change)} className="max-w-[42rem] text-[15px] leading-6 text-pretty text-muted-foreground">{to.change}</p>}
+        <p dir={side(to.text)} className={cn(TEXT, "py-0")}><Marked pieces={pieces} /></p>
       </div>
     </div>
   )
@@ -96,11 +96,11 @@ function Ask({ q, label, note, drop }: { q: string; label: string; note?: ReactN
   const send = () => void (GUEST ? answer(q, text.trim()).then(() => { keep(null); setWriting(false) }, (e: Error) => setWhy(e.message)) : run("answer", { answers: [{ q, said: text.trim() }] }).then((went) => went && keep(null)))
   return (
     <section className="grid gap-2 py-5">
-      <p dir="auto" className="max-w-[42rem] text-[15px] leading-6 font-medium text-pretty wrap-anywhere">{q}</p>
+      <p dir={side(q)} className="max-w-[42rem] text-[15px] leading-6 font-medium text-pretty wrap-anywhere">{q}</p>
       {note && <p className="flex items-center gap-1.5 text-[13px] leading-5 text-muted-foreground [&_svg]:size-3.5">{note}</p>}
       {heard.map((h) => <Remark key={h.by + h.at} h={h} />)}
       {writing ? <div className="-mx-1 max-w-[42rem]"><Field label={label} value={text} busy={!GUEST && !!job} onChange={keep} onSend={send} onAway={() => setWriting(false)} /></div>
-        : (!GUEST || me?.answers) && <div className="flex gap-1.5"><Button variant="outline" size="sm" onClick={() => { if (!text && heard[0] && GUEST) keep(heard[0].said); setWriting(true) }}><PencilLine /><bdi>{label}</bdi></Button>{drop && !GUEST && <Button variant="ghost" size="sm" onClick={() => void quick("close", { q }).catch((e: Error) => set({ tab: null, wrong: { why: e.message } }))} className="text-muted-foreground">Let it go</Button>}</div>}
+        : (!GUEST || me?.answers) && <div className="flex gap-1.5"><Button variant="secondary" size="sm" onClick={() => { if (!text && heard[0] && GUEST) keep(heard[0].said); setWriting(true) }}><PencilLine /><bdi>{label}</bdi></Button>{drop && !GUEST && <Button variant="ghost" size="sm" onClick={() => void quick("close", { q }).catch((e: Error) => set({ tab: null, wrong: { why: e.message } }))} className="text-muted-foreground">Let it go</Button>}</div>}
       <Wrong>{why}</Wrong>
     </section>
   )
@@ -115,8 +115,8 @@ function Told({ h }: { h: Heard }) {
       <Face name={h.by} face={h.face} className="size-7" />
       {!GUEST && <p className="pt-0.5 leading-6 font-medium"><bdi>{h.by}</bdi></p>}
       <div className={cn("col-start-2 grid gap-1", GUEST ? "pt-0.5 max-sm:col-span-2" : "col-span-2")}>
-        {h.about && <p dir="auto" className="max-w-[42rem] leading-6 text-pretty wrap-anywhere text-muted-foreground">{h.about}</p>}
-        <p dir={h.said ? "auto" : undefined} className={cn(READ, "max-w-[42rem] whitespace-pre-line")}>{h.said || <span className="flex items-center gap-1.5"><Check className="size-4" />That’s right</span>}</p>
+        {h.about && <p dir={side(h.about)} className="along max-w-[42rem] leading-6 text-pretty wrap-anywhere text-muted-foreground">{h.about}</p>}
+        <p dir={h.said ? side(h.said) : undefined} className={cn(READ, "along max-w-[42rem] whitespace-pre-line")}>{h.said || <span className="flex items-center gap-1.5"><Check className="size-4" />That’s right</span>}</p>
         <Wrong>{why}</Wrong>
       </div>
       <Button variant="ghost" size="sm" onClick={away} className={cn("col-start-3 row-start-1 text-muted-foreground", GUEST && "max-sm:col-start-2 max-sm:row-start-2 max-sm:-ms-2.5 max-sm:w-fit")}>{GUEST ? "Take it back" : "Let it go"}</Button>
@@ -135,9 +135,9 @@ function LetGo({ heard }: { heard: Heard[] }) {
 const Finds = ({ list }: { list: Find[] }) => (
   <ul className="grid max-w-[42rem] gap-5">{list.map((f, i) => (
     <li key={i} className="grid gap-1">
-      {(f.name ?? f.q) && <p dir="auto" className="text-[15px] leading-6 font-medium text-pretty">{f.name ?? f.q}</p>}
-      <p dir="auto" className="text-[15px] leading-6 text-pretty wrap-anywhere text-foreground/90">{f.text}</p>
-      {f.quote && <blockquote dir="auto" className="my-1 border-s-2 ps-3 text-[13px] leading-5 text-pretty wrap-anywhere text-muted-foreground">{f.quote}</blockquote>}
+      {(f.name ?? f.q) && <p dir={side((f.name ?? f.q)!)} className="along text-[15px] leading-6 font-medium text-pretty">{f.name ?? f.q}</p>}
+      <p dir={side(f.text)} className="text-[15px] leading-6 text-pretty wrap-anywhere text-foreground/90">{f.text}</p>
+      {f.quote && <blockquote dir={side(f.quote)} className="my-1 border-s-2 ps-3 text-[13px] leading-5 text-pretty wrap-anywhere text-muted-foreground">{f.quote}</blockquote>}
       <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={f.url} /><bdi>{[f.date && aged(f.date), !f.quote && "not checked"].filter(Boolean).join(", ")}</bdi></div>
     </li>
   ))}</ul>
@@ -147,14 +147,16 @@ const NAV = "flex h-auto w-full flex-none items-center justify-start gap-3 round
 
 /** One frame, which stays: only the words that differ go and come. */
 function Frame({ idea, v, asked }: { idea: Idea; v: Version; asked: Tab }) {
-  const tabs = useTabs(idea, v), at = tabs.find((t) => t.tab === asked) ?? tabs[0]
+  const tabs = useTabs(idea, v), at = tabs.find((t) => t.tab === asked) ?? tabs[0], { kind } = useNow(), pane = useRef<HTMLDivElement>(null)
+  // It opens at the finds that were pressed.
+  useEffect(() => { if (kind) pane.current!.querySelector(`[data-kind=${kind}]`)?.scrollIntoView() }, [kind])
   return (
-    <Tabs value={at.tab} onValueChange={(tab: Tab) => set({ tab })} orientation="vertical" className="relative flex min-h-0 flex-1 flex-row gap-0 max-sm:flex-col">
+    <Tabs value={at.tab} onValueChange={(tab: Tab) => set({ tab, kind: null })} orientation="vertical" className="relative flex min-h-0 flex-1 flex-row gap-0 max-sm:flex-col">
       <nav className="flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4 max-sm:w-full max-sm:gap-3 max-sm:overflow-visible max-sm:border-e-0 max-sm:border-b max-sm:px-2 max-sm:pt-4 max-sm:pb-2">
         <div ref={grows}>
           <DialogHeader key={v.id} ref={swaps} className="gap-1 px-3">
             <div className="flex items-start gap-2.5"><Flower fills={fills(v.sheet)} className="mt-1" /><DialogTitle className="min-w-0 flex-1 text-lg leading-7 font-semibold text-pretty wrap-anywhere"><bdi>{v.title}</bdi></DialogTitle></div>
-            <DialogDescription className="ps-7.5 leading-6 tabular-nums">{day(v.at)}{!!v.cost && `, cost ${price(v.cost)}`}</DialogDescription>
+            <DialogDescription className="ps-7.5 leading-6 tabular-nums">{day(v.at)}{!!v.tokens && `, ${tokens(v.tokens)}`}</DialogDescription>
           </DialogHeader>
         </div>
         <TabsList className="relative isolate h-auto w-full flex-[1_0_auto] flex-col items-stretch justify-start gap-1 bg-transparent p-0 max-sm:flex-none max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto">
@@ -162,7 +164,7 @@ function Frame({ idea, v, asked }: { idea: Idea; v: Version; asked: Tab }) {
           <TabsIndicator />
         </TabsList>
       </nav>
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/85 px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
+      <div ref={pane} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/85 px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
           <h2 key={at.label} ref={swaps} className="text-2xl font-semibold tracking-tight">{at.label}</h2>
           {at.action && <div key={at.tab} ref={swaps} className="flex flex-wrap items-center gap-x-3 gap-y-2">{at.action}</div>}
@@ -186,7 +188,7 @@ function Path({ idea, v }: { idea: Idea; v: Version }) {
       <DropdownMenu>
         <DropdownMenuTrigger ref={grows} aria-label={`Version ${v.id}, show another`} aria-current="page" className={cn(CRUMB, "shrink-0")}><span key={v.id} ref={swaps} className="tabular-nums">Version {v.id}</span><ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
         <DropdownMenuContent sideOffset={6} className="max-h-[min(32rem,var(--available-height))] w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-44">
-          {idea.versions.toReversed().map((x) => <DropdownMenuItem key={x.id} aria-current={x === v || undefined} onClick={() => go(x.id)} className="items-start text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground"><Flower fills={fills(x.sheet)} /><span style={{ minWidth: `${idea.versions.at(-1)!.id}`.length + "ch" }} className="text-end text-muted-foreground tabular-nums">{x.id}</span><span dir="auto" className="min-w-0 flex-1 pe-4 text-pretty">{x.title}</span>{x === v && <Check className="mt-0.5" />}</DropdownMenuItem>)}
+          {idea.versions.toReversed().map((x) => <DropdownMenuItem key={x.id} aria-current={x === v || undefined} onClick={() => go(x.id)} className="items-start text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground"><Flower fills={fills(x.sheet)} /><span style={{ minWidth: `${idea.versions.at(-1)!.id}`.length + "ch" }} className="text-end text-muted-foreground tabular-nums">{x.id}</span><span dir={side(x.title)} className="along min-w-0 flex-1 pe-4 text-pretty">{x.title}</span>{x === v && <Check className="mt-0.5" />}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="ms-auto flex shrink-0 ps-1">
@@ -213,7 +215,7 @@ export function Details() {
     if (to) { e.preventDefault(); go(to.id) }
   }
   return (
-    <Dialog open={!!tab && !!v} onOpenChange={(open) => !open && set({ tab: null })}>
+    <Dialog open={!!tab && !!v} onOpenChange={(open) => !open && set({ tab: null, kind: null })}>
       <DialogContent ref={popup} initialFocus={popup} onKeyDown={arrows} className="flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[min(72rem,94vw)]">
         {idea && v && <><Path idea={idea} v={v} /><Frame idea={idea} v={v} asked={last.current} /></>}
       </DialogContent>

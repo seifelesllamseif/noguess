@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Check, ChevronLeft } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
 import { PARTS, fills, research, type Idea, type Version } from "@/idea"
 import { Field, Rolling, Seconds } from "@/ask"
@@ -12,11 +12,11 @@ import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
 import { Fold } from "@/settings"
 import { play } from "@/sound"
-import { doing, failed, forward, give, given, onward, quick, run, set, useNow, type Job } from "@/store"
+import { doing, failed, forward, give, given, onward, quick, run, set, useNow, type Job, type Kind } from "@/store"
 import { Swap } from "@/swap"
 import { Steps } from "@/timeline"
 import { Tip, taken } from "@/tip"
-import { KEYS, Source } from "@/version"
+import { KEYS, Source, side } from "@/version"
 
 // What the card shows in place of the text, one thing at a time: a guess, a question, what was found, or what the AI is at.
 
@@ -57,7 +57,7 @@ function Answers({ all, yes }: { all: Answer[]; yes?: boolean }) {
             className="group/row relative flex min-h-10 w-full items-start gap-3 rounded-lg p-2 text-start text-[15px] leading-6 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
             {one.keys && <span aria-hidden className="holds" />}
             <span aria-hidden data-mark className={MARK}><Swap on={!!one.on} from={<span data-n>{i + 1}</span>} to={<Check />} /></span>
-            <span dir="auto" className={cn("min-w-0 flex-1 wrap-anywhere first-letter:uppercase", one.aside && "text-muted-foreground")}>{one.says}</span>
+            <span dir={side(one.says)} className={cn("along min-w-0 flex-1 wrap-anywhere first-letter:uppercase", one.aside && "text-muted-foreground")}>{one.says}</span>
             {one.keys && <Kbd className="mt-0.5 pointer-coarse:hidden">{one.keys}</Kbd>}
           </button>
           {one.opens && <Fold open={!!one.open}>{one.opens}</Fold>}
@@ -95,13 +95,13 @@ function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask
   const skip: Answer = { says: "Skip", aside: true, on: mine?.how === "skip", keys: skips(was, mine) && "Hold Space", does: () => { play("tap"); answer({ how: "skip" }, 240) } }
   const unsure: Answer = { says: "I don’t know", on: mine?.how === "unsure", does: () => { mascot.does("think", "I’ll find out"); answer({ how: "unsure" }) } }
   return (
-    <div ref={here} role="group" aria-label={point ? "A guess" : "A question"} aria-live="polite">
+    <div ref={here} role="group" aria-label={point ? "A guess" : "A question"} aria-live="polite" dir={side(point?.text ?? q)}>
       <Head sign={point ? <Petal i={KEYS.indexOf(point.part)} fill={fills(v.sheet)[KEYS.indexOf(point.part)]} /> : <CircleHelp />} name={point ? PARTS[point.part] : "A question for you"}>
         {!point && !job && <Tip label="Ask me something else" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Ask me something else" onClick={() => { set({ step: null }); void run("ask") }}><RefreshCw /></Button></Tip>}
         {at > 0 && <Tip label="The one before" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="The one before" onClick={() => { play("down"); set({ step: all[at - 1].q }) }}><ChevronLeft className="rtl:-scale-x-100" /></Button></Tip>}
-        <span className="flex shrink-0 tabular-nums"><Rolling n={at + 1} />&nbsp;of {all.length}</span>
+        <span dir="ltr" className="flex shrink-0 tabular-nums"><Rolling n={at + 1} />&nbsp;of {all.length}</span>
       </Head>
-      <h2 dir="auto" className={BIG}>{point?.text ?? q}</h2>
+      <h2 className={BIG}>{point?.text ?? q}</h2>
       {point?.url && <div className="-mt-1 mb-3"><Source url={point.url} /></div>}
       <Answers yes={!!point} all={point ? [{ says: "That’s right", on: mine?.how === "right", does: yes }, writing, unsure, skip]
         : [...options.map((said): Answer => ({ says: said, on: mine?.said === said, does: () => { play("pick", options.indexOf(said)); answer({ said, how: "pick" }) } })), writing, unsure, skip]} />
@@ -113,14 +113,17 @@ function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask
 function Found({ idea, v }: { idea: Idea; v: Version }) {
   const web = research(idea, v), n = finds(web)
   if (!web || !n) return <div role="group" aria-label="Found on the web" aria-live="polite"><Head sign={<Globe />} name="On the web" /><h2 className={BIG}>Nothing found</h2></div>
-  const kinds: [number, string, string][] = [[web.against.length, "speak against it", web.against[0]?.text], [web.answers.length, "for what you asked", ""], [web.others.length, "close to it already", web.others.map((o) => o.name).join(", ")], [web.support.length, "speak for it", web.support[0]?.text]]
+  const kinds: [Kind, string, string?][] = [["against", "speak against it", web.against[0]?.text], ["answers", "for what you asked"], ["others", "close to it already", web.others.map((o) => o.name).join(", ")], ["support", "speak for it", web.support[0]?.text]]
   return (
     <div role="group" aria-label="Found on the web" aria-live="polite">
       <Head sign={<Globe />} name="On the web" />
       <h2 className={BIG}>Found {some(n, "thing")}</h2>
-      <dl className="mb-4 grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5 gap-y-2.5 text-sm leading-5">{kinds.map(([n, what, first]) => n > 0 && (
-        <div key={what} className="contents"><dt className="font-semibold tabular-nums">{n}</dt><dd className="min-w-0">{what}{first && <span dir="auto" className="block truncate text-[13px] text-muted-foreground">{first}</span>}</dd></div>
-      ))}</dl>
+      <ul className="-mx-2 mb-3 grid grid-cols-1">{kinds.map(([kind, what, first]) => web[kind].length > 0 && (
+        <li key={kind}><button type="button" data-hit onClick={() => set({ tab: "web", kind })} className="group/row flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-start text-sm leading-5 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+          <span className="w-6 shrink-0 text-center text-base font-semibold tabular-nums">{web[kind].length}</span><span className="min-w-0 flex-1"><span className="block font-medium">{what}</span>{first && <span dir={side(first)} className="along block truncate text-[13px] text-muted-foreground">{first}</span>}</span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-200 ease-spring group-hover/row:translate-x-0.5 group-hover/row:text-foreground motion-reduce:transition-none" />
+        </button></li>
+      ))}</ul>
       <Answers yes all={[
         { says: "Work it in", does: forward, keys: "Space" }, { says: "Read it first", does: () => set({ tab: "web" }) },
         { says: "Leave it out", does: () => { give({ [FOUND]: { how: "skip" } }, news(idea, v, (id) => given(undefined, id))?.id); onward() } },

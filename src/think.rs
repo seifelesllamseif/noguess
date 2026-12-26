@@ -108,11 +108,17 @@ pub fn questions(v: &Value, found: Option<&Value>, open: &[Value], on: &On) -> R
     Ok(asked.map(|q| json!({ "q": text(&q["q"]), "options": list(&q["options"]).iter().map(text).filter(|o| !o.is_empty()).take(4).collect::<Vec<_>>() })).collect())
 }
 
-pub fn directions(v: &Value, found: Option<&Value>, on: &On) -> Result<Value, String> {
-    let how = format!("{HOW}\n\nOffer three directions the idea could take from here. Each keeps what they care about and changes one or two things. Make them truly different from each other, one of them bolder than they would dare.\n{}\n{{ \"directions\": [{{ \"title\": \"the direction, as a heading of two to five words\", \"change\": \"what would change, in under 15 words\", \"text\": \"the whole idea in that direction, one short paragraph\", \"cost\": \"what they would give up or take on, in one sentence\", \"parts\": [the one to three parts it changes most, each one of {}] }}] }}", the_parts(), one_of());
+/// Three ways it could go on: the whole idea, or with a `part` that one of it, where all the rest stays as it is.
+pub fn directions(v: &Value, found: Option<&Value>, part: &str, on: &On) -> Result<Value, String> {
+    let how = match PARTS.iter().find(|(key, _)| *key == part) {
+        None => "Offer three directions the idea could take from here. Each keeps what they care about and changes one or two things. Make them truly different from each other, one of them bolder than they would dare.".into(),
+        Some((_, name)) => format!("They want to change one part of the idea and no other: \"{name}\". Offer three other answers to that part alone. All that is said of the other parts stays as it is, but for a word that has to follow. Make the three truly different from each other and from what stands there now, one of them bolder than they would dare."),
+    };
+    let how = format!("{HOW}\n\n{how}\n{}\n{{ \"directions\": [{{ \"title\": \"the direction, as a heading of two to five words\", \"change\": \"what would change, in under 15 words\", \"text\": \"the whole idea in that direction, one short paragraph\", \"cost\": \"what they would give up or take on, in one sentence\", \"parts\": [the one to three parts it changes most, each one of {}] }}] }}", the_parts(), one_of());
     let (raw, _) = ask(&how, &data(v, list(&v["words"]), found, &[]), on, false)?;
+    let own = Value::from(part);
     Ok(list(&raw["directions"]).iter().filter(|d| !text(&d["change"]).is_empty() && !text(&d["text"]).is_empty()).take(3).map(|d| {
-        let mut parts: Vec<&Value> = vec![];
+        let mut parts: Vec<&Value> = Vec::from_iter(is_part(&own).then_some(&own));
         for part in list(&d["parts"]) { if is_part(part) && !parts.contains(&part) && parts.len() < 3 { parts.push(part) } }
         let title = Some(text(&d["title"])).filter(|title| !title.is_empty()).unwrap_or(text(&d["change"]));
         json!({ "title": title, "change": text(&d["change"]), "text": text(&d["text"]), "cost": text(&d["cost"]), "parts": parts })
@@ -160,7 +166,7 @@ At most five in each list."#);
     if !all.is_empty() { seen(&Seen { searched, wrote: json!({ "pages": null }) }) }
     check(&mut all, text(&v["text"]), on);
     if on.gone.load(Ordering::Relaxed) { return Err("cancelled".into()) }
-    if on.spent.get() > 0.0 { found["cost"] = on.spent.get().into() }
+    if on.spent.get() > 0 { found["tokens"] = on.spent.get().into() }
     for (kind, f) in all { push(&mut found[kind], f) }
     Ok(found)
 }
@@ -199,11 +205,11 @@ fn check(all: &mut [(&str, Value)], idea: &str, on: &On) {
         // Where this fails nothing is checked, and what the search found is still there.
         (raw.inspect_err(|e| tell(&format!("pages not checked: {e}"))).map_or(Value::Null, |(raw, _)| raw), spent.get())
     };
-    let read: Vec<(Value, f64)> = thread::scope(|scope| {
+    let read: Vec<(Value, u64)> = thread::scope(|scope| {
         let asked: Vec<_> = pages.chunks(AT_ONCE).map(|some| scope.spawn(|| read(some))).collect();
         asked.into_iter().filter_map(|one| one.join().ok()).collect()
     });
-    on.spent.set(on.spent.get() + read.iter().map(|(_, spent)| spent).sum::<f64>());
+    on.spent.set(on.spent.get() + read.iter().map(|(_, spent)| spent).sum::<u64>());
     let page = |f: &Value| pages.iter().find(|(url, _)| f["url"] == *url).map(|(_, page)| page);
     for (_, f) in all.iter_mut() { if let Some(date) = page(f).and_then(|page| page.date.clone()) { f["date"] = date.into() } }
     for said in read.iter().flat_map(|(raw, _)| list(&raw["lines"])) {

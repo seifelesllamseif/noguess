@@ -68,7 +68,8 @@ const words = (idea: Idea, lang: string): Words => ({ ...(lang === "ar" && ARABI
 /** How a language says the lines of an export. What was never said in it stays as it is. */
 export function into(idea: Idea, lang?: string): (line: string) => string {
   const had = lang ? words(idea, lang) : {}
-  return (line) => (Object.hasOwn(had, line) ? had[line] : line)
+  // Between letters that are read from the right, the sign of a price would jump to its other side: £14.99 is held together.
+  return (line) => { const said = Object.hasOwn(had, line) ? had[line] : line; return /[\u0590-\u08ff]/.test(said) ? said.replace(/\p{Sc}\d+(?:[.,]\d+)*/gu, "\u2066$&\u2069") : said }
 }
 
 /** What an export of a version has to say that was never said in a language: what its picture and its cover show of it, and the

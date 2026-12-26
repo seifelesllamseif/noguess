@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
+import { ChevronDown } from "lucide-react"
 import { cn } from "cn"
 import { STATES, fills } from "@/idea"
 import { Flower, Logo } from "@/flower"
@@ -7,6 +8,7 @@ import { OF_STATE, PanelLeft, Plus, Search, Settings } from "@/icons"
 import { comes, fades, grows, smooth, swaps } from "@/motion"
 import { Button } from "@/parts/button"
 import { Separator } from "@/parts/separator"
+import { Fold } from "@/settings"
 import { go, set, show, useNow } from "@/store"
 import { MOD, Tip } from "@/tip"
 import { Tree } from "@/tree"
@@ -29,12 +31,15 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
         <Tip label={label} keys={[MOD, "B"]} side="bottom"><Button variant="ghost" size="icon" aria-label={label} aria-expanded={!min} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button></Tip>
         {/* Open, its list says which idea this is. */}
         <Button variant="ghost" disabled={!min || !idea} onClick={() => set({ tab: "idea" })} aria-label={min && idea ? `${name}, read it` : name} className="min-w-0 shrink justify-start gap-2 px-2 font-semibold disabled:cursor-default disabled:opacity-100"><Logo />{/* On a phone the card below says it. */}<bdi key={name} ref={swaps} className={cn("truncate", min && idea && "max-sm:hidden")}>{name}</bdi></Button>
+        {!min && <span ref={fades} className="ms-auto flex items-center gap-1">
+          <Tip label="Search" keys={[MOD, "K"]} side="bottom"><Button variant="ghost" size="icon" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button></Tip>
+          <Tip label="New idea" side="bottom"><Button variant="ghost" size="icon" aria-label="New idea" disabled={!idea} onClick={then(() => void show(null))} className="text-muted-foreground"><Plus /></Button></Tip>
+        </span>}
       </header>
       {!min && (
         <div ref={fades} className="flex min-h-0 flex-1 flex-col sm:w-71.5">
-          {/* Each list scrolls by itself, so that many ideas do not push the versions of this one out of view. */}
           <div className="relative flex min-h-0 flex-1 flex-col">
-            <Ideas then={then} onSearch={onSearch} />
+            <Ideas then={then} />
             {idea && <div ref={fades} className="flex min-h-0 flex-1 animate-in flex-col animation-duration-300 fade-in-0">
               <Separator />
               <nav aria-label="Versions" className={LIST}>
@@ -57,28 +62,33 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
   )
 }
 
-/** Every idea there is, and the way to a new one. */
-function Ideas({ then, onSearch }: { then: (go: () => void) => () => void; onSearch: () => void }) {
-  const { rows, idea } = useNow(), [had] = useState(() => new Set(rows?.map((r) => r.id))), list = useRef<HTMLDivElement>(null)
-  // One that was just started comes into the list after it opened.
-  const listed = rows?.some((r) => r.id === idea?.id)
-  useEffect(() => { list.current!.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }) }, [idea?.id, listed])
+/** The idea one is at, which opens the list of the others below it: who works on one is not shown the rest. Without an idea all of them are there. */
+function Ideas({ then }: { then: (go: () => void) => () => void }) {
+  const { rows, idea } = useNow(), [had] = useState(() => new Set(rows?.map((r) => r.id))), [all, setAll] = useState(false), others = rows?.filter((r) => r.id !== idea?.id) ?? []
+  // Another one was opened: that is all one wanted from the list.
+  useEffect(() => setAll(false), [idea?.id])
+  const list = (
+    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills }) => {
+      const Sign = OF_STATE[state]
+      return (
+        <button key={id} ref={had.has(id) ? grows : arrives} type="button" onClick={then(() => void show(id))} className={ROW}>
+          <Flower fills={fills} /><bdi key={name} ref={swaps} className={NAME}>{name}</bdi><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
+        </button>
+      )
+    })}</div>
+  )
+  if (!idea) return (
+    <nav key="all" ref={fades} aria-label="Ideas" className={LIST}><div className={HEAD}><h2 className="font-medium">Ideas</h2></div>{list}</nav>
+  )
   return (
-    // Without an idea it takes the room of the versions, once they have gone.
-    <nav aria-label="Ideas" className={cn(LIST, "transition-[max-height] duration-300 ease-spring motion-reduce:transition-none", idea ? "max-h-[45%] shrink-0" : "max-h-full delay-100")}>
-      <div className={HEAD}>
-        <h2 className="font-medium">Ideas</h2>
-        <Tip label="Search" keys={[MOD, "K"]} side="bottom"><Button variant="ghost" size="icon-sm" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button></Tip>
+    <nav key="one" ref={fades} aria-label="Ideas" className="shrink-0 pt-2">
+      <div className="px-2 pb-2">
+        <button type="button" aria-expanded={all} disabled={!others.length} onClick={() => setAll(!all)} className={cn(ROW, "font-medium enabled:aria-expanded:bg-sidebar-accent disabled:hover:bg-transparent")}>
+          <Flower fills={fills(idea.versions.find((v) => v.id === idea.current)?.sheet)} /><bdi key={idea.name} ref={swaps} className={NAME}>{idea.name}</bdi>
+          {others.length > 0 && <><span className="sr-only">, the other ideas</span><ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-spring motion-reduce:transition-none", all && "rotate-180")} /></>}
+        </button>
       </div>
-      <div ref={list} className={SCROLLS}>{rows?.map((r) => {
-        const here = r.id === idea?.id, { name, state } = here ? idea : r, Sign = OF_STATE[state]
-        return (
-          <button key={r.id} ref={had.has(r.id) ? grows : arrives} type="button" aria-current={here ? "page" : undefined} onClick={then(() => void (here || show(r.id)))} className={ROW}>
-            <Flower fills={here ? fills(idea.versions.find((v) => v.id === idea.current)?.sheet) : r.fills} /><bdi key={name} ref={swaps} className={NAME}>{name}</bdi><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
-          </button>
-        )
-      })}</div>
-      <div className="shrink-0 px-2"><button type="button" aria-current={idea ? undefined : "page"} onClick={then(() => void (idea && show(null)))} className={cn(ROW, "text-muted-foreground hover:text-foreground aria-[current]:text-foreground")}><Plus className="mx-0.5 mt-0.5 size-4 shrink-0" /><span className={NAME}>New idea</span></button></div>
+      <Fold open={all}>{list}</Fold>
     </nav>
   )
 }

@@ -1,7 +1,7 @@
 # Using noguess
 
 What the page does, what counts as known, sharing, exports, going on with nomiss, and
-what it costs. Back to the [README](../README.md).
+what it uses. Back to the [README](../README.md).
 
 ## Starting it
 
@@ -33,10 +33,11 @@ noguess sorts what you said from what is still a guess and shows it as a flower.
 petals is a part of the idea: the problem, who it is for, what it is, what they use today,
 why they would switch and what must be true. A petal is an outline while its part is a
 guess, and full once it is known. Press one to read its lines, each with where it comes
-from. **That's right** settles a guess; **Not quite** lets you say what is true instead.
+from. **That's right** settles a guess, and pressed again it takes that back; **Not quite**
+lets you say what is true instead.
 
-Nod, the cat under the flower, does what the AI does: he thinks, searches, reads and writes. A
-mouse with his name on it shows you where it goes on.
+Nod, the cat under the flower, does what the AI does: he thinks, searches, reads and writes.
+When you are new here he shows you once where it goes on, as a mouse with his name on it.
 He is glad when there is an answer or a new version, and says nothing about the idea by that.
 Pet him, give him a high five when he holds up a paw, carry him off or throw him: he goes back to
 his flower. In Settings he is a cat, a dot with a face, or only a dot that stays still.
@@ -56,10 +57,13 @@ Turn on **Auto** and the AI goes on by itself, and waits where only you can answ
 twice and searches twice at most, and never hands over to nomiss by itself. **Stop** ends what
 it is doing and turns Auto off.
 
-You can also go your own way, in any order and as often as you like. **Change it** is on the
-bar, and the others are under its three dots:
+You can also go your own way, in any order and as often as you like. What you can do hangs on
+wires around the idea, and goes back behind it while a guess or a question is open. In a small
+window it is under the three dots of the bar.
 
-- **Change it.** Say what you would change, and it is worked into the idea.
+- **Change it.** Press the part you would change, there or on the flower, and write what it
+  should be, or let the AI show you three other ways for that part alone. Without a part, say
+  what you would change in your own words.
 - **Ask me.** The few questions whose answers would change the idea most, starting from its
   guesses. Pick an answer or write your own.
 - **Directions.** Three other ways it could go, one of them bold, each with what it would
@@ -69,7 +73,8 @@ bar, and the others are under its three dots:
   the words of that page which show it and how old the page is, or says **not checked**.
   **Work it in** puts right what the search shows to be wrong. It takes back nothing you
   said, and what it leaves out comes first under **Web**, what speaks against the idea
-  before the rest.
+  before the rest. **Search again** looks anew once the idea has changed.
+- **Build it.** Hands it to [nomiss](#going-on-with-nomiss), or gives you [a PDF](#exporting-it).
 
 There is no score and no verdict. An idea is **Shaping**, **Parked**, **Dropped** or
 **Building** because you say so, and a dropped one is kept too.
@@ -104,7 +109,7 @@ a tie to take it off. Your browser keeps them the way you left them.
 
 Opened large, with the button in its corner, a version shows all it holds: its guesses, what
 to find out next, its directions, what the web said, your own words so far, what changed
-since any other version, and what Claude cost for it.
+since any other version, and how many tokens Claude used for it.
 
 ## Sharing it
 
@@ -130,21 +135,25 @@ account.
 
 ## Exporting it
 
-**Copy as Markdown**, **Save as PDF**, **Download as PNG** or **as SVG**, under your idea's own
+**Save as PDF**, **Download as PNG** or **as SVG**, or **Copy as Markdown**, under your idea's own
 name and with nothing of noguess in it. **More options** has any version, two of them beside
 each other, and the legend.
 
+A PDF is made by the Chrome, Edge, Brave or Chromium on your computer, without a window, and
+comes down like any file. With none of them there, the print window of your browser opens, and
+you save it as a PDF from that.
+
 When an idea is not in English, the first export asks which language you want: as it is,
-all of it in the idea's language, in English, both beside each other, or another one you
-name. What was put into a language once is kept.
+all of it in the idea's language, in English, both beside each other, or another one from a
+list. What was put into a language once is kept.
 
 ## Going on with nomiss
 
 [nomiss](https://github.com/seifelesllamseif/nomiss) keeps what a software project has
 decided, from idea to retirement, in the project's own folder.
 
-**Build it** writes the version you are at as such a map, in a new folder beside your last
-project or in one you choose. What is known goes in with where it comes from, and each guess
+**Build it**, **With nomiss**, writes the version you are at as such a map, in a new folder
+beside your last project or in one you choose. What is known goes in with where it comes from, and each guess
 becomes a task to confirm it: no step counts as decided. **Open in nomiss** runs
 `nomiss init` and `nomiss serve` there and shows the map. If nomiss is not on this
 computer, one press installs it from npm first.
@@ -156,29 +165,28 @@ the same project in again and you get the same idea, with a new version if its m
 something new. **Unlink**, beside the project in **Build it**, lets go of it: nothing in the project
 changes, and handing the idea over there again, or bringing the project in, links them anew.
 
-## What it costs
+## What it uses
 
 Each answer is a call of its own to Claude, through the login you have: it is told the idea
 and what is known of it, and nothing else. Measured on short ideas: the first look, **Web**
 and what it said worked in once each with 0.1.2, the others twice each before that.
 
-| | Tokens in | Tokens out | Cost | Time |
-|---|---|---|---|---|
-| The first look at an idea | 1,600 | 730 | $0.01 | 6 s |
-| **Change it**, or answers worked in | 2,200 | 400 | $0.01 | 4 to 6 s |
-| **Ask me** | 1,700 | 310 | $0.01 | 4 to 5 s |
-| **Directions** | 1,800 | 570 | $0.01 | 6 s |
-| **Web** | 47,000 | 3,600 | $0.27 | 41 s |
-| What the web said worked in | 3,300 | 2,100 | $0.03 | 16 s |
+| | Tokens in | Tokens out | Time |
+|---|---|---|---|
+| The first look at an idea | 1,600 | 730 | 6 s |
+| **Change it**, or answers worked in | 2,200 | 400 | 4 to 6 s |
+| **Ask me** | 1,700 | 310 | 4 to 5 s |
+| **Directions** | 1,800 | 570 | 6 s |
+| **Web** | 184,000 | 3,600 | 41 s |
+| What the web said worked in | 3,300 | 2,100 | 16 s |
 
-The cost is at Anthropic's list prices, as Claude Code counts it; on a Claude plan it counts
-towards what the plan allows instead. A web search is the large one: Claude is asked for eight
-searches, ten at the most, and reads what they bring back. This one made ten. A smaller model
-does the searching: its 137,000 tokens are in the cost, not in the table. Reading the pages
-after that was 5 of the 27 cents. Your own numbers are in the window of a version: what Claude
-cost for it, and under **Web** how many searches the last one made and what that cost.
+On a Claude plan they count towards what the plan allows; with an API key Anthropic bills them.
+A web search is the large one: Claude is asked for eight searches, ten at the most, and reads
+what they bring back. This one made ten, and 137,000 of its tokens are those of the smaller
+model that does the searching. Your own numbers are in the window of a version: the tokens it
+took, and under **Web** how many searches the last one made and what they took.
 
-A longer idea with more said about it costs more each time, but what does not change is not
+A longer idea with more said about it takes more each time, but what does not change is not
 written again: a change gives back only the lines it touches.
 
 ## Keys

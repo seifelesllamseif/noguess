@@ -7,7 +7,8 @@ const { y, petals, dot } = flower(0)
 const STEM = petals[TURNS.length].petal
 /** The same petal with its foot at 0, to grow from there. */
 const rooted = (p: Shape) => path(p.map((v, i) => (i === 1 || i === 3 ? v : v - p[0])) as Shape)
-const LEAF = rooted(RING), STALK = rooted(STEM)
+const STALK = rooted(STEM)
+export const LEAF = rooted(RING)
 /** Nod is larger than the dot he is, and stands a little lower. */
 const LIVES = 4.3, STANDS = dot.y + dot.r + 0.9 - LIVES
 
@@ -74,7 +75,7 @@ export function Flower({ fills, open, late, working, lit = [], className, alive,
     <svg ref={svg} aria-hidden viewBox="0 0 48 48" fill="currentColor" data-open={open || undefined} data-picked={!!lit.length || undefined} style={late ? { "--wait": "0.42s" } as React.CSSProperties : undefined} className={cn("flower size-5 shrink-0 overflow-visible", className)}>
       <g transform={`translate(24 ${y})`}>
         {fills.map((fill, i) => (
-          <g key={i} transform={`rotate(${TURNS[i]}) translate(0 ${-RING[0]})`} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
+          <g key={i} transform={`rotate(${TURNS[i]}) translate(0 ${-RING[0]})`} data-hit={onPick && ""} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
             <Leaf d={LEAF} fill={fill} />
           </g>
         ))}
