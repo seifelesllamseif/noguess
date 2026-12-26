@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Check, ChevronDown, Ellipsis, Square } from "lucide-react"
 import { cn } from "cn"
-import { STATES, research, type State } from "@/idea"
+import { STATES, counted, research, type State } from "@/idea"
 import { GoButton, Slide, Zoom } from "@/bar"
 import { Build } from "@/build"
 import { Canvas, fitAll, mapKey, stay, viewport } from "@/canvas"
@@ -12,9 +12,9 @@ import { Nomiss } from "@/flower"
 import { Auto, Next } from "@/forward"
 import "@/glass"
 import { Guest } from "@/guest"
-import { CircleHelp, Copy, Download, FileDown, Globe, Hammer, ImageDown, Invite, Maximize, OF_STATE, PanelLeft, PencilLine, Plus, Power, Redo2, Route, Settings, SlidersHorizontal, SunMoon, Undo2 } from "@/icons"
+import { Abacus, CircleHelp, Copy, Download, FileDown, Globe, Hammer, ImageDown, Invite, Maximize, Notice, OF_STATE, PanelLeft, PencilLine, Plus, Power, Redo2, Route, Settings, SlidersHorizontal, SunMoon, Undo2 } from "@/icons"
 import { grows, swaps } from "@/motion"
-import { finds } from "@/next"
+import { SUM, TRY, dayOf, finds, isOver } from "@/next"
 import { Company } from "@/nod"
 import { SIZE, type Option } from "@/options"
 import { Palette, type Action } from "@/palette"
@@ -25,11 +25,14 @@ import { TooltipProvider } from "@/parts/tooltip"
 import { usePrefs } from "@/prefs"
 import { isPhone, SettingsPanel } from "@/settings"
 import { Share } from "@/share"
+import { play } from "@/sound"
 import { Sidebar } from "@/sidebar"
 import { Swap } from "@/swap"
 import { GUEST, around, ask, atWork, back, bringIn, build, current, end, forth, given, leaveStep, load, run, set, setState, show, stop, useNow } from "@/store"
+import { comesTo, range } from "@/sum"
 import { toggleTheme, useDark } from "@/theme"
 import { MOD, Quiet, REDO, SHIFT, Tip } from "@/tip"
+import { guesses } from "@/version"
 import { World, roomFor } from "@/world"
 
 const MIN = "noguess-min"
@@ -56,7 +59,7 @@ function Page() {
   // On a phone the sidebar covers all of it.
   const under = !min && isPhone()
   // Not in an effect: those of what is in here run first, and place the map by it.
-  viewport.inset = { left: beside, top: 64, right: 0, bottom: 72 }
+  viewport.left = beside
   useEffect(() => { sessionStorage.setItem(MIN, min ? "1" : "0"); stay() }, [min])
   // What the person is at stays in the room that is left.
   useEffect(() => {
@@ -75,20 +78,23 @@ function Page() {
   /** Where it can go is known in a moment. Until then it shows that it opens, and keeps the focus, which it gets back later. */
   const hand = () => { if (asking) return; setAsking(true); set({ card: null }); void build().finally(() => setAsking(false)) }
   const found = finds(idea && v ? research(idea, v) : undefined), open = v?.questions?.filter(({ q }) => !given(now)[q]).length ?? 0
+  const sum = idea && v && counted(idea, v)?.numbers, it = idea?.try, opens = (step: string) => () => { play("up"); set({ step, card: null, part: null, wrong: null }) }
   const tools: Option[] = !idea || !v ? [] : [
     { does: "change", label: "Change it", line: "Any part of it", icon: PencilLine, keys: "say edit write", run: change, on: card === "change", off: !!job },
     { does: "ask", label: "Ask me", line: open ? `${open} to answer` : "What matters most", icon: CircleHelp, keys: "questions", run: ask, off: !!job },
     { does: "turn", label: "Directions", line: v.directions?.length ? "Three others" : "Other ways to go", icon: Route, keys: "other ways turn", run: () => void run("turn"), off: !!job },
     { does: "look", label: "Web", line: found ? `${found} found` : "What is out there", icon: Globe, keys: "search research look", run: () => { if (found) set({ tab: "web", card: null }); else void run("look") }, off: !!job },
+    { does: "count", label: "Numbers", line: sum ? comesTo(range(sum), sum.unit) : "How big it could be", icon: Abacus, keys: "count sum money market size price", run: sum ? opens(SUM) : () => void run("count"), off: !v.sheet || !!job && !sum },
+    { does: "try", label: "Try it", line: !it ? "A small real test" : !it.since ? "See what to try" : isOver(it) ? "What happened?" : `Day ${dayOf(it)} of ${it.days}`, icon: Notice, keys: "test experiment validate real people", run: it ? opens(TRY) : () => void run("try"), off: !it && (!!job || !guesses(v)) },
     { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy, on: asking || !!now.building },
   ]
-  const tiles: Action[] = job ? [] : tools.slice(0, 4)
+  const tiles: Action[] = job ? [] : tools.slice(0, 6).filter((t) => !t.off)
   const actions: Action[] = [
     { label: "New idea", icon: Plus, keys: "start another", run: () => void show(null) },
     { label: "Bring in from nomiss", icon: Nomiss, keys: "project map folder import open", run: () => void bringIn() },
     ...(!idea ? [] : [
       ...(job ? [{ label: "Stop", icon: Square, keys: "cancel", run: stop }] : []),
-      ...tools.slice(4).filter((t) => !t.off),
+      ...tools.slice(6).filter((t) => !t.off),
       { label: "Share", icon: Invite, keys: "invite people link send access", run: () => setSharing(true) },
       { label: "Export", icon: Download, keys: "pdf png svg save download print picture", run: () => setExporting(true) },
       { label: AS.md, icon: Copy, keys: "export text", run: () => send("md") },
@@ -152,15 +158,15 @@ function Page() {
       </header>
 
       {/* Centred in the room that is left, so that the bars never overlap; what is above it has that room too, and stays where there is no idea to do anything with. In a narrow window they do: a card lies over the sidebar, the bar alone under it. */}
-      <section data-floor inert={under} aria-label="Tools" style={{ left: `calc(50% + ${beside / 2}px)`, "--room": `calc(100vw - ${beside}px - 1.5rem)` } as React.CSSProperties} className={cn("absolute bottom-3 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center rounded-xl border border-transparent p-2 text-sidebar-foreground sm:has-[#above>section]:z-20 transition-[left] duration-300 ease-spring motion-reduce:transition-none", !idea && "pointer-events-none", under && "opacity-0")}>
+      <section data-floor inert={under} aria-label="Tools" style={{ left: `calc(50% + ${beside / 2}px)`, "--room": `calc(100vw - ${beside}px - 1.5rem)` } as React.CSSProperties} className={cn("absolute bottom-3 z-10 flex min-h-12 w-max max-w-(--room) -translate-x-1/2 items-center rounded-xl border border-transparent p-2 text-sidebar-foreground sm:has-[#above>section]:z-20 transition-[left] duration-300 ease-spring motion-reduce:transition-none", !idea && "pointer-events-none", under && "opacity-0")}>
         {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
         <div aria-hidden className={cn("behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md", leaves)} />
         <div id="above" data-perch ref={above} className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center *:pointer-events-auto"><Above options={tools} back={before && back} forth={after && forth} /></div>
-        <Quiet value={!!(job || card || wrong || news)}><div inert={!idea} className={cn("flex items-center gap-1", leaves)}>
+        <Quiet value={!!(job || card || wrong || news)}><div inert={!idea} className={cn("flex items-center gap-1 max-[18rem]:flex-wrap max-[18rem]:justify-center", leaves)}>
           <GoButton label={`Go to version ${v?.id}`} />
           <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
           <Next />
-          <Slide on={!!job}><Button variant="ghost" onClick={stop} className="px-3 max-[389px]:w-8 max-[389px]:px-0"><Square className="size-3 fill-current" /><span className="max-[389px]:sr-only">Stop</span></Button></Slide>
+          <Slide on={!!job}><Button variant="ghost" onClick={stop} className="px-3 max-[24.3rem]:w-8 max-[24.3rem]:px-0"><Square className="size-3 fill-current" /><span className="max-[24.3rem]:sr-only">Stop</span></Button></Slide>
           <Auto />
           {!roomy && <Slide on={!job}><Tip label="What you can do with it"><Button variant="ghost" size="icon" aria-label="More" aria-expanded={card === "options"} onClick={() => set({ card: card === "options" ? null : "options", wrong: null })} className="text-muted-foreground"><Ellipsis /></Button></Tip></Slide>}
           <span className="max-sm:hidden"><Slide on={!!(before || after)}><span className="flex items-center gap-1"><Separator orientation="vertical" className="mx-1 h-6 self-center!" />

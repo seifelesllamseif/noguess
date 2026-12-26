@@ -19,6 +19,31 @@ pub fn ready(made: &'static std::sync::OnceLock<regex::Regex>, pattern: &str) ->
     made.get_or_init(|| regex::Regex::new(pattern).unwrap())
 }
 
+/// The `json!` of serde_json, but for its cost: that one writes all that a key of an object takes into the place where it stands, a hundred
+/// bytes each time. Here each is a call.
+macro_rules! json {
+    (@ $it:ident) => {};
+    (@ $it:ident $key:literal: null $(, $($more:tt)*)?) => { json!(@ $it $key => Ok(json!(null)), $($($more)*)?) };
+    (@ $it:ident $key:literal: { $($in:tt)* } $(, $($more:tt)*)?) => { json!(@ $it $key => Ok(json!({ $($in)* })), $($($more)*)?) };
+    (@ $it:ident $key:literal: [ $($in:tt)* ] $(, $($more:tt)*)?) => { json!(@ $it $key => Ok(json!([ $($in)* ])), $($($more)*)?) };
+    (@ $it:ident $key:literal: $value:expr $(, $($more:tt)*)?) => { json!(@ $it $key => ::serde_json::to_value(&$value), $($($more)*)?) };
+    (@ $it:ident $key:literal => $value:expr, $($more:tt)*) => { $crate::helpers::put(&mut $it, $key, $value); json!(@ $it $($more)*); };
+    (null) => { ::serde_json::Value::Null };
+    ({}) => { ::serde_json::Value::Object(::serde_json::Map::new()) };
+    ({ $($all:tt)+ }) => {{ let mut it = ::serde_json::Map::new(); json!(@ it $($all)+); ::serde_json::Value::Object(it) }};
+    ([ $($one:tt),* $(,)? ]) => { ::serde_json::Value::Array(vec![$(json!($one)),*]) };
+    ([ $($one:expr),* $(,)? ]) => { ::serde_json::Value::Array(vec![$(json!($one)),*]) };
+    ($one:expr) => { $crate::helpers::sure(::serde_json::to_value(&$one)) };
+}
+#[inline(never)]
+pub fn put(it: &mut serde_json::Map<String, Value>, key: &str, value: serde_json::Result<Value>) {
+    it.insert(key.into(), sure(value));
+}
+#[inline(never)]
+pub fn sure(value: serde_json::Result<Value>) -> Value {
+    value.unwrap()
+}
+
 /// What a text in JSON holds. Whoever counts letters as JavaScript does can cut an emoji in two: a half of one is no letter, but all around it
 /// still counts.
 pub fn parse(said: &str) -> serde_json::Result<Value> {
@@ -144,7 +169,7 @@ mod tests {
 
     #[test]
     fn half_an_emoji_takes_nothing_else_with_it() {
-        assert_eq!(parse(r#"["a\ud83d", "\uDE00b", "\ud83d\ude00", "\\ud83d"]"#).unwrap(), serde_json::json!(["a\u{fffd}", "\u{fffd}b", "😀", "\\ud83d"]));
+        assert_eq!(parse(r#"["a\ud83d", "\uDE00b", "\ud83d\ude00", "\\ud83d"]"#).unwrap(), json!(["a\u{fffd}", "\u{fffd}b", "😀", "\\ud83d"]));
         assert!(parse(r#"["\ud83d"#).is_err());
     }
 

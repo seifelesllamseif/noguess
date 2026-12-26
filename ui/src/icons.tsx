@@ -109,6 +109,11 @@ export const Hammer = drawn(<g data-m="wave"><Solid d="M4.5 3h11L20 7.5v3.3H4.5z
 /** What something would cost. */
 export const Scale = drawn(<><Path d="M12 2.5V17M4.5 6.5H10M14 6.5h5.5M7.5 20.5h9" /><Path data-m="rise" d="M4.9 9 2 15.5h5.8z" /><Solid m="drop" d="M19.1 8.5 16 16h6.2z" /></>)
 
+/** What it comes to: beads that are pushed along their rods. */
+export const Abacus = drawn(<><Path d="M4 2.5v19M20 2.5v19M4 7.5h16M4 16.5h16" /><Solid m="right" d="M6.5 4.5h3.4v6H6.5z" /><Solid m="right" d="M11 4.5h3.4v6H11z" /><Solid m="left" d="M14 13.5h3.4v6H14z" /></>)
+/** Something to try out there: a sheet that is put up, with strips to tear off. One is gone. */
+export const Notice = drawn(<><Path d="M20 12.5V3H4v18h11.5" /><Draw d="M8 7.5h8" /><Path d="M4 13h11.5M7.8 13v8M11.6 13v8M15.4 13v8" /><Solid m="drop" d="M18 15.5h3.8V23H18z" /></>)
+
 export const OF_STATE: Record<State, Icon> = { shaping: Sprout, parked: Pause, dropped: Dropped, building: Hammer }
 
 const MOVES: Record<string, Keyframe[]> = {

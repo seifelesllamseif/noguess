@@ -2,7 +2,7 @@
 use crate::handover::{Brought, bare};
 use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
 use crate::idea::{MAPPED, earlier, fills, grow, mark, points, version};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use std::cmp::Reverse;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
@@ -101,6 +101,11 @@ pub fn create(said: &str) -> Result<Value, String> {
 
 /// Changes an idea as it is on disk now, one change at a time: an answer that took minutes must not undo what happened meanwhile.
 pub fn change(id: &str, how: impl FnOnce(&mut Value) -> Result<(), String>) -> Result<Value, String> {
+    let mut how = Some(how);
+    changed(id, &mut |idea| how.take().map_or(Ok(()), |how| how(idea)))
+}
+/// One for all of them.
+fn changed(id: &str, how: &mut dyn FnMut(&mut Value) -> Result<(), String>) -> Result<Value, String> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = held(&ONE);
     let mut idea = get(id)?;
@@ -136,7 +141,7 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
         if flat(&says) == flat(text(&from["text"])) && is.len() == known.len() && is.iter().all(|p| known.contains(p)) { return Ok(()) }
         let words = list(&from["words"]).iter().cloned().chain(said(&is)).collect();
         grow(idea, from["id"].as_i64().unwrap_or(0), made(is, words), &name)?;
-        idea["map"] = json!({ "folder": folder, "v": idea["current"] });
+        idea["map"] = json!({ "folder": folder, "v": idea["current"], "told": idea["map"]["told"] });
         for question in open {
             if !list(&idea["open"]).iter().any(|o| o["q"] == question["q"]) { push(&mut idea["open"], question) }
         }

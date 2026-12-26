@@ -37,6 +37,7 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `ui/src/share.tsx`, `door.tsx`, `guest.tsx` | The invitation you give, the one they sign, and what they see then |
 | `ui/src/build.tsx`, `export.tsx`, `words.ts` | Over to nomiss, out as a file, and what an export says around the idea in each language |
 | `ui/src/next.ts`, `step.tsx`, `forward.tsx` | What an idea needs next, how it stands on the card, and the button, Space and Auto that lead there |
+| `ui/src/sum.ts`, `numbers.tsx`, `try.tsx` | What the numbers of an idea come to, how they are shown and pulled, and what there is to try out |
 | `ui/src/mascot.ts`, `acts.ts`, `dots.ts`, `mascot.css` | Nod: how he is drawn and moves, all he can do as a cat and as a dot, and where on the page he belongs. nomiss has the same files |
 | `ui/src/ties.ts`, `sound.ts` | The cable ties on the wires, and what is heard. nomiss has the same two files |
 | `ui/src/film/` | The logo, and [how it turns into nomiss's](README.md#when-it-is-time-to-build) |

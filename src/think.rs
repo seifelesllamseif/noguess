@@ -1,10 +1,11 @@
 //! What Claude is asked, and how its answer is read. What it says of a source is checked before it counts: `settle` in idea.rs.
 use crate::helpers::{flat, link, list, now, push, tell, text};
-use crate::idea::{FINDS, PARTS, finds, is_part, line, mark, nth, points, rework, settle};
+use crate::idea::{FINDS, PARTS, amount, each, finds, is_part, line, mark, nth, points, rework, settle};
 use crate::run::{On, Seen, ask, bare};
 use crate::{store, web};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
@@ -44,8 +45,17 @@ The numbered points stay as they are, word for word. In "points" give only the o
 const LANG: &str = r#""lang": "the language of THEIR WORDS as its code: ar, or ar-Latn when they write it in Latin letters""#;
 
 fn data(v: &Value, said: &[Value], found: Option<&Value>, open: &[Value]) -> String {
-    let words: Vec<String> = said.iter().map(|w| {
-        let by = Some(text(&w["by"])).filter(|by| !by.is_empty()).map(|by| format!("said by {by}, who was shown the idea"));
+    // What many call right is one line, with all their names.
+    let mut each: Vec<(&Value, Vec<&str>)> = vec![];
+    for w in said {
+        let by = text(&w["by"]);
+        match each.iter_mut().find(|(had, who)| !by.is_empty() && !who.is_empty() && had["asked"] == w["asked"] && had["said"] == w["said"]) {
+            Some((_, who)) => who.push(by),
+            None => each.push((w, if by.is_empty() { vec![] } else { vec![by] })),
+        }
+    }
+    let words: Vec<String> = each.iter().map(|(w, who)| {
+        let by = (!who.is_empty()).then(|| format!("said by {}, who {} shown the idea", who.join(" and "), if who.len() > 1 { "were" } else { "was" }));
         let about: Vec<String> = by.into_iter().chain(Some(text(&w["asked"])).filter(|asked| !asked.is_empty()).map(|asked| format!("asked: {asked}"))).collect();
         format!("- {}{}", if about.is_empty() { String::new() } else { format!("({}) ", about.join("; ")) }, text(&w["said"]))
     }).collect();
@@ -102,7 +112,7 @@ pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, spo
 }
 
 pub fn questions(v: &Value, found: Option<&Value>, open: &[Value], on: &On) -> Result<Vec<Value>, String> {
-    let how = format!("{HOW}\n\nAsk the two to four questions whose answers would change the idea most. Start from the guesses. Each asks one thing, in words anyone understands, with two to four real answers to pick from. They can always say they do not know, so never offer that, \"it depends\" or \"other\".\n{{ \"questions\": [{{ \"q\": \"...\", \"options\": [\"...\", \"...\"] }}] }}");
+    let how = format!("{HOW}\n\nAsk the two to four questions whose answers would change the idea most. Start from the guesses. Each asks one thing, in words anyone understands, with two to four real answers to pick from. If they have not said what they themselves want from it, such as to earn, to be known, to use it themselves or to help someone, one question asks that. They can always say they do not know, so never offer that, \"it depends\" or \"other\".\n{{ \"questions\": [{{ \"q\": \"...\", \"options\": [\"...\", \"...\"] }}] }}");
     let (raw, _) = ask(&how, &data(v, list(&v["words"]), found, open), on, false)?;
     let asked = list(&raw["questions"]).iter().filter(|q| !text(&q["q"]).is_empty()).take(4);
     Ok(asked.map(|q| json!({ "q": text(&q["q"]), "options": list(&q["options"]).iter().map(text).filter(|o| !o.is_empty()).take(4).collect::<Vec<_>>() })).collect())
@@ -143,32 +153,140 @@ Search the web for what the world already says about this idea: what else does t
   "answers": [{{ "q": "a question from LOOK UP, word for word", "text": "...", "url": "https://...", "against": true where that speaks against the idea }}] }}
 At most five in each list."#);
     let more = if asked.is_empty() { "nothing more".into() } else { asked.join("\n") };
-    let searched = RefCell::new(vec![]);
-    let seen = |now: &Seen| { searched.replace(now.searched.clone()); if let Some(seen) = on.seen { seen(now) } };
-    let (raw, pages) = ask(&how, &format!("{}\n\nLOOK UP too:\n<data>\n{more}\n</data>", data(v, list(&v["words"]), None, &[])), &On { gone: on.gone, seen: Some(&seen), spent: on.spent }, true)?;
-    let mut all: Vec<(&str, Value)> = vec![];
-    for kind in FINDS {
-        for f in list(&raw[kind]) {
-            let (says, url) = (text(&f["text"]), link(text(&f["url"])));
-            if says.is_empty() || !pages.contains(bare(url)) { continue }
-            let mut find = json!({ "text": says, "url": url });
-            match kind {
+    let (raw, all, searches) = search(&how, &format!("{}\n\nLOOK UP too:\n<data>\n{more}\n</data>", data(v, list(&v["words"]), None, &[])), text(&v["text"]), on, |raw| {
+        FINDS.iter().flat_map(|kind| list(&raw[kind]).iter().map(move |f| {
+            let (url, mut find) = (link(text(&f["url"])), json!({ "text": text(&f["text"]), "url": link(text(&f["url"])) }));
+            match *kind {
                 "others" => find["name"] = Some(text(&f["name"])).filter(|name| !name.is_empty()).unwrap_or(url).into(),
                 "answers" => find["q"] = text(&f["q"]).into(),
                 _ => {}
             }
-            all.push((if kind == "answers" && f["against"] == true { "against" } else { kind }, find));
-        }
-    }
-    let searched = searched.take();
-    let mut found = json!({ "at": now(), "others": [], "support": [], "against": [], "gap": text(&raw["gap"]), "answers": [], "searches": searched.len() });
-    // What was searched for stays to be seen while the pages are read.
-    if !all.is_empty() { seen(&Seen { searched, wrote: json!({ "pages": null }) }) }
-    check(&mut all, text(&v["text"]), on);
-    if on.gone.load(Ordering::Relaxed) { return Err("cancelled".into()) }
+            (if *kind == "answers" && f["against"] == true { "against" } else { *kind }, find)
+        })).collect()
+    })?;
+    let mut found = json!({ "at": now(), "others": [], "support": [], "against": [], "gap": text(&raw["gap"]), "answers": [], "searches": searches });
     if on.spent.get() > 0 { found["tokens"] = on.spent.get().into() }
     for (kind, f) in all { push(&mut found[kind], f) }
     Ok(found)
+}
+
+/// What an answer says of pages, each beside the kind it is of.
+type Finds = Vec<(&'static str, Value)>;
+
+/// Asks with the web at hand. `pick` takes what is said of pages out of the answer: what no search brought back is left out, and the rest is
+/// looked for on its page. Gives how many searches it made, too.
+fn search(how: &str, prompt: &str, idea: &str, on: &On, pick: impl Fn(&Value) -> Finds) -> Result<(Value, Finds, usize), String> {
+    let searched = RefCell::new(vec![]);
+    let seen = |now: &Seen| { searched.replace(now.searched.clone()); if let Some(seen) = on.seen { seen(now) } };
+    let (raw, pages) = ask(how, prompt, &On { gone: on.gone, seen: Some(&seen), spent: on.spent }, true)?;
+    let mut all = pick(&raw);
+    all.retain(|(_, f)| !text(&f["text"]).is_empty() && pages.contains(bare(text(&f["url"]))));
+    let searched = searched.take();
+    let times = searched.len();
+    // What was searched for stays to be seen while the pages are read.
+    if !all.is_empty() { seen(&Seen { searched, wrote: json!({ "pages": null }) }) }
+    check(&mut all, idea, on);
+    if on.gone.load(Ordering::Relaxed) { return Err("cancelled".into()) }
+    Ok((raw, all, times))
+}
+
+const COUNT: &str = r#"Turn the idea into one sum they can check with a pocket calculator, so that they see which number it hangs on. It is worked out for them: never say what comes out.
+- It counts what they want from it. To earn: what comes in and what goes out in a month. To help, to be used or to be known: how many people or times in a month. For themselves: what it saves or gives them. Where they have not said it, count what shows best whether it can work.
+- Build it from below, out of people, places and times somebody could go and count, for the first small start of it. Never take a share of a market.
+- Every number has a low and a high end, as close together as you would still bet on. Where they said the number, both are that one, with their words. Where RESEARCH shows it, one of the two is what its page says, or both where the page is about this very thing, with the number of the find.
+- One to three lines, each two to four numbers that are multiplied and fit together: so many people, the share of them who do it, how often, how much each time. Where it is about money, one line is what comes in, and one or two are what goes out, all small costs in one number. A number that stands in two lines has the same name in both. Leave out what is only one, such as one van.
+{ "title": "what is counted and for how long, as a heading of three to seven words",
+  "unit": "what comes out, in one word, or the sign of their money",
+  "lines": [{ "name": "two to four words", "out": true where it goes out,
+    "of": [{ "low": 6, "high": 14, "percent": true where it is a share of the ones before, "name": "how it goes on after the number, in two to seven words: repairs on one Saturday; of them come back; euros for one hour",
+      "quote": "the words of THEIR WORDS that say it, copied exactly, or an empty string", "find": the number of the find that shows it, or null,
+      "how": "how they could find it out themselves this week, in under 12 words that begin with a verb" }] }] }"#;
+
+/// A sum line by line, for Claude and for a map: each number with what shows it.
+pub fn sum(numbers: &Value) -> Vec<String> {
+    list(&numbers["lines"]).iter().map(|row| {
+        let of: Vec<String> = list(&row["of"]).iter().map(|n| format!("{} [{}]", amount(n), text(&n["basis"]))).collect();
+        format!("{}, {}: {}", text(&row["name"]), if row["out"] == true { "goes out" } else { "comes in" }, of.join(" × "))
+    }).collect()
+}
+
+/// The idea as a sum, as `count` in idea.rs puts it together. One that is there already is counted anew, and what they set in it stays there.
+pub fn count(v: &Value, found: Option<&Value>, had: Option<&Value>, on: &On) -> Result<Value, String> {
+    let set: Vec<String> = each(&v["numbers"]).filter(|n| n["own"] == true).map(amount).collect();
+    let set = if set.is_empty() { String::new() } else { format!(" Those THEY SET THEMSELVES stay in it in any case, with their names word for word:\n<data>\n{}\n</data>\nTHE SUM:", set.join("\n")) };
+    let so_far = had.map_or(String::new(), |had| format!("\n\nTHE SUM SO FAR. Its lines and the names of its numbers stay where they still fit.{set}\n<data>\n{}\n</data>", sum(had).join("\n")));
+    Ok(ask(&format!("{HOW}\n\n{COUNT}"), &format!("{}{so_far}", data(v, list(&v["words"]), found, &[])), on, false)?.0)
+}
+
+/// Looks up what pages say of the numbers that are a guess still, but for those that have a page. Gives each find by the name of its number.
+pub fn dig(v: &Value, numbers: &Value, on: &On) -> Result<Vec<Value>, String> {
+    let mut open: Vec<&Value> = vec![];
+    for n in each(numbers).filter(|n| n["basis"] == "guess" && n["url"].is_null()) { if !open.iter().any(|had| had["name"] == n["name"]) { open.push(n) } }
+    if open.is_empty() { return Ok(vec![]) }
+    let how = format!(r#"{HOW}
+
+They turned the idea into a sum. Each of THE NUMBERS is still a guess. Search the web for what pages say of them: four searches at the most, in the language of the place too. Begin with those that a page can know: prices, wages, how many there are, how often people do it, how many of them do it elsewhere. Leave out what only they can know or decide.
+- A page seldom says the number of this idea. What it says of the same thing somewhere else, or of one close to it, is what they need: say in "text" of whom and where.
+- Each has a link you saw in the results. Never make one up. Nothing found is a find: leave it out.
+{{ "answers": [{{ "n": the number's place in THE NUMBERS, "text": "what that one page says, with its number and of whom, in under 20 words", "url": "https://...", "low": 6, "high": 14 what it makes of the number here, as in THE NUMBERS: both are the page's own where it is about this very thing, such as a price there, else one of the two is }}] }}"#);
+    let all: Vec<String> = open.iter().enumerate().map(|(n, it)| format!("{}. {}", n + 1, amount(it))).collect();
+    let (_, found, _) = search(&how, &format!("{}\n\nTHE NUMBERS:\n<data>\n{}\n</data>", data(v, list(&v["words"]), None, &[]), all.join("\n")), text(&v["text"]), on, |raw| {
+        list(&raw["answers"]).iter().filter_map(|f| {
+            let n = open.get(nth(&f["n"])?)?;
+            Some(("answers", json!({ "q": n["name"], "text": text(&f["text"]), "url": link(text(&f["url"])), "low": f["low"], "high": f["high"], "percent": n["percent"] })))
+        }).collect()
+    })?;
+    Ok(found.into_iter().map(|(_, f)| f).collect())
+}
+
+/// The smallest thing to do in the real world that shows whether a guess is right. `not`: what they did not want to do.
+pub fn attempt(v: &Value, found: Option<&Value>, numbers: Option<&Value>, not: &str, on: &On) -> Result<Value, String> {
+    let how = format!(r#"{HOW}
+
+Some guesses no search and no question settles: one has to try. Take the one guess the idea hangs on most that only people out there can settle, and give the smallest try for it: a few days, one person, for nothing or nearly nothing, and without building the idea first.
+- Never have them ask whether people like the idea or would use it: people say yes to be kind. Ask what they did the last time, or ask for something that costs them a little.
+- Who to go to: kinds of people and the places, groups or organisations where those are. Never a private person by name.
+- What counts as yes and as no is something one can count, and is set before it starts. It is only a proposal, theirs to change.
+{{ "n": the number of the guess,
+  "do": "what to do, in one sentence that begins with a verb",
+  "days": how many days it takes,
+  "costs": "what it costs, in one to four words",
+  "who": [{{ "name": "where to find them", "why": "why they know, in under 12 words" }}],
+  "say": "the message to send or to say, as this person would write it to them, in the language those people speak, under 60 words",
+  "yes": "what they would see if it is right, with a number, in under 15 words",
+  "no": "what they would see if it is wrong, with a number, in under 15 words" }}
+Give two to four who."#);
+    let sums = numbers.map_or(String::new(), |numbers| format!("\n\nTHE NUMBERS it hangs on:\n<data>\n{}\n</data>", sum(numbers).join("\n")));
+    let other = if not.is_empty() { String::new() } else { format!("\n\nTHEY DO NOT WANT TO DO THIS, think of another way:\n<data>\n{not}\n</data>") };
+    let (raw, _) = ask(&how, &format!("{}{sums}{other}", data(v, list(&v["words"]), found, &[])), on, false)?;
+    let about = nth(&raw["n"]).and_then(|n| points(v).get(n)).filter(|p| p["basis"] == "guess");
+    let mut it = json!({ "at": now(), "days": raw["days"].as_u64().unwrap_or(7).clamp(1, 90), "who": who(&raw, None) });
+    for key in ["do", "costs", "say", "yes", "no"] { it[key] = flat(text(&raw[key])).into() }
+    let Some(about) = about.filter(|_| ["do", "yes", "no"].iter().all(|key| it[key] != "")) else { return Err("There was nothing to try".into()) };
+    (it["part"], it["about"]) = (about["part"].clone(), about["text"].clone());
+    Ok(it)
+}
+
+/// Who to go to. `pages`: what a search brought back, where it was one: then each has its link, and one nobody saw there is left out.
+fn who(raw: &Value, pages: Option<&HashSet<String>>) -> Vec<Value> {
+    list(&raw["who"]).iter().filter_map(|w| {
+        let (name, url) = (text(&w["name"]), link(text(&w["url"])));
+        if name.is_empty() || pages.is_some_and(|pages| !pages.contains(bare(url))) { return None }
+        let mut one = json!({ "name": name, "why": text(&w["why"]) });
+        if pages.is_some() { one["url"] = url.into() }
+        Some(one)
+    }).take(4).collect()
+}
+
+/// Real places where the people are whom a try is about, each with its link.
+pub fn places(v: &Value, it: &Value, on: &On) -> Result<Vec<Value>, String> {
+    let how = format!(r#"{HOW}
+
+They are about to do WHAT THEY TRY, to see whether a guess is right. Search the web for who to go to with it, near where they are if that is known: three searches at the most. Groups, clubs, shops, places and organisations where such people are and can be asked. Never a private person.
+- Give two to four that you saw in the results, each with its link. Never make one up. Nothing found is a find: leave the list empty.
+{{ "who": [{{ "name": "the place, group or organisation as its page calls it", "why": "why they know, in under 12 words", "url": "https://..." }}] }}"#);
+    let (raw, pages) = ask(&how, &format!("{}\n\nWHAT THEY TRY:\n<data>\n{}\nIt shows whether this is right: {}\n</data>", data(v, list(&v["words"]), None, &[]), text(&it["do"]), text(&it["about"])), on, true)?;
+    Ok(who(&raw, Some(&pages)))
 }
 
 const CHECK: &str = r#"A web search said something of each of these pages. You read the page and put that right. Each line has its number.

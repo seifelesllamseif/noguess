@@ -1,7 +1,7 @@
 //! Runs other programs: Claude Code, with web search or with no tools at all, and what else this computer has. None goes on once nobody
 //! waits for it, also when noguess itself ends.
 use crate::helpers::{cut, held, list, parse, tell, text};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::env;
@@ -158,6 +158,8 @@ pub fn ask(system: &str, prompt: &str, on: &On, web: bool) -> Result<(Value, Has
     if on.seen.is_some() { args.push("--include-partial-messages") }
     args.extend(["--model", "sonnet", "--system-prompt", system, "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--tools", if web { "WebSearch" } else { "" }]);
     if web { args.extend(["--allowed-tools", "WebSearch"]) }
+    // Without the first, each answer has another model write a title for a session nobody opens. The second leaves out where to keep files, and a search then takes the large model for what the small one does.
+    args.extend(["--settings", if web { r#"{"env":{"CLAUDE_CODE_DISABLE_TERMINAL_TITLE":"1"}}"# } else { r#"{"env":{"CLAUDE_CODE_DISABLE_TERMINAL_TITLE":"1","CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":"1"}}"# }]);
     let claude = env::var("CLAUDE_BIN").ok().filter(|at| !at.is_empty()).unwrap_or("claude".into());
     if find(&claude).is_none() { return Err(NO_CLAUDE.into()) }
     let mut watch = watch(on.seen);

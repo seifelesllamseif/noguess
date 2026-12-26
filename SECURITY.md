@@ -62,7 +62,8 @@ It sends no telemetry. It goes online only for these:
   you hold **Update**, which runs the package manager you installed noguess with, or the install
   script of that release.
 - Every answer: Claude, through Claude Code and your own login, with the idea and what was said
-  about it. A web search gives a search engine the words Claude picks from it.
+  about it. Claude Code adds the date, which system you have and the email address of that login. A
+  web search gives a search engine the words Claude picks from the idea.
 - After a web search: up to twenty of the pages it found, each opened once. Those sites see your
   internet address, as they do when you press the link, and nothing of you or the idea.
 - Sharing: Cloudflare, through your own `cloudflared`, or Pinggy, through `ssh`, from the moment

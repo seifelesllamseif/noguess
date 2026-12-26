@@ -4,7 +4,7 @@ use crate::act::{act, project};
 use crate::helpers::{held, text};
 use crate::http::{Answer, Door, Request, head};
 use crate::{handover, local, page, share, store, update};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::io::{self, ErrorKind, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -68,13 +68,13 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
             ("", said) => store::create(said),
             (folder, _) => handover::bring(folder).and_then(store::receive),
         }, 400),
-        ("POST", ["ideas", id]) => return stream_of(stream, |gone, say| act(id, &body, gone, say)),
+        ("POST", ["ideas", id]) => return stream_of(stream, &|gone, say| act(id, &body, gone, say)),
         // The page says all that is on it, and gets the file.
         ("POST", ["pdf"]) => match local::pdf(word("html")) {
             Ok(file) => Answer::new(200, "application/pdf", file).with("Cache-Control", "no-store"),
             Err(why) => Answer::said(Err(why), 400),
         },
-        ("POST", ["projects"]) => return stream_of(stream, |gone, _| project(&body, gone)),
+        ("POST", ["projects"]) => return stream_of(stream, &|gone, _| project(&body, gone)),
         // Gives the link to it, or changes what someone may do, or puts them out. Without a name that goes for whoever has the link.
         ("POST", ["share"]) => Answer::said(match word("do") {
             "invite" => share::invite(word("id"), body["answers"] == true).map(Value::from),
@@ -110,9 +110,12 @@ fn nothing() -> Answer {
     Answer::said(Err("Nothing here".into()), 404)
 }
 
+/// It is told when nobody waits any more, and says what it is at.
+type Work<'a> = &'a dyn Fn(&AtomicBool, &dyn Fn(Value)) -> Result<Value, String>;
+
 /// Does work whose answer takes minutes, and stops it when the page goes away. What it says of itself meanwhile goes ahead, a line each time;
 /// the last line is the answer.
-fn stream_of(stream: &TcpStream, work: impl FnOnce(&AtomicBool, &dyn Fn(Value)) -> Result<Value, String>) -> io::Result<()> {
+fn stream_of(stream: &TcpStream, work: Work) -> io::Result<()> {
     let (gone, to) = (AtomicBool::new(false), Mutex::new(stream));
     held(&to).write_all(head(200, &format!("{OURS}Content-Type: application/x-ndjson\r\nCache-Control: no-store\r\n")).as_bytes())?;
     stream.set_read_timeout(Some(TICK))?;

@@ -7,8 +7,8 @@ export const viewport = {
   x: 0, y: 0, z: 1,
   canvas: null as HTMLElement | null,
   world: null as HTMLElement | null,
-  /** What the panels cover. */
-  inset: { left: 0, top: 0, right: 0, bottom: 0 },
+  /** What the sidebar covers. */
+  left: 0,
   /** Every card there is, those the person is at, and the one that grew out of. */
   all: [] as Box[],
   here: [] as Box[],
@@ -39,9 +39,10 @@ const union = (bs: Box[]): Box => {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y))
   return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y }
 }
+/** What the bars leave of it, which are as high as the person's text is large. */
 const area = () => {
-  const c = viewport.canvas!, i = viewport.inset, above = document.getElementById("above")?.offsetHeight ?? 0
-  return { x: i.left, y: i.top, w: c.clientWidth - i.left - i.right, h: c.clientHeight - i.top - i.bottom - above }
+  const { left, canvas } = viewport, above = document.getElementById("above")!, y = 16 + 3 * parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return { x: left, y, w: canvas!.clientWidth - left, h: above.parentElement!.offsetTop - 12 - above.offsetHeight - y }
 }
 const pad = () => (area().w < 640 ? 12 : 40)
 /** Above and below, the bars keep a distance of their own. */
@@ -167,7 +168,7 @@ export function Canvas({ inert, onBackground, children }: { inert: boolean; onBa
     const down = (e: PointerEvent) => {
       if (e.isPrimary) { on.clear(); moved = false }
       const what = e.target as Element
-      if (what.closest("textarea, .pull") || e.pointerType === "touch" && what.closest(".goes-on")) return
+      if (what.closest("textarea, input, .pull") || e.pointerType === "touch" && what.closest(".goes-on")) return
       hit = what.closest("[data-hit]")
       on.set(e.pointerId, [e.clientX, e.clientY])
     }

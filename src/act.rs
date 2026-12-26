@@ -1,12 +1,12 @@
 //! Everything that happens to an idea, as the page asks for it.
 use crate::handover::{beside, hand, spot};
-use crate::helpers::{list, push, text};
-use crate::idea::{STATES, add, agree, confirm, finds, grow, research, version, version_mut};
+use crate::helpers::{self, list, push, text};
+use crate::idea::{self, STATES, add, agree, confirm, each_mut, finds, grow, numbers, research, version, version_mut};
 use crate::local::{choose, install, nomiss, place, short};
 use crate::run::{On, Seen};
 use crate::think::{self, Made};
 use crate::{store, store::change};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::sync::atomic::AtomicBool;
@@ -53,6 +53,9 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         })
     };
     let nothing: &dyn Fn(&mut Value) = &|_| {};
+    // A page that was left open may mean another try than the one there is now.
+    let is_it = |idea: &Value| if body["it"].is_string() && idea["try"]["at"] == body["it"] { Ok(()) } else { Err("That try is gone".to_string()) };
+    let leave = |idea: &mut Value| if let Some(idea) = idea.as_object_mut() { idea.shift_remove("try"); };
     match words("do") {
         "read" => {
             let Made { name, lang, it } = think::read(v, found, &on)?;
@@ -114,7 +117,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             change(id, |idea| { let v = version_mut(idea, n)?; v["directions"] = ways; paid(v); Ok(()) })
         }
         "take" => {
-            let way = body["n"].as_u64().and_then(|n| list(&v["directions"]).get(n as usize)).ok_or("That direction is gone")?;
+            let way = body["n"].as_u64().and_then(|n| list(&v["directions"]).get(n as usize)).filter(|way| way["title"] == body["title"]).ok_or("That direction is gone")?;
             let change = text(&way["change"]);
             grown(v, &format!("They chose this direction: {change}\n{}", text(&way["text"])), vec![json!({ "asked": "Which direction?", "said": change })], text(&way["title"]), nothing)
         }
@@ -133,6 +136,66 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             if found.is_none() { return Err("Nothing was found yet".into()) }
             grown(v, "Work in what RESEARCH found, first what speaks against the idea: each find that matters is a point, by its number, and takes the place of the guess it shows to be wrong. What is not checked is only a maybe in the text, too. Say how the idea differs from what exists.", vec![], "", nothing)
         }
+        // The smallest real thing to do about a guess: one at a time, and what is under way is not lost to another.
+        "try" => {
+            if !idea["try"]["since"].is_null() { return Err("Something is being tried already".into()) }
+            let it = think::attempt(v, found, numbers(&idea, v), text(&idea["try"]["do"]), &on)?;
+            change(id, |idea| { if idea["try"]["since"].is_null() { idea["try"] = it } paid(version_mut(idea, n)?); Ok(()) })
+        }
+        "places" => {
+            is_it(&idea)?;
+            let who = think::places(v, &idea["try"], &on)?;
+            if who.is_empty() { return Err("No such place was found".into()) }
+            change(id, |idea| { if is_it(idea).is_ok() { idea["try"]["who"] = who.into() } paid(version_mut(idea, n)?); Ok(()) })
+        }
+        // They do it, with what counts as yes and as no the way they want it: from now on nobody moves that.
+        "start" => change(id, |idea| {
+            is_it(idea)?;
+            let it = &mut idea["try"];
+            if !it["since"].is_null() { return Err("It began already".into()) }
+            for key in ["yes", "no"] { if !words(key).is_empty() { it[key] = words(key).into() } }
+            it["since"] = helpers::now().into();
+            Ok(())
+        }),
+        "drop" => change(id, |idea| { is_it(idea)?; leave(idea); Ok(()) }),
+        "tried" => {
+            let (it, said) = (&idea["try"], words("said"));
+            is_it(&idea)?;
+            if said.is_empty() { return Err("Write it first".into()) }
+            if it["since"].is_null() { return Err("It did not begin yet".into()) }
+            let news = format!("They tried something out in the real world: {}\nIt was to show whether this is right: {}\nBefore it began they set what would mean yes: {}\nand what would mean no: {}\nWhat came of it, in their words: {said}",
+                text(&it["do"]), text(&it["about"]), text(&it["yes"]), text(&it["no"]));
+            grown(v, &news, vec![json!({ "asked": it["do"], "said": said, "tried": true, "about": it["about"], "yes": it["yes"], "no": it["no"] })], "", &|idea| if is_it(idea).is_ok() { leave(idea) })
+        }
+        "count" => {
+            let raw = think::count(v, found, numbers(&idea, v), &on)?;
+            // What they set stays, meanwhile too.
+            change(id, |idea| {
+                let v = version(idea, n)?;
+                let sum = idea::count(&raw, v, found, numbers(idea, v))?;
+                let v = version_mut(idea, n)?;
+                v["numbers"] = sum;
+                paid(v);
+                Ok(())
+            })
+        }
+        "dig" => {
+            let seen = think::dig(v, numbers(&idea, v).ok_or("Nothing is counted yet")?, &on)?;
+            if seen.is_empty() { return Err("No page says anything of them".into()) }
+            change(id, |idea| {
+                let mut sum = numbers(idea, version(idea, n)?).cloned().ok_or("Nothing is counted yet")?;
+                // What they said of one meanwhile stays, and so does a page that shows it.
+                for f in &seen { for one in each_mut(&mut sum).filter(|one| one["name"] == f["q"] && one["basis"] == "guess" && one["quote"].is_null()) { idea::show(one, f) } }
+                let v = version_mut(idea, n)?;
+                v["numbers"] = sum;
+                paid(v);
+                Ok(())
+            })
+        }
+        "number" => change(id, |idea| {
+            let sum = numbers(idea, version(idea, n)?).cloned().ok_or("Nothing is counted yet")?;
+            idea::say(version_mut(idea, n)?, sum, body["name"].as_str().unwrap_or(""), &body["low"], &body["high"])
+        }),
         "confirm" => change(id, |idea| confirm(version_mut(idea, n)?, body["n"].as_u64().unwrap_or(u64::MAX) as usize, body["text"].as_str().unwrap_or(""), body["on"] != false)),
         "go" => change(id, |idea| { idea["current"] = n.into(); Ok(()) }),
         "state" => {
@@ -162,9 +225,8 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }
         "hand" => {
             let at = place(words("folder"))?;
-            let (had, folder) = (at.join("map").exists(), hand(&idea, v, &at)?);
+            let (had, mut map) = (at.join("map").exists(), hand(&idea, v, &at)?);
             let kept = change(id, |idea| {
-                let mut map = json!({ "folder": folder, "v": n });
                 if !had || idea["map"]["fresh"] == true { map["fresh"] = true.into() }
                 (idea["state"], idea["current"], idea["map"]) = ("building".into(), n.into(), map);
                 Ok(())

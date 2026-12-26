@@ -48,7 +48,7 @@ function useTabs(idea: Idea, v: Version) {
       <Row key={way.title} title={way.title}>
         <p dir={side(way.text)} className={cn(READ, "max-w-[42rem]")}>{way.text}</p>
         <p className="flex max-w-[42rem] items-start gap-2.5 leading-6 text-muted-foreground"><Scale className="mt-1 size-4 shrink-0" /><span className="sr-only">What it costs: </span><span dir={side(way.cost)} className="along text-pretty">{way.cost}</span></p>
-        <Go says="Go this way" onGo={() => run("take", { n: i })} room={256} disabled={!!job} className="mt-1 w-fit" />
+        <Go says="Go this way" onGo={() => run("take", { n: i, title: way.title })} room={256} disabled={!!job} className="mt-1 w-fit" />
       </Row>
     )) },
     { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <><Button variant="ghost" disabled={!!job} onClick={() => void run("look")} className="text-muted-foreground"><RefreshCw />Search again</Button><Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button></>}</>, body: () => web && <>
@@ -63,10 +63,10 @@ function useTabs(idea: Idea, v: Version) {
   return tabs.filter((t) => t.there)
 }
 
-function CopyIt({ text }: { text: string }) {
+export function CopyIt({ text, size = "icon" }: { text: string; size?: "icon" | "icon-sm" }) {
   const [done, setDone] = useState(false)
   const copy = () => navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1400) }, () => {})
-  return <Tip label={done ? "Copied" : "Copy"} offset={6}><Button variant="ghost" size="icon" aria-label="Copy" onClick={copy} className="text-muted-foreground"><Swap on={done} from={<Copy />} to={<Check />} /></Button></Tip>
+  return <Tip label={done ? "Copied" : "Copy"} offset={6}><Button variant="ghost" size={size} data-hit aria-label="Copy" onClick={copy} className="text-muted-foreground"><Swap on={done} from={<Copy />} to={<Check />} /></Button></Tip>
 }
 
 /** What went and what came between this version and another: the one it grew out of, or any that is picked. */
@@ -131,6 +131,11 @@ function LetGo({ heard }: { heard: Heard[] }) {
   return <Button variant="ghost" disabled={!!job} onBlur={not} onMouseLeave={not} onClick={() => sure ? go() : setSure(true)} className="text-muted-foreground max-sm:order-last"><span key={String(sure)} ref={swaps}>{sure ? `Let all ${heard.length} go?` : "Let them go"}</span></Button>
 }
 
+/** Which page it is from, how old that is, and that nobody found it there. */
+export const From = ({ url, date, quote }: Pick<Find, "url" | "date" | "quote">) => (
+  <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={url} /><bdi>{[date && aged(date), !quote && "not checked"].filter(Boolean).join(", ")}</bdi></div>
+)
+
 /** What pages show, each with its own words for it and how old it is. */
 const Finds = ({ list }: { list: Find[] }) => (
   <ul className="grid max-w-[42rem] gap-5">{list.map((f, i) => (
@@ -138,7 +143,7 @@ const Finds = ({ list }: { list: Find[] }) => (
       {(f.name ?? f.q) && <p dir={side((f.name ?? f.q)!)} className="along text-[15px] leading-6 font-medium text-pretty">{f.name ?? f.q}</p>}
       <p dir={side(f.text)} className="text-[15px] leading-6 text-pretty wrap-anywhere text-foreground/90">{f.text}</p>
       {f.quote && <blockquote dir={side(f.quote)} className="my-1 border-s-2 ps-3 text-[13px] leading-5 text-pretty wrap-anywhere text-muted-foreground">{f.quote}</blockquote>}
-      <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={f.url} /><bdi>{[f.date && aged(f.date), !f.quote && "not checked"].filter(Boolean).join(", ")}</bdi></div>
+      <From {...f} />
     </li>
   ))}</ul>
 )

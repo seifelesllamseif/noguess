@@ -3,7 +3,7 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { Check, LoaderCircle } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, fills, research, roots, since, version, type Find, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
+import { PARTS, compare, counted, fills, research, roots, since, version, type Find, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
 import { called, into, missing, own, type Label } from "@/words"
 import { Seconds, Wrong } from "@/ask"
 import { bloom } from "@/bloom"
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/parts/dialog"
 import { readPrefs, setPref, usePrefs } from "@/prefs"
 import { Fold, Segmented, Switch } from "@/settings"
 import { drawn, set, translate, useNow } from "@/store"
+import { comes, comesTo, leaves, much, range } from "@/sum"
 import { Swap } from "@/swap"
 import { KEYS, guesses, said, side, site } from "@/version"
 
@@ -49,6 +50,9 @@ function points(part: Part, from: Version, to: Version): (Point & { kind: Piece[
   const { fresh, gone } = since(from, to), added = from !== to ? fresh : []
   return [...said(to).map((p) => ({ ...p, kind: added.includes(p) ? "new" as const : "same" as const })), ...gone.map((p) => ({ ...p, kind: "gone" as const }))].filter((p) => p.part === part)
 }
+/** What was tried out in the real world by then, and what is to find out still: what is being tried first. */
+const tried = (v: Version) => v.words.filter((w) => w.tried)
+const asked = (idea: Idea, v: Version) => [...(idea.try?.since ? [idea.try.do] : []), ...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q)]
 /** What a petal says, in words. */
 const state = (fill: number | null): Label => fill === null ? "Nothing said yet" : !fill ? "A guess" : fill < 1 ? "Partly known" : "Known"
 
@@ -224,7 +228,14 @@ export function markdown(idea: Idea, v: Version, says = tongues(idea, v)) {
     const add = (title: Label, body: string, level = "##") => { if (body) out.push(`${level} ${t(title)}`, body) }
     if (v.sheet) out.push(`## ${t("What is known and what is a guess")}`)
     for (const part of KEYS) add(PARTS[part], said(v).filter((p) => p.part === part).map((p) => `- ${say(p.text)}${p.basis === "guess" ? ` (${t("A guess")})` : ""}${p.url ? ` (${p.url})` : ""}`).join("\n"), "###")
-    add("Still to find out", [...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q)].map((q) => `- ${say(q)}`).join("\n"))
+    if (tried(v).length) out.push(`## ${t("What was tried")}`, ...tried(v).map((w) => `- **${say(w.asked!)}** ${say(w.said)}\n  - ${t("Right if")}: ${say(w.yes!)}\n  - ${t("Wrong if")}: ${say(w.no!)}`))
+    const sum = counted(idea, v)?.numbers
+    if (sum) {
+      const to = t("1 to 2"), adds = (all: [number, number]) => comesTo(all, say(sum.unit), to)
+      out.push(`## ${t("The numbers")}`, say(sum.title), ...sum.lines.flatMap((row) => [`### ${say(row.name)}: ${row.out ? "\u2212 " : ""}${adds(comes(row))}`,
+        row.of.map((n, i) => `- ${i ? "× " : ""}${much(n, to)} ${say(n.name)}${n.basis === "guess" ? ` (${t("A guess")})` : ""}${n.url && n.basis !== "said" ? ` (${n.url})` : ""}`).join("\n")]), `**${t(leaves(sum))}: ${adds(range(sum))}**`)
+    }
+    add("Still to find out", asked(idea, v).map((q) => `- ${say(q)}`).join("\n"))
     if (web) {
       out.push(`## ${t("What the web says")}`, when(web.at, on))
       add("What was asked", find(web.answers), "###")
@@ -244,7 +255,7 @@ const EDIT = { new: "add", gone: "del", same: undefined }
 /** An idea's document opens on its cover; what changed between two versions opens with its name. `first`: only as much as its first page can hold. */
 function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v: Version; base: Version | null; says?: Tongue[]; first?: boolean }) {
   const [from, to] = order(v, base), web = base ? undefined : research(idea, to), known = fills(to.sheet), all = said(to), open = guesses(to)
-  const next = base ? [] : [...(to.sheet?.next ?? []), ...idea.open.map((o) => o.q)]
+  const next = base ? [] : asked(idea, to), sum = base ? undefined : counted(idea, to)?.numbers
   // As much of the idea as a cover has room for; a longer one has a page of its own.
   const long = Math.max(...says.map(({ say }) => say(to.text).length)) > (says.length > 1 ? 600 : 900)
   const parts = KEYS.map((part) => ({ part, list: points(part, from, to) })).filter(({ list }) => list.length && (!base || list.some((p) => p.kind !== "same")))
@@ -291,6 +302,22 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
                 <ul className="points">{list.map((p, i) => <Row as="li" key={i}>{({ say, dir }) => <><Petal fill={p.basis === "guess" ? 0 : 1} /><span dir={dir(p.text)}><span className={EDIT[p.kind]}>{say(p.text)}</span>{p.url && <> <Link url={p.url} /></>}</span></>}</Row>)}</ul>
               </div>
             ) })}
+          </section>
+        )}
+        {!base && tried(to).length > 0 && <section className="whole"><Title of="What was tried" />{tried(to).map((w) => <Row key={w.said} className="part">{({ t, say, dir }) => <>
+          <h4 dir={dir(w.asked!)}>{say(w.asked!)}</h4>
+          <div dir={dir(w.said)}><p>{say(w.said)}</p><p className="quiet">{t("Right if")}: {say(w.yes!)}</p><p className="quiet">{t("Wrong if")}: {say(w.no!)}</p></div>
+        </>}</Row>)}</section>}
+        {sum && (
+          <section className="whole">
+            <Title of="The numbers" also={({ say }) => <span><bdi>{say(sum.title)}</bdi></span>} />
+            {sum.lines.map((row, i) => (
+              <div key={i} className="known">
+                <Row className="head">{({ t, say }) => <h3><bdi>{say(row.name)}</bdi><span><bdi>{row.out && "\u2212 "}{comesTo(comes(row), say(sum.unit), t("1 to 2"))}</bdi></span></h3>}</Row>
+                <ul className="points">{row.of.map((n, i) => <Row as="li" key={n.name}>{({ t, say, dir }) => <><Petal fill={n.basis === "guess" ? 0 : 1} /><span dir={dir(n.name)}>{i > 0 && "× "}<bdi>{much(n, t("1 to 2"))}</bdi> {say(n.name)}{n.url && n.basis !== "said" && <> <Link url={n.url} /></>}</span></>}</Row>)}</ul>
+              </div>
+            ))}
+            <Row className="known">{({ t, say }) => <h3><bdi>{t(leaves(sum))}</bdi><b className="ms-auto"><bdi>{comesTo(range(sum), say(sum.unit), t("1 to 2"))}</bdi></b></h3>}</Row>
           </section>
         )}
         {next.length > 0 && <section className="whole"><Title of="Still to find out" /><ul className="asks">{next.map((q) => <Row as="li" key={q}>{({ say, dir }) => <p dir={dir(q)}>{say(q)}</p>}</Row>)}</ul></section>}

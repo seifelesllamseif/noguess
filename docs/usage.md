@@ -44,7 +44,7 @@ his flower. In Settings he is a cat, a dot with a face, or only a dot that stays
 
 Then press **Space**, or the button it stands on, for whatever comes next. noguess goes from
 one thing to the next: each guess, each question, your answers worked in, a web search, what
-it found. The card shows one at a time.
+it found, and one thing to try out. The card shows one at a time.
 
 - **1**, **2** and **3** pick an answer, and Enter calls a guess right.
 - **I don't know** is an answer too: the AI takes the likeliest one as a guess and looks for
@@ -54,8 +54,9 @@ it found. The card shows one at a time.
 - Escape closes what is open, and it stays closed until you press Space again.
 
 Turn on **Auto** and the AI goes on by itself, and waits where only you can answer. It asks
-twice and searches twice at most, and never hands over to nomiss by itself. On an older version
-it waits until you go on from there. **Stop** ends what it is doing and turns Auto off.
+twice and searches twice at most, shows you one thing to try but begins none, and never hands
+over to nomiss by itself. On an older version it waits until you go on from there. **Stop** ends
+what it is doing and turns Auto off.
 
 You can also go your own way, in any order and as often as you like. What you can do hangs on
 wires around the idea, and goes back behind it while a guess or a question is open. In a small
@@ -74,9 +75,24 @@ window it is under the three dots of the bar.
   **Work it in** puts right what the search shows to be wrong. It takes back nothing you
   said, and what it leaves out comes first under **Web**, what speaks against the idea
   before the rest. **Search again** looks anew once the idea has changed.
+- **Numbers.** Your idea as a sum, such as how many homes there are, how many of them join and
+  what each pays, less what it costs. The AI says which numbers belong in it, the page works out
+  what they come to, from the least to the most. Press a number to pull either end of it or to
+  write it, and what is left goes along. The green mark shows from where on it is worth it, and
+  **Matters most** stands at the number that changes the most. **Look them up** searches the web
+  for those that are guesses. When your idea has changed it can be counted again, and what you
+  set yourself stays as you set it.
+- **Try it.** Some guesses no search settles. This gives you the smallest thing to do out there
+  for the one your idea hangs on most: what to do, the words to go there with, and who to ask.
+  What would show it is right, and what wrong, is set before you begin, and yours to change.
+  **Find real places** searches the web for groups, shops and places where those people are, each
+  with its link. When its days are over noguess asks what happened, and your answer makes the
+  next version. One is under way at a time, and you can drop it.
 - **Build it.** Hands it to [nomiss](#going-on-with-nomiss), or gives you [a PDF](#exporting-it).
 
-There is no score and no verdict. An idea is **Shaping**, **Parked**, **Dropped** or
+There is no score and no verdict. What there is instead is counted: how many lines are still a
+guess, who of those you shared it with calls a line right, each asked without knowing what the
+others said, and what your numbers come to. An idea is **Shaping**, **Parked**, **Dropped** or
 **Building** because you say so, and a dropped one is kept too.
 
 ## What counts as known
@@ -85,9 +101,15 @@ There is no score and no verdict. An idea is **Shaping**, **Parked**, **Dropped*
 |---|---|---|
 | **You said** | It is in your own words | The words it stands on are in what you wrote |
 | **Lena said** | Someone you shared the idea with said it | The same, in their words |
+| **You tried it** | It came out of what you tried | The same, in your words of what happened |
 | **Its map says** | It came with a project from nomiss | The same, in the words of its map |
 | the name of a site | A web search found it | The words it stands on are on that page |
 | **A guess** | Nobody said or found it yet, or the AI only concludes it from a page | What does not pass the checks above ends up here |
+
+A number goes by the same rule. It is **known** when it stands in your own words or you wrote it
+as one number, **from the web** when its page has it from the lowest to the highest, and **a
+guess** otherwise, a range you wrote too. Where a page says something close, that stands beside
+the guess with its link.
 
 A line keeps the words it stands on, yours or those of the page. The check is that they are
 really there. Whether they say what the line says, and whether the page is right, is for you
@@ -116,8 +138,8 @@ since any other version, and how many tokens Claude used for it.
 Press **Share**, then **Copy link**, and send it. Whoever opens it signs with a name and
 sees the version you are at with its guesses, what was found and what is still open. They
 can call a guess right, say what is true instead, or tell you what they think of all of it.
-They do not see what you wrote word for word, the other versions, your other ideas or what
-somebody else said.
+They do not see what you wrote word for word, its numbers, what you are trying, the other
+versions, your other ideas or what somebody else said.
 
 What they say waits under your idea, with their name on it, until you press **Work them
 in** or **Let them go**.
@@ -136,7 +158,8 @@ account.
 ## Exporting it
 
 **Save as PDF**, **Download as PNG** or **as SVG**, or **Copy as Markdown**, under your idea's own
-name and with nothing of noguess in it. **More options** has any version, two of them beside
+name and with nothing of noguess in it. What was tried goes along, what came of it and the numbers
+too. **More options** has any version, two of them beside
 each other, and the legend.
 
 A PDF is made by the Chrome, Edge, Brave or Chromium on your computer, without a window, and
@@ -154,7 +177,8 @@ decided, from idea to retirement, in the project's own folder.
 
 **Build it**, **With nomiss**, writes the version you are at as such a map, in a new folder
 beside your last project or in one you choose. What is known goes in with where it comes from, and each guess
-becomes a task to confirm it: no step counts as decided. **Open in nomiss** runs
+becomes a task to confirm it: no step counts as decided. So do its numbers that are guesses, and
+what you tried stands there with what you had set as right and wrong. **Open in nomiss** runs
 `nomiss init` and `nomiss serve` there and shows the map. If nomiss is not on this
 computer, one press installs it from npm first.
 
@@ -167,24 +191,28 @@ changes, and handing the idea over there again, or bringing the project in, link
 
 ## What it uses
 
-Each answer is a call of its own to Claude, through the login you have: it is told the idea
-and what is known of it, and nothing else. Measured on short ideas: the first look, **Web**
-and what it said worked in once each with 0.1.2, the others twice each before that.
+Each answer is a call of its own to Claude, through the login you have, with the idea and what
+is known of it. Measured with 0.1.2 on two short ideas, the tokens as the average of both:
 
 | | Tokens in | Tokens out | Time |
 |---|---|---|---|
-| The first look at an idea | 1,600 | 730 | 6 s |
-| **Change it**, or answers worked in | 2,200 | 400 | 4 to 6 s |
-| **Ask me** | 1,700 | 310 | 4 to 5 s |
-| **Directions** | 1,800 | 570 | 6 s |
-| **Web** | 184,000 | 3,600 | 41 s |
-| What the web said worked in | 3,300 | 2,100 | 16 s |
+| The first look at an idea | 1,500 | 790 | 4 to 9 s |
+| **Change it**, or answers worked in | 2,200 | 1,300 | 8 to 12 s |
+| **Ask me** | 1,600 | 540 | 3 to 7 s |
+| **Directions** | 1,700 | 860 | 5 to 10 s |
+| **Web** | 232,000 | 17,000 | 54 s |
+| What the web said worked in | 3,500 | 1,700 | 11 to 14 s |
+| **Numbers** | 2,000 | 1,100 | 5 to 12 s |
+| **Look them up** | 75,000 | 5,600 | 17 to 24 s |
+| **Try it** | 1,800 | 1,200 | 8 to 12 s |
+| **Find real places** | 55,000 | 4,000 | 14 to 16 s |
+| **What happened?** | 2,300 | 1,100 | 6 to 11 s |
 
 On a Claude plan they count towards what the plan allows; with an API key Anthropic bills them.
 A web search is the large one: Claude is asked for eight searches, ten at the most, and reads
-what they bring back. This one made ten, and 137,000 of its tokens are those of the smaller
-model that does the searching. Your own numbers are in the window of a version: the tokens it
-took, and under **Web** how many searches the last one made and what they took.
+what they bring back. These made ten and twelve, and two thirds of their tokens are those of the
+smaller model that does the searching. What yours took is in the window of a version: its tokens,
+and under **Web** how many searches the last one made and what they took.
 
 A longer idea with more said about it takes more each time, but what does not change is not
 written again: a change gives back only the lines it touches.

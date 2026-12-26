@@ -27,7 +27,6 @@ export function Guest() {
 function Shown() {
   const { idea, me, door, scene, card, part } = useNow(), v = current(idea)!, width = useSyncExternalStore(onSize, () => innerWidth), above = useRef<HTMLDivElement>(null)
   const [sent, setSent] = useState(false), writing = card === "change"
-  viewport.inset = { left: 0, top: 64, right: 0, bottom: 72 }
   useEffect(() => {
     const room = new ResizeObserver(() => stay())
     for (const el of [viewport.canvas!, above.current!]) room.observe(el)

@@ -73,12 +73,13 @@ fn lending(ours: &Ours) -> String {
         idea["map"] = json!({ "folder": "~/secret/place", "v": 1 });
         idea["told"] = json!({ "ar": { "x": "TOLD" } });
         idea["heard"] = json!([{ "by": "Omar", "about": "", "said": "OMAR SAID", "at": "1" }]);
+        idea["try"] = json!({ "do": "WHAT IS TRIED", "since": "2026-12-20T09:00:00.000Z", "who": [] });
         idea["versions"][0]["text"] = "THE FIRST TEXT".into();
         idea["versions"].as_array_mut().unwrap().push(json!({ "id": 2, "parent": 1, "at": "2026-12-20T09:00:00.000Z", "title": "Drills only", "change": "WHY IT CHANGED", "text": "Neighbours lend each other drills.",
             "words": [{ "said": "MY OTHER WORDS" }, { "said": "BEFORE", "by": "Mia" }], "directions": [{ "title": "A DIRECTION", "change": "", "text": "", "cost": "" }],
             "sheet": { "next": ["Count the drills"], "points": [{ "part": "who", "text": "Neighbours", "basis": "guess", "mark": "Neighbours" }, { "part": "why", "text": "It is free", "basis": "guess" }, { "part": "what", "text": "Drills only", "basis": "said", "from": "map" }, { "part": "risk", "text": "They come back", "basis": "said", "by": "Omar" },
                 { "part": "problem", "text": "Drills stand unused", "basis": "said", "quote": "MY OWN WORDS" }, { "part": "instead", "text": "They ask around", "basis": "found", "url": "https://a.example/", "date": "2020-02-16", "quote": "we ask around" }] },
-            "cost": 0.31, "tokens": 40100, "research": { "at": "2026-12-20T09:00:00.000Z", "others": [], "support": [], "against": [{ "text": "Few lend", "url": "https://g.example", "quote": "few do" }], "answers": [], "gap": "", "searches": 9, "tokens": 40000, "cost": 0.28 } }));
+            "numbers": { "title": "THE SUM", "unit": "", "lines": [] }, "cost": 0.31, "tokens": 40100, "research": { "at": "2026-12-20T09:00:00.000Z", "others": [], "support": [], "against": [{ "text": "Few lend", "url": "https://g.example", "quote": "few do" }], "answers": [], "gap": "", "searches": 9, "tokens": 40000, "cost": 0.28 } }));
     });
     id
 }
@@ -91,11 +92,11 @@ fn a_guest_gets_the_idea_as_it_is_now_and_nothing_else_there_is() {
     let got = door(&ours, "GET /data", &sara, Value::Null);
     let seen = got.json()["data"].take();
     assert_eq!((got.code, &seen["me"], &seen["idea"]["name"], all(&seen["idea"]["versions"], "title")), (200, &json!({ "name": "Sara", "answers": true }), &json!("Lend tools"), vec!["Drills only"]));
-    assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][3], json!({ "part": "risk", "text": "They come back", "basis": "said" }), "who said it is not theirs to know");
+    assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][3], json!({ "part": "risk", "text": "They come back", "basis": "guess" }), "that someone else said so is not theirs to know");
     assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][5], json!({ "part": "instead", "text": "They ask around", "basis": "found", "url": "https://a.example/", "date": "2020-02-16", "quote": "we ask around" }), "the words of a page are anyone's to read");
     assert_eq!(seen["idea"]["versions"][0]["sheet"]["points"][0]["mark"], "Neighbours", "it is in the text they have");
     assert_eq!(seen["idea"]["versions"][0]["research"]["against"][0]["quote"], "few do");
-    for secret in ["cost", "tokens", "searches", "MY OWN", "MY OTHER", "FIRST TEXT", "WHY IT", "TOLD", "OMAR", "Omar", "BEFORE", "Mia", "secret", "map", "DIRECTION", "parked", "look up", "ANOTHER"] { assert!(!got.text().contains(secret), "{secret}: {}", got.text()) }
+    for secret in ["cost", "tokens", "IS TRIED", "THE SUM", "searches", "MY OWN", "MY OTHER", "FIRST TEXT", "WHY IT", "TOLD", "OMAR", "Omar", "BEFORE", "Mia", "secret", "map", "DIRECTION", "parked", "look up", "ANOTHER"] { assert!(!got.text().contains(secret), "{secret}: {}", got.text()) }
     assert_eq!((got.header("Strict-Transport-Security"), got.header("X-Robots-Tag"), got.header("Server")), ("max-age=31536000", "noindex", ""));
     let tag = seen["tag"].as_str().unwrap();
     assert_eq!(door(&ours, &format!("GET /data?tag={tag}"), &sara, Value::Null).code, 204, "what they have is not sent again");
@@ -216,6 +217,41 @@ fn what_a_guest_says_waits_and_changes_nothing() {
     assert_eq!(say(&sara, json!({ "about": "", "said": "more" })).unwrap_err(), "Take one of yours back first");
     share(&ours, &id, "allow", "Sara", false).unwrap();
     assert_eq!(say(&sara, json!({ "about": "Who pays?", "said": "me" })).unwrap_err(), "You can only look at this one");
+}
+
+#[test]
+fn each_is_asked_for_themselves_and_everyone_who_says_yes_counts() {
+    let ours = open("each");
+    let id = lending(&ours);
+    let link = invite(&ours, &id);
+    let who = ["Sara", "Lena"].map(|name| enter(&ours, &link, name));
+    let is = |token: &str| { let point = data(&ours, token)["idea"]["versions"][0]["sheet"]["points"][0].clone(); (point["basis"].as_str().unwrap().to_string(), point["by"].clone()) };
+    for token in &who {
+        assert_eq!(is(token), ("guess".into(), Value::Null), "it is nobody's yet, for all they know");
+        assert_eq!(door(&ours, "POST /answer", token, json!({ "about": "Neighbours", "said": "" })).code, 200);
+        ours.act(&id, json!({ "do": "hear", "v": 2 })).unwrap_err(); // Omar wrote words, and there is no Claude here
+        assert_eq!(is(token).0, "said");
+    }
+    let v = ours.get(&id)["versions"][1].take();
+    assert_eq!((&v["sheet"]["points"][0]["basis"], &v["sheet"]["points"][0]["by"]), (&json!("said"), &json!("Sara")));
+    let yes: Vec<&Value> = v["words"].as_array().unwrap().iter().filter(|w| w["asked"] == "Is this right?").collect();
+    assert_eq!(yes, [&json!({ "asked": "Is this right?", "said": "Neighbours", "by": "Sara" }), &json!({ "asked": "Is this right?", "said": "Neighbours", "by": "Lena" })]);
+    // Said twice it counts once, and what someone else is known for is still a guess to whoever comes.
+    door(&ours, "POST /answer", &who[0], json!({ "about": "Neighbours", "said": "" }));
+    let _ = ours.act(&id, json!({ "do": "hear", "v": 2 }));
+    assert_eq!(ours.get(&id)["versions"][1]["words"], v["words"]);
+    let tom = enter(&ours, &link, "Tom");
+    assert_eq!(is(&tom).0, "guess");
+    // The person says it is a guess after all, then that it is right: who else says so goes on saying it, one who did meanwhile too.
+    let right = |on: bool| ours.act(&id, json!({ "do": "confirm", "v": 2, "n": 0, "text": "Neighbours", "on": on })).unwrap()["versions"][1].take();
+    let says = |v: &Value| v["words"].as_array().unwrap().iter().filter(|w| w["asked"] == "Is this right?").map(|w| w["by"].as_str().unwrap_or("me").to_string()).collect::<Vec<_>>();
+    let v = right(false);
+    assert_eq!((&v["sheet"]["points"][0]["basis"], says(&v)), (&json!("guess"), vec!["Sara".to_string(), "Lena".into()]));
+    door(&ours, "POST /answer", &tom, json!({ "about": "Neighbours", "said": "" }));
+    right(true);
+    let _ = ours.act(&id, json!({ "do": "hear", "v": 2 }));
+    let v = ours.get(&id)["versions"][1].take();
+    assert_eq!((&v["sheet"]["points"][0], says(&v)), (&json!({ "part": "who", "text": "Neighbours", "basis": "said", "mark": "Neighbours" }), vec!["Sara".to_string(), "Lena".into(), "me".into(), "Tom".into()]));
 }
 
 #[test]

@@ -12,7 +12,7 @@ export interface Action { label: string; icon: Icon; keys?: string; shortcut?: s
 type Group = "Do" | "Versions" | "Ideas" | "Actions"
 interface Row extends Partial<Omit<Action, "label" | "run">> { label: string; group: Group; lead?: ReactNode; hint?: ReactNode; score?: number; run: () => void }
 
-const COLS = 4, HOME = 5
+const COLS = 3, HOME = 5
 
 function scoreOf({ label, keys = "" }: Row, query: string): number {
   const l = label.toLocaleLowerCase(), more = keys.toLocaleLowerCase()
@@ -83,7 +83,7 @@ export function Palette({ open, onClose, tiles, actions }: { open: boolean; onCl
             <div key={group} role="group" aria-label={group} className="pb-2 last:pb-0">
               <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">{group}</p>
               {group === "Do" ? (
-                <div className="grid grid-cols-2 gap-1 px-0.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-1 px-0.5 sm:grid-cols-3">
                   {items.map(({ row, idx }) => row.icon && (
                     <button key={idx} {...option(idx)} onClick={() => run(row)}
                       className={cn("flex h-16 flex-col items-start justify-between rounded-lg border px-3 py-2.5 text-start text-[13px] font-medium transition-colors", idx === active ? "border-ring/60 bg-accent" : "bg-muted/40 text-foreground/80")}>

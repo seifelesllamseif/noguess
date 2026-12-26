@@ -1,11 +1,11 @@
 import { cn } from "cn"
 import { Flower, Nomiss } from "@/flower"
-import { CircleHelp, Done, Globe, Hammer, PencilLine, RefreshCw, Route, Search, moves, type Icon } from "@/icons"
+import { Abacus, CircleHelp, Done, Globe, Hammer, Notice, PencilLine, RefreshCw, Route, Search, SlidersHorizontal, Speech, moves, type Icon } from "@/icons"
 import { swaps } from "@/motion"
 import type { Action } from "@/palette"
 
 /** Something to do with the idea. `line` says what comes of it, or what there is of that already. */
-export interface Option extends Action { does: "change" | "ask" | "turn" | "look" | "build"; line: string; /** It is open. */ on?: boolean; off?: boolean }
+export interface Option extends Action { does: "change" | "ask" | "turn" | "look" | "count" | "try" | "build"; line: string; /** It is open. */ on?: boolean; off?: boolean }
 
 /** How large each is on the map, and how far from the card it is about: its words beside its picture, or below it where there is less room. `slim` is the one that others hang from. */
 export const SIZE = { wide: { w: 208, h: 70, far: 88 }, small: { w: 84, h: 84, far: 64 }, slim: { w: 136, h: 34, far: 22 } }
@@ -16,6 +16,8 @@ const ART: Record<Option["does"], (fills: (number | null)[]) => [React.ReactNode
   ask: () => [<CircleHelp className="size-7.5" />, Done],
   turn: () => [<span className="fanned"><i /><i /><i /></span>, Route],
   look: () => [<Globe className="size-7.5" />, Search],
+  count: () => [<Abacus className="size-7.5" />, SlidersHorizontal],
+  try: () => [<Notice className="size-7.5" />, Speech],
   build: () => [<Nomiss className="size-8" />, Hammer],
 }
 

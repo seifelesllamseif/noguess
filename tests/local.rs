@@ -115,7 +115,7 @@ fn nomiss_opens_on_the_project_at_the_address_it_gives_whether_it_is_open_alread
     let ours = Ours::new("nomiss");
     let id = built(&ours, "Socks", "");
     let folder = ours.home("work/socks");
-    assert_eq!(ours.act(&id, json!({ "do": "hand", "v": 1, "folder": folder })).unwrap()["map"], json!({ "folder": "~/work/socks", "v": 1, "fresh": true }));
+    assert_eq!(ours.act(&id, json!({ "do": "hand", "v": 1, "folder": folder })).unwrap()["map"], json!({ "folder": "~/work/socks", "v": 1, "told": [], "fresh": true }));
     let open = || ours.ask("POST /api/projects", Some(json!({ "do": "open", "id": id })));
     assert_eq!(open(), Ok(Value::Null), "there is no nomiss");
     let (page, wrote) = ("http://127.0.0.1:6421/#k=0123456789abcdef", r#"echo "$PWD $1" >> "$HERE/log"; "#);
@@ -123,7 +123,7 @@ fn nomiss_opens_on_the_project_at_the_address_it_gives_whether_it_is_open_alread
     assert_eq!(open(), Ok(json!({ "url": page })));
     let at = folder.canonicalize().unwrap();
     assert_eq!(ours.log("log"), [format!("{} init", at.display()), format!("{} serve", at.display())]);
-    assert_eq!(ours.get(&id)["map"], json!({ "folder": "~/work/socks", "v": 1 }));
+    assert_eq!(ours.get(&id)["map"], json!({ "folder": "~/work/socks", "v": 1, "told": [] }));
     ours.does("nomiss", &format!("{wrote}echo 'socks is already served: {page}  (live)'"));
     assert_eq!(open(), Ok(json!({ "url": page })));
     assert_eq!(ours.log("log"), [format!("{} serve", at.display())], "what its agents know already is not told again");

@@ -8,7 +8,7 @@ export const SHIFT = MOD === "⌘" ? "⇧" : "Shift"
 export const REDO = MOD === "⌘" ? [SHIFT, MOD, "Z"] : [MOD, "Y"]
 
 /** The key is for something else: one types, or a dialog or a menu is open. */
-export const taken = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest("input, textarea") || !!document.querySelector("[role=dialog], [role=menu]")
+export const taken = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest("input:not([type=range]), textarea") || !!document.querySelector("[role=dialog], [role=menu]")
 
 /** Something stands where the tooltips of what is in here would open. */
 export const Quiet = createContext(false)

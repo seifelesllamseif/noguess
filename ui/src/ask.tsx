@@ -65,11 +65,13 @@ export function Field({ label, hint = label, action = "Send", value, most = 4000
     tall.current = el.closest("label")!.offsetHeight
     if (was && was !== tall.current && !still()) el.closest(".bar")!.animate({ height: [was + "px", tall.current + "px"] }, { duration: 180, easing: EASE })
   }, [value])
+  // One that waits in a fold is there before it is asked for.
+  useLayoutEffect(() => { if (focus) field.current!.focus({ preventScroll: true }) }, [focus])
   return (
     <form data-hit dir="ltr" className="relative p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend() }}>
       <div className="bar">
         <label className="relative min-w-0 flex-1 cursor-text py-3 ps-4 text-base leading-6 sm:text-[15px]">
-          <textarea ref={field} aria-label={label} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={most} dir="auto" enterKeyHint="send" className="block field-sizing-content max-h-45 w-full resize-none overscroll-contain bg-transparent outline-none"
+          <textarea ref={field} aria-label={label} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={most} dir="auto" enterKeyHint="send" className="block field-sizing-content max-h-45 w-full resize-none overscroll-contain bg-transparent outline-none"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!e.repeat) e.currentTarget.form!.requestSubmit() }
               if (e.key === "Escape" && onAway) { e.stopPropagation(); onAway() }

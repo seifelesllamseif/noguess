@@ -23,15 +23,23 @@ export type Point = {
   date?: string
   /** The words of the version's `text` that say it, exactly as they stand there. */
   mark?: string
-  /** Said by the map of its project, not by the person here. */
-  from?: "map"
+  /** Said by the map of its project, not by the person here, or shown by what they tried out. */
+  from?: "map" | "try"
   /** Said by someone they showed the idea to. */
   by?: string
 }
 export type Sheet = { points: Point[]; next: string[] }
 
 /** What the person said, and what they were asked when they said it. */
-export type Word = { asked?: string; said: string; /** Who, where that is someone they showed the idea to. */ by?: string }
+export type Word = {
+  asked?: string; said: string
+  /** Who, where that is someone they showed the idea to. */
+  by?: string
+  /** How much they set a number to: `asked` is what it is called. */
+  counted?: true
+  /** What came of a try: `asked` is what they did, `about` the guess it was to settle. */
+  tried?: true; about?: string; yes?: string; no?: string
+}
 export type Question = { q: string; options: string[] }
 /** `title` is the change in a few words, for wherever there is only room for a line. */
 export type Direction = { title: string; change: string; text: string; cost: string; /** What it changes. */ parts?: Part[] }
@@ -41,6 +49,29 @@ export type Research = {
   at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[]
   /** How many searches the last run made, and how many tokens it took. */
   searches?: number; tokens?: number
+}
+
+/** One number of a sum, between its two ends: 6 to 14 repairs on one Saturday. */
+export type Count = {
+  low: number; high: number; percent?: boolean
+  /** How it goes on after the number. The same name is the same number, wherever it stands. */
+  name: string
+  basis: Basis; quote?: string; url?: string; date?: string
+  /** The person set it: where both ends are the same they know it, else it is a guess of their own. */
+  own?: true
+  /** What that page says. */
+  says?: string
+  /** How they could find it out themselves. */
+  how: string
+}
+/** The idea as a sum: lines of numbers that are multiplied, which come in or go out. What it comes to is worked out here (sum.ts), never by a model. */
+export type Numbers = { title: string; unit: string; at: string; lines: { name: string; out?: boolean; of: Count[] }[] }
+/** The smallest real thing to do that shows whether a guess is right. What counts as yes and as no stands there before it begins. */
+export type Try = {
+  at: string; part: Part; /** The guess. */ about: string; do: string; days: number; costs: string; say: string; yes: string; no: string
+  who: { name: string; why: string; url?: string }[]
+  /** When they began: until then it is only proposed. */
+  since?: string
 }
 
 export type Version = {
@@ -55,6 +86,7 @@ export type Version = {
   questions?: Question[]
   directions?: Direction[]
   research?: Research
+  numbers?: Numbers
   /** Made from what a search found: its lines do not tell, all of it may be left out. */
   used?: boolean
   /** What all that Claude did for it so far took. */
@@ -77,6 +109,8 @@ export type Idea = {
   id: string; name: string; state: State; current: number; versions: Version[]; open: Open[]; map?: Home
   /** What waits for the person to work it in: a guest changes nothing by it. */
   heard?: Heard[]
+  /** One at a time. */
+  try?: Try
   /** The language it is written in, by its code. */
   lang?: string
   /** The languages its exports speak, one or two; none leaves all as it is. Not there until the person was asked. */
@@ -120,8 +154,9 @@ export const fills = (sheet?: Sheet) => (Object.keys(PARTS) as Part[]).map((part
   return own.length ? own.filter((p) => p.basis !== "guess").length / own.length : null
 })
 
+export const RIGHT = "Is this right?"
 /** Whether the person said so with a press, which they can take back: words of their own they cannot. */
-export const confirmed = (v: Version, p: Point) => v.words.some((w) => w.asked === "Is this right?" && w.said === p.text)
+export const confirmed = (v: Version, p: Point) => v.words.some((w) => w.asked === RIGHT && w.said === p.text)
 
 /** The line of the tree each version is on: the first to grow out of one goes on with its line, the others start their own. */
 export function lanes(versions: Pick<Version, "id" | "parent">[]): number[] {
@@ -144,6 +179,9 @@ export function roots(idea: Idea, v: Version): Version[] {
 
 /** The research a version stands on: its own, or that of the nearest version it grew out of. */
 export const research = (idea: Idea, v: Version): Research | undefined => roots(idea, v).find((x) => x.research)?.research
+
+/** Its numbers, in the same way, and the version they were counted for. */
+export const counted = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.numbers)
 
 /** What a search found that no line of a version stands on, what speaks against the idea first. Before anything was worked in, nothing is left out. */
 export function left(web: Research, v: Version): Find[] {

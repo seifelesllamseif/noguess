@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { LOOKS } from "@/acts"
-import { FOUND, WORK, finds, some } from "@/next"
+import { finds, isAsk, some } from "@/next"
 import { lives, mascot, type Mood } from "@/mascot"
 import { usePrefs } from "@/prefs"
 import { current, knows, learns, useLive, useNow } from "@/store"
@@ -37,7 +37,7 @@ export function Company() {
     else if (now.v === had.v && now.web !== had.web && JSON.stringify(now.web) !== JSON.stringify(had.web)) mascot.does(finds(now.web) ? "glad" : "oops", finds(now.web) ? `Found ${some(finds(now.web), "thing")}` : "Nothing there")
   }, [idea])
   // The first question of all is shown to them: from then on they know where to look.
-  const asks = !!step && step !== FOUND && step !== WORK
+  const asks = isAsk(step)
   useEffect(() => {
     if (!asks || knows("answer")) return
     // Once it is where it will be.

@@ -7,6 +7,10 @@ use std::thread;
 
 /// Has Claude search the web, which finds this, and read the pages after that, of which it says this. `pages`: what curl gets, by address.
 fn look(ours: &Ours, id: &str, v: u8, found: Value, says: Value, pages: &[(&str, &str)]) -> Result<Value, String> {
+    web(ours, found, says, pages);
+    ours.act(id, json!({ "do": "look", "v": v }))
+}
+fn web(ours: &Ours, found: Value, says: Value, pages: &[(&str, &str)]) {
     let links: Vec<String> = ["others", "support", "against", "answers"].iter().flat_map(|kind| found[kind].as_array().into_iter().flatten()).map(|f| format!("{{\"url\":{}}}", f["url"])).collect();
     let search = |id: &str| json!({ "type": "assistant", "message": { "content": [{ "type": "tool_use", "id": id, "name": "WebSearch", "input": { "query": id } }] } });
     let result = |id: &str| json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": id, "content": format!("Links: [{}]", links.join(",")) }] } });
@@ -15,7 +19,6 @@ fn look(ours: &Ours, id: &str, v: u8, found: Value, says: Value, pages: &[(&str,
     ours.does("claude", r#"case "$*" in *WebSearch*) cat > "$HERE/told"; sed 's/"type":"result"/"modelUsage":{"a":{"inputTokens":2,"cacheCreationInputTokens":40000,"cacheReadInputTokens":300000,"outputTokens":3000},"b":{"inputTokens":137000,"outputTokens":98}},&/' "$HERE/reply.1" "$HERE/reply.2";; *) cat > "$HERE/read"; cat "$HERE/says";; esac"#);
     let answers: String = pages.iter().map(|(at, says)| format!("{at}) printf '%s' '{says}';;\n")).collect();
     ours.does("curl", &format!("printf '%s\\n' \"$*\" >> \"$HERE/curled\"\nfor at in \"$@\"; do :; done\ncase \"$at\" in\n{answers}*) exit 6;; esac"));
-    ours.act(id, json!({ "do": "look", "v": v }))
 }
 /// What curl says of a page that is there.
 fn page(html: &str) -> String {
@@ -183,9 +186,9 @@ fn a_direction_names_only_parts_there_are_and_becomes_a_version_under_its_own_na
     assert!(ours.read("args").contains("one part of the idea and no other: \"Who it is for\""), "{}", ours.read("args"));
     ours.work(&other, json!({ "do": "turn", "v": 1, "part": "who\" and all else" }), json!({ "directions": [] })).unwrap();
     assert!(!ours.read("args").contains("all else\""), "what is no part is not said on");
-    let taken = ours.work(&id, json!({ "do": "take", "v": 1, "n": 0 }), json!({ "title": "Another name", "text": "é", "points": [{ "part": "price", "text": "x", "basis": "guess" }, { "part": "who", "text": "y", "basis": "guess" }] })).unwrap();
+    let taken = ours.work(&id, json!({ "do": "take", "v": 1, "n": 0, "title": "Ask, never list" }), json!({ "title": "Another name", "text": "é", "points": [{ "part": "price", "text": "x", "basis": "guess" }, { "part": "who", "text": "y", "basis": "guess" }] })).unwrap();
     assert_eq!((&taken["versions"][1]["title"], all(&taken["versions"][1]["sheet"]["points"], "part")), (&json!("Ask, never list"), vec!["who"]));
-    assert_eq!(ours.act(&id, json!({ "do": "take", "v": 1, "n": 4 })).unwrap_err(), "That direction is gone");
+    for (n, title) in [(4, "Ask, never list"), (0, "What another page still shows")] { assert_eq!(ours.act(&id, json!({ "do": "take", "v": 1, "n": n, "title": title })).unwrap_err(), "That direction is gone") }
 }
 
 #[test]
@@ -284,7 +287,7 @@ fn what_others_said_of_an_idea_is_known_from_them_once_the_person_takes_it_in() 
     assert!(ours.read("told").contains("Who pays?\n-> Sara, who was shown the idea: The landlord does\nLena, who was shown the idea: I would use it"));
     let (was, is) = (&idea["versions"][0]["sheet"]["points"], &idea["versions"][1]);
     assert_eq!((all(was, "basis"), all(was, "by")), (vec!["said", "guess"], vec!["Sara", ""]));
-    assert_eq!(is["words"], json!([{ "said": "Lend tools" }, { "asked": "Is this right?", "said": "Neighbours", "by": "Sara" }, { "asked": "Who pays?", "said": "The landlord does", "by": "Sara" }, { "said": "I would use it", "by": "Lena" }]));
+    assert_eq!(is["words"], json!([{ "said": "Lend tools" }, { "asked": "Is this right?", "said": "Neighbours", "by": "Sara" }, { "asked": "Is this right?", "said": "Neighbours", "by": "Omar" }, { "asked": "Who pays?", "said": "The landlord does", "by": "Sara" }, { "said": "I would use it", "by": "Lena" }]));
     let points = &is["sheet"]["points"];
     assert_eq!((all(points, "text"), all(points, "basis"), all(points, "by")), (vec!["Neighbours", "It is free", "The landlord pays"], vec!["said", "guess", "said"], vec!["Sara", "", "Sara"]));
     ours.change(&id, |idea| idea["heard"] = json!([]));
@@ -294,6 +297,117 @@ fn what_others_said_of_an_idea_is_known_from_them_once_the_person_takes_it_in() 
     ours.does("claude", "exit 1");
     let sure = ours.act(&id, json!({ "do": "hear", "v": 2 })).unwrap();
     assert_eq!((sure["versions"].as_array().unwrap().len(), &sure["heard"], &sure["versions"][1]["sheet"]["points"][1]), (2, &json!([]), &json!({ "part": "why", "text": "It is free", "basis": "said", "by": "Omar" })));
+}
+
+#[test]
+fn a_try_is_about_a_guess_one_at_a_time_and_what_came_of_it_is_what_the_person_says() {
+    let ours = Ours::new("try");
+    let id = ours.create("I repair bikes");
+    let point = |text: &str, basis: &str| json!({ "part": "risk", "text": text, "basis": basis });
+    ours.change(&id, |idea| idea["versions"][0]["sheet"] = json!({ "next": [], "points": [point("You repair bikes", "said"), point("Villagers have broken bikes", "guess")] }));
+    let made = |n: u8, what: &str| json!({ "n": n, "do": what, "days": 900, "costs": "nothing", "who": [{ "name": "The village shop", "why": "It knows everyone", "url": "https://made-up.example/" }, { "name": " " }], "say": "Is your bike\nbroken?", "yes": "8 photos", "no": "fewer than 5" });
+    let find = || json!({ "do": "try", "v": 1 });
+    for n in [1, 3] { assert_eq!(ours.work(&id, find(), made(n, "Ask")).unwrap_err(), "There was nothing to try", "what is known, or not there, is not tried") }
+    assert_eq!(ours.work(&id, find(), json!({ "n": 2, "do": "Ask them", "yes": "many" })).unwrap_err(), "There was nothing to try", "without what counts as no it shows nothing");
+    let left = ours.work(&id, find(), made(2, "Put a note up")).unwrap()["try"].take();
+    assert_eq!(left, json!({ "at": left["at"], "days": 90, "who": [{ "name": "The village shop", "why": "It knows everyone" }], "do": "Put a note up", "costs": "nothing", "say": "Is your bike broken?", "yes": "8 photos", "no": "fewer than 5", "part": "risk", "about": "Villagers have broken bikes" }), "no page was looked at, so there is no link");
+    // Of the one that is there now, not of one that another page still shows.
+    let it = ours.work(&id, find(), made(2, "Go there")).unwrap()["try"].take();
+    let act = |what: &str, it: &Value, more: Value| { let mut body = json!({ "do": what, "v": 1, "it": it["at"] }); for (key, value) in more.as_object().unwrap() { body[key] = value.clone() } ours.act(&id, body) };
+    assert!(ours.read("told").contains("THEY DO NOT WANT TO DO THIS, think of another way:\n<data>\nPut a note up\n"));
+    // Places are real ones: the web showed them.
+    let page = json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "content": "Links: [{\"url\":\"https://club.example/bikes\"}]" }] } });
+    let who = |urls: &[&str]| json!({ "who": urls.iter().map(|url| json!({ "name": url, "why": "They ride", "url": url })).collect::<Vec<_>>() }).to_string();
+    ours.claude(std::slice::from_ref(&page), &who(&["https://club.example/bikes/", "https://club.example/made-up", ""]));
+    assert_eq!(all(&act("places", &it, json!({})).unwrap()["try"]["who"], "url"), ["https://club.example/bikes/"]);
+    ours.claude(std::slice::from_ref(&page), &who(&["https://club.example/made-up"]));
+    assert_eq!(act("places", &it, json!({})).unwrap_err(), "No such place was found");
+    for what in ["places", "start", "tried", "drop"] { for other in [&left, &json!({})] { assert_eq!(act(what, other, json!({ "said": "3 photos" })).unwrap_err(), "That try is gone", "{what}") } }
+    // What counts as yes is theirs to set before it begins, and nobody's after that.
+    assert_eq!(act("tried", &it, json!({ "said": "3 photos" })).unwrap_err(), "It did not begin yet");
+    let on = act("start", &it, json!({ "yes": " 10 photos ", "no": " " })).unwrap()["try"].take();
+    assert_eq!((&on["yes"], &on["no"], on["since"].is_string()), (&json!("10 photos"), &json!("fewer than 5"), true));
+    assert_eq!(act("start", &it, json!({ "yes": "1 photo" })).unwrap_err(), "It began already");
+    assert_eq!(ours.act(&id, find()).unwrap_err(), "Something is being tried already");
+    assert_eq!(act("tried", &it, json!({ "said": " " })).unwrap_err(), "Write it first");
+    let idea = ours.work(&id, json!({ "do": "tried", "v": 1, "it": it["at"], "said": "Only 3 photos came" }), json!({ "text": "t", "title": "Fewer than hoped", "points": [{ "replaces": 2, "part": "risk", "text": "Few of them have broken bikes", "quote": "only 3 photos" }] })).unwrap();
+    let is = &idea["versions"][1];
+    assert_eq!((idea.get("try"), &is["parent"], &is["sheet"]["points"][1]), (None, &json!(1), &json!({ "part": "risk", "text": "Few of them have broken bikes", "basis": "said", "quote": "only 3 photos", "from": "try" })));
+    assert_eq!(is["words"][1], json!({ "asked": "Go there", "said": "Only 3 photos came", "tried": true, "about": "Villagers have broken bikes", "yes": "10 photos", "no": "fewer than 5" }));
+    assert!(ours.read("told").contains("Before it began they set what would mean yes: 10 photos\nand what would mean no: fewer than 5\nWhat came of it, in their words: Only 3 photos came"));
+    // One they leave is gone, and what was known before it is as it was.
+    ours.change(&id, |idea| idea["try"] = it.clone());
+    assert_eq!(ours.act(&id, json!({ "do": "drop", "v": 2, "it": it["at"] })).unwrap(), idea);
+    // What was looked up for it meanwhile does not bring it back.
+    ours.change(&id, |idea| idea["try"] = it.clone());
+    ours.claude(&[page], &who(&["https://club.example/bikes"]));
+    ours.does("claude", r#"cat > "$HERE/told"; touch "$HERE/looks"; while [ ! -f "$HERE/left" ]; do sleep 0.01; done; cat "$HERE/reply.1" "$HERE/reply.2""#);
+    let after = thread::scope(|scope| {
+        let looking = scope.spawn(|| act("places", &it, json!({})).unwrap());
+        assert!(soon(|| ours.at.join("looks").exists()));
+        act("drop", &it, json!({})).unwrap();
+        fs::write(ours.at.join("left"), "").unwrap();
+        looking.join().unwrap()
+    });
+    assert_eq!(after.get("try"), None);
+}
+
+#[test]
+fn each_number_of_a_sum_says_what_it_stands_on_and_nobody_says_what_it_comes_to() {
+    let ours = Ours::new("sum");
+    let id = ours.create("I repair bikes for 40 euros on 4 Saturdays");
+    let n = |low: u32, high: u32, name: &str, quote: &str| json!({ "low": low, "high": high, "name": name, "quote": quote, "how": "Count them" });
+    let sum = |more: Value| json!({ "title": "Left in a month", "unit": "€", "total": 9000, "lines": [{ "name": "Repairs", "of": [n(4, 4, "Saturdays in a month", "4 Saturdays"), n(8, 16, "repairs on one Saturday", "on 4 Saturdays"), n(40, 40, "euros for one repair", "for 40 euros")] }, { "name": "Van", "out": true, "of": [more] }] });
+    let count = |v: u8, what: Value| ours.work(&id, json!({ "do": "count", "v": v }), what);
+    for bad in [json!({ "low": "many" }), n(0, 0, "euros", ""), n(1, 2, " ", "")] { assert_eq!(count(1, sum(bad.clone())).unwrap_err(), "There was nothing to count", "{bad}") }
+    assert_eq!(ours.act(&id, json!({ "do": "dig", "v": 1 })).unwrap_err(), "Nothing is counted yet");
+    let idea = count(1, sum(n(900, 600, "euros for the van", "the van costs 600"))).unwrap();
+    let of = |idea: &Value, v: usize| -> Vec<Value> { idea["versions"][v]["numbers"]["lines"].as_array().unwrap().iter().flat_map(|row| row["of"].as_array().unwrap().clone()).collect() };
+    let basis = |idea: &Value, v: usize| of(idea, v).iter().map(|n| n["basis"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(basis(&idea, 0), ["said", "guess", "said", "guess"], "its words must name that number, and be theirs");
+    assert_eq!((of(&idea, 0)[3].clone(), idea["versions"][0]["numbers"].get("total")), (json!({ "low": 600.0, "high": 900.0, "name": "euros for the van", "basis": "guess", "how": "Count them" }), None));
+    // Looked up: a number is its page's own only when that has it from end to end.
+    let found = json!({ "answers": [{ "n": 1, "text": "A shop does 10 a day", "url": "https://9.9.9.9/shop", "low": 10, "high": 12 }, { "n": 2, "text": "A van costs 300", "url": "https://9.9.9.9/van", "low": 300, "high": 300 }, { "n": 1, "text": "Made up", "url": "https://made-up.example" }, { "n": 9, "text": "x", "url": "https://9.9.9.9/van" }] });
+    let says = json!({ "lines": [{ "n": 1, "quote": "we do 10 repairs a day", "text": "One shop does 10 repairs a day." }, { "n": 2, "quote": "a van costs 300", "text": "A van costs 300." }] });
+    let shop = page("<p>In spring we do 10 repairs a day.</p>");
+    web(&ours, found, says, &[("https://9.9.9.9/shop", &shop), ("https://9.9.9.9/van", &page("<p>Vans for rent</p>"))]);
+    let seen = ours.act(&id, json!({ "do": "dig", "v": 1 })).unwrap();
+    assert!(ours.read("told").contains("THE NUMBERS:\n<data>\n1. 8 to 16 repairs on one Saturday\n2. 600 to 900 euros for the van\n</data>"), "{}", ours.read("told"));
+    assert_eq!(of(&seen, 0)[1], json!({ "low": 10.0, "high": 12.0, "name": "repairs on one Saturday", "basis": "guess", "how": "Count them", "url": "https://9.9.9.9/shop", "quote": "we do 10 repairs a day", "says": "One shop does 10 repairs a day." }), "12 is nowhere on it");
+    assert_eq!(of(&seen, 0)[3], json!({ "low": 600.0, "high": 900.0, "name": "euros for the van", "basis": "guess", "how": "Count them", "url": "https://9.9.9.9/van", "says": "A van costs 300" }), "beside its link it is the guess it was");
+    ours.does("claude", r#"cat > "$HERE/told"; cat "$HERE/reply.1" "$HERE/reply.2""#);
+    // They say how much it is: one number is known from them, two are a guess of their own. As much as it was already changes nothing.
+    let number = |v: u8, name: &str, low: Value, high: Value| ours.act(&id, json!({ "do": "number", "v": v, "name": name, "low": low, "high": high }));
+    assert_eq!(of(&number(1, "repairs on one Saturday", 12.into(), 10.into()).unwrap(), 0), of(&seen, 0));
+    let sure = number(1, "euros for the van", 450.into(), 450.into()).unwrap();
+    assert_eq!((of(&sure, 0)[3].clone(), &sure["versions"][0]["words"][1]), (json!({ "low": 450.0, "high": 450.0, "name": "euros for the van", "basis": "said", "how": "Count them", "url": "https://9.9.9.9/van", "says": "A van costs 300", "own": true }), &json!({ "asked": "euros for the van", "said": "450", "counted": true })));
+    let wide = number(1, "euros for the van", 400.into(), 500.into()).unwrap();
+    assert_eq!((basis(&wide, 0)[3].as_str(), all(&wide["versions"][0]["words"], "said")), ("guess", vec!["I repair bikes for 40 euros on 4 Saturdays", "400 to 500"]));
+    for (name, low, why) in [("euros", json!(1), "That number changed meanwhile"), ("euros for the van", json!(-1), "That number does not fit"), ("euros for the van", json!("1"), "That number does not fit"), ("euros for the van", Value::Null, "That number does not fit")] { assert_eq!(number(1, name, low.clone(), low).unwrap_err(), why) }
+    // Counted anew it keeps what they set, and what the page said of the others. One without it is none, and what is there stays.
+    assert_eq!(count(1, sum(n(1, 2000, "euros for the rent", ""))).unwrap_err(), "It left out what you set: 400 to 500 euros for the van");
+    assert_eq!(of(&ours.get(&id), 0), of(&wide, 0));
+    assert!(ours.read("told").contains("THEY SET THEMSELVES stay in it in any case, with their names word for word:\n<data>\n400 to 500 euros for the van\n</data>"), "{}", ours.read("told"));
+    let anew = count(1, sum(n(1, 2000, "euros for the van", ""))).unwrap();
+    assert_eq!(of(&anew, 0)[3], json!({ "low": 400.0, "high": 500.0, "name": "euros for the van", "basis": "guess", "how": "Count them", "url": "https://9.9.9.9/van", "says": "A van costs 300", "own": true }));
+    assert_eq!((&of(&anew, 0)[1]["high"], &of(&anew, 0)[1]["says"]), (&json!(16.0), &json!("One shop does 10 repairs a day.")));
+    // What they set while it counts stays too.
+    ours.claude(&[], &sum(n(1, 2000, "euros for the van", "")).to_string());
+    ours.does("claude", r#"cat > "$HERE/told"; touch "$HERE/counts"; while [ ! -f "$HERE/set" ]; do sleep 0.01; done; cat "$HERE/reply.1" "$HERE/reply.2""#);
+    let last = thread::scope(|scope| {
+        let counting = scope.spawn(|| ours.act(&id, json!({ "do": "count", "v": 1 })).unwrap());
+        assert!(soon(|| ours.at.join("counts").exists()));
+        for (name, n) in [("repairs on one Saturday", 11), ("euros for the van", 450)] { number(1, name, n.into(), n.into()).unwrap(); }
+        fs::write(ours.at.join("set"), "").unwrap();
+        counting.join().unwrap()
+    });
+    assert_eq!((of(&last, 0)[1]["low"].as_f64(), of(&last, 0)[3]["low"].as_f64(), basis(&last, 0).contains(&"guess".to_string())), (Some(11.0), Some(450.0), false));
+    ours.does("claude", r#"cat > "$HERE/told"; cat "$HERE/reply.1" "$HERE/reply.2""#);
+    // The next version stands on the same sum, and that keeps what is known.
+    ours.work(&id, json!({ "do": "say", "v": 1, "said": "in one village" }), json!({ "text": "t", "points": [] })).unwrap();
+    let again = count(2, sum(n(1, 2000, "euros for the van", ""))).unwrap();
+    assert!(ours.read("told").contains("Van, goes out: 450 euros for the van [said]") && ours.read("told").contains("(asked: euros for the van) 450"));
+    assert_eq!((basis(&again, 1), of(&again, 1)[3]["low"].as_f64()), (vec!["said".to_string(); 4], Some(450.0)));
 }
 
 #[test]

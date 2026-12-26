@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Check, LoaderCircle, X } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, confirmed, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
+import { PARTS, RIGHT, compare, confirmed, counted, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
 import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { RING, TURNS } from "@/film/flower.ts"
 import { Flower, Nomiss, Petal } from "@/flower"
 import { FileText, Folder, Globe, ListChecks, Maximize, PencilLine, Search, Undo2, UserRound } from "@/icons"
 import { LONG, fades, grows, lands, pops, sends, sized, still, swaps } from "@/motion"
-import { FOUND, WORK, asks, marks } from "@/next"
+import { FOUND, SUM, TRY, WORK, asks, marks } from "@/next"
 import { Button } from "@/parts/button"
 import { usePrefs } from "@/prefs"
 import { play } from "@/sound"
@@ -52,7 +52,7 @@ export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room
 export const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
 
 /** What a card is at in place of its text: a step that is still there. */
-export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && (step === WORK ? job?.idea.id === idea?.id : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
+export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
 
 /** Which petal is pointed at, and what it is to press one: the words of a part do both too. */
 interface Pointing { pointed: number | null; onPoint: (i: number | null) => void; onPick: (p: Part) => void }
@@ -128,8 +128,8 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
   }, [])
   /** One after the other, as Next does. */
   const check = () => { const all = asks(v, given()).filter((a) => a.point); set({ step: (all.find(({ q }) => !given()[q]) ?? all[0]).q }) }
-  const chip = (tab: "parts" | "next" | "web" | "heard", icon: React.ReactNode, label: string, n: number, go = () => set({ tab })) => n > 0 && (
-    <Button variant="outline" size="sm" data-hit onClick={go}>{icon}{label}<span className="text-muted-foreground"><Rolling n={n} /></span></Button>
+  const chip = (tab: "parts" | "next" | "web" | "heard", icon: React.ReactNode, label: string, n: number, go = () => set({ tab }), of?: number) => n > 0 && (
+    <Button variant="outline" size="sm" data-hit onClick={go}>{icon}{label}<span className="flex text-muted-foreground"><Rolling n={n} />{of && <>&nbsp;of {of}</>}</span></Button>
   )
   return <>
     <h2 key={idea!.name} ref={swaps} dir={side(idea!.name)} className={cn(NAME, "along")}>{idea!.name}</h2>
@@ -140,7 +140,7 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
       <div key={job?.what === "read" ? "reading" : v.sheet ? "read" : "not"} ref={swaps} className="flex flex-wrap items-center gap-2 max-sm:gap-1 max-sm:[&_button]:px-2 max-[374px]:[&_svg]:hidden">
         {job?.what === "read" ? <p role="status" className="flex min-h-7 items-center gap-2 text-sm"><span key={doesNow} ref={swaps} className="shimmer">{doesNow}</span><Seconds since={job.since} /></p>
           : !v.sheet ? !GUEST && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("read")}><Search />Find the guesses</Button>
-          : <>{chip("parts", <Petal fill={0} className="size-3.5" />, "Guesses", open, GUEST ? undefined : check)}{chip("next", <ListChecks />, "To find out", left)}{chip("web", <Globe />, "Web", found)}{chip("heard", <UserRound />, GUEST ? "Your answers" : "Answers", idea!.heard?.length ?? 0)}</>}
+          : <>{chip("parts", <Petal fill={0} className="size-3.5" />, "Guesses", open, GUEST ? undefined : check, said(v).length)}{chip("next", <ListChecks />, "To find out", left)}{chip("web", <Globe />, "Web", found)}{chip("heard", <UserRound />, GUEST ? "Your answers" : "Answers", idea!.heard?.length ?? 0)}</>}
       </div>
     </div>
   </>
@@ -172,7 +172,7 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
   const guess = point.basis === "guess", heard = idea!.heard?.filter((h) => h.about === point.text) ?? [], mine = GUEST ? heard[0] : undefined
   // A guest only says that it is right: it is known once the person took that in.
   const right = GUEST ? mine?.said === "" : point.basis === "said" && confirmed(v, point), may = GUEST ? guess && !!me?.answers : guess || right
-  const says = guess ? "A guess" : point.by ? GUEST ? "You said" : `${point.by} said` : GUEST ? "Known" : point.from ? "Its map says" : "You said"
+  const says = guess ? "A guess" : point.by ? GUEST ? "You said" : `${point.by} said` : GUEST ? "Known" : point.from === "try" ? "You tried it" : point.from ? "Its map says" : "You said"
   const failed = (e: Error) => setWhy(e.message)
   const press = () => {
     setWhy("")
@@ -181,7 +181,7 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
   }
   const send = async (said: string) => {
     setWhy("")
-    if (!GUEST) return run("answer", { answers: [{ q: `Is this right? ${point.text}`, said }] })
+    if (!GUEST) return run("answer", { answers: [{ q: `${RIGHT} ${point.text}`, said }] })
     try { await answer(point.text, said); setWriting(false); return true } catch (e) { failed(e as Error); return false }
   }
   return (
@@ -192,7 +192,7 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
               : <span className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>}
-            {!GUEST && <Agreed all={heard.filter((h) => !h.said)} />}
+            {!GUEST && <Agreed all={[...v.words.filter((w) => w.asked === RIGHT && w.said === point.text && w.by), ...heard.filter((h) => !h.said)] as Heard[]} but={point.by} />}
           </div>
         )}
       {!writing && heard.filter((h) => h.said).map((h) => <Remark key={h.by + h.at} h={h} />)}
@@ -215,7 +215,7 @@ function Verdict({ right, said, by, quite, onRight, onQuite }: { right: boolean;
 }
 
 /** A line, which opens where it stands to be put right, with its words in it, and folds back. After Pin UI's Edit Prompt (THIRD-PARTY.md). */
-function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: string; /** What the line says while nobody writes in it. */ plain: string; on: boolean; label: string; busy: boolean; onSend: (said: string) => Promise<boolean>; onAway: () => void }) {
+export function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: string; /** What the line says while nobody writes in it. */ plain: string; on: boolean; label: string; busy: boolean; onSend: (said: string) => Promise<boolean>; onAway: () => void }) {
   // Kept with its line: a new version that comes meanwhile does not take the words along.
   const [draft, keep] = useLine<string | null>(plain, null), said = draft ?? text, same = !said.trim() || said.trim() === plain, opened = useRef(false), away = () => { keep(null); onAway() }
   if (on) opened.current = true
@@ -235,12 +235,12 @@ function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text: strin
   )
 }
 
-/** Those who call a guess right: each face lands on it as they say so, and they are counted. After Pin UI's Chat Reactions. */
-function Agreed({ all }: { all: Heard[] }) {
-  if (!all.length) return null
-  const names = all.map((h) => h.by).join(", ")
+/** Those who call a guess right, each asked without the others: each face lands on it as they say so, and they are counted, also once that is taken in. Where it is one, whose face the line has already (`but`), that says it. After Pin UI's Chat Reactions. */
+function Agreed({ all: said, but }: { all: Pick<Heard, "by" | "face">[]; but?: string }) {
+  const { idea } = useNow(), all = [...new Map(said.map((h) => [h.by, h])).values()], names = all.map((h) => h.by).join(", ")
+  if (all.every((h) => h.by === but)) return null
   return (
-    <Tip label={names} offset={6}><button ref={fades} type="button" data-hit aria-label={`${names}: that’s right`} onClick={() => set({ tab: "heard" })} className="flex h-7 items-center gap-1.5 rounded-full border bg-muted/60 ps-1 pe-2.5 text-[13px] outline-none transition-colors hover:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
+    <Tip label={names} offset={6}><button ref={fades} type="button" data-hit aria-label={`${names}: that’s right`} onClick={() => set({ tab: idea!.heard?.length ? "heard" : "words" })} className="flex h-7 items-center gap-1.5 rounded-full border bg-muted/60 ps-1 pe-2.5 text-[13px] outline-none transition-colors hover:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
       <span className="flex -space-x-1.5">{all.slice(0, 4).map((h) => <Face key={h.by} name={h.by} face={h.face} className="lands size-5 ring-2 ring-card" />)}</span><Check className="size-3.5" />{all.length > 1 && <Rolling n={all.length} />}
     </button></Tip>
   )

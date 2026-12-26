@@ -3,10 +3,10 @@
 //! computer. One link shows one idea, to whoever has it, and they say themselves who they are. Links end with noguess.
 use crate::helpers::{cut, flat, held, list, now, secret, text, words};
 use crate::http::{Answer, Door, Request};
-use crate::idea::{PARTS, points, research, version};
+use crate::idea::{PARTS, agrees, points, research, version};
 use crate::tunnel::{Way, dig};
 use crate::{page, store};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::net::{TcpListener, TcpStream};
@@ -237,8 +237,8 @@ fn is_theirs(heard: &Value, guest: &Guest) -> bool {
     heard["by"] == guest.name && text(&heard["at"]) >= guest.since.as_str()
 }
 
-/// What a guest may know: the idea as it is now. Not how it got here, what the person said word for word, what others said, nor where on this
-/// computer it is built.
+/// What a guest may know: the idea as it is now. Not how it got here, what the person said word for word, what others said or that they said it,
+/// its numbers, what is being tried, nor where on this computer it is built.
 fn view(idea: &Value, guest: &Guest) -> Result<Value, String> {
     let v = version(idea, idea["current"].as_i64().unwrap_or(0))?;
     let shown = |p: &Value| {
@@ -246,7 +246,8 @@ fn view(idea: &Value, guest: &Guest) -> Result<Value, String> {
         for key in ["part", "text", "basis", "url", "date", "mark"] { if !p[key].is_null() { point[key] = p[key].clone() } }
         // The words of a page are anyone's to read, those of the person are not.
         if !p["url"].is_null() && !p["quote"].is_null() { point["quote"] = p["quote"].clone() }
-        if p["by"] == guest.name { point["by"] = p["by"].clone() }
+        // Each is asked for themselves: what is known from others alone is a guess to whoever has not said so too.
+        if !p["by"].is_null() { if p["by"] == guest.name || agrees(v, &guest.name, &p["text"]) { point["by"] = guest.name.as_str().into() } else { point["basis"] = "guess".into() } }
         point
     };
     let mut now = json!({ "id": v["id"], "parent": null, "at": v["at"], "title": v["title"], "change": "", "text": v["text"], "words": [] });
@@ -271,7 +272,7 @@ fn hear(idea: &mut Value, guest: &Guest, body: &Value) -> Result<(), String> {
     } else {
         let v = version(idea, idea["current"].as_i64().unwrap_or(0))?;
         let (about, said) = (text(&body["about"]), cut(text(&body["said"]), LONG));
-        let guess = points(v).iter().any(|p| p["basis"] == "guess" && p["text"] == about);
+        let guess = points(v).iter().any(|p| p["text"] == about && (p["basis"] == "guess" || !p["by"].is_null()));
         let asked = list(&v["sheet"]["next"]).iter().any(|next| next == about) || list(&idea["open"]).iter().any(|o| o["q"] == about)
             || PARTS.iter().any(|(part, name)| *name == about && !points(v).iter().any(|p| p["part"] == *part));
         if !about.is_empty() && !guess && !asked { return Err("That line changed meanwhile".into()) }

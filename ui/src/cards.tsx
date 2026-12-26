@@ -36,7 +36,7 @@ export function Above({ options, back, forth }: { options: Option[]; back?: (() 
   if (card === "options") return (
     <Card key="options" escape label="What you can do with it" title={head("Version", v)} onClose={away}
       more={<>{back && <Button variant="ghost" size="icon-sm" aria-label="Back to the version before" onClick={back}><Undo2 /></Button>}{forth && <Button variant="ghost" size="icon-sm" aria-label="On to the version after" onClick={forth}><Redo2 /></Button>}</>}>
-      <div className="grid grid-cols-3 gap-1.5 p-1 min-[22.5rem]:grid-cols-5">{options.map((o) => <Choice key={o.does} option={o} look="small" fills={fills(v.sheet)} />)}</div>
+      <div className="grid grid-cols-4 gap-1.5 p-1 max-[18rem]:grid-cols-2 max-[18rem]:overflow-y-auto">{options.map((o) => <Choice key={o.does} option={o} look="small" fills={fills(v.sheet)} />)}</div>
     </Card>
   )
   return <Change key={idea.id} idea={idea} v={v} />

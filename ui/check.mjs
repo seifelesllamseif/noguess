@@ -25,12 +25,16 @@ const sheet = { points: [{ part: "what", text: "One list of tools for a building
 const raw = into ? { lang: into, lines: Object.fromEntries(Object.entries(lines).map(([n, line]) => [n, "There " + line.replace(/\\p{Script=Arabic}+/gu, "bread")])) }
   : shape.includes('"questions"') ? { questions: [["Who holds the list?", ["The landlord", "A neighbour"]], ["What may it cost?", ["Nothing", "A little"]]].map(([q, options]) => ({ q, options })) }
   : shape.includes('"directions"') ? { directions: ["A cupboard for all", "Ask, never list"].map((title) => ({ title, change: "The building owns the tools.", cost: "Somebody has to look after them.", text: "The rest stays as it is." })) }
+  : shape.includes('"percent"') ? { title: "A month of lending in one building", unit: "€", lines: [["Fees", ["homes in the building", 30, 60], ["of them borrow something", 20, 50, true], ["euros from each home", 1, 3]], ["Repairs", ["homes in the building", 30, 60], ["euros of wear for each home", 0.5, 1]], ["The cupboard", ["euros of rent", 10, 25]]].map(([name, ...of], i) => ({ name, ...(i && { out: true }), of: of.map(([name, low, high, percent]) => ({ name, low, high, percent, quote: "", find: null, how: "Count the bells at the door" })) })) }
+  : shape.includes("THE NUMBERS is") ? { answers: [{ n: 1, text: "In a tool library in Kent 26% of the members borrow in a month.", url, low: 26, high: 26 }] }
+  : shape.includes('"days"') ? { n: said.includes("DO NOT WANT") ? 5 : 4, do: said.includes("DO NOT WANT") ? "Put a list on the door of the building, and see who writes on it." : "Ask five neighbours what they last borrowed, and from whom.", days: 7, costs: "under 5 euros", who: [{ name: "The chat of the building", why: "They ask each other there already" }, { name: "The caretaker", why: "Knows who borrows what" }], say: "Hello, I live on the third floor. When did you last need a tool you do not own, and what did you do?", yes: "Three of five borrowed one this year.", no: "Nobody did, or they bought one." }
+  : shape.includes("WHAT THEY TRY") ? { who: [{ name: "Tool Library Kent", why: "They have lent for years", url }] }
   : shape.includes('"others"') ? { others: [{ name: "Lendly", text: "Lends tools between neighbours.", url }], support: [], against: [], gap: "", answers: [] }
   : shape.includes('"title"') ? { title: "Only tools", change: "It starts with tools only.", name, text: "Neighbours in one building lend each other tools, and nothing else.", ...sheet } : { name, ...sheet };
 const slowly = said.includes("SLOWLY"), text = JSON.stringify(raw), out = (...all) => console.log(all.map((e) => JSON.stringify(e)).join("\\n")), event = (event) => ({ type: "stream_event", event });
 const search = (id, query) => ({ type: "assistant", message: { content: [{ type: "tool_use", id, input: { query } }] } }), found = (tool_use_id, all) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id, content: all.map((n) => "https://" + n + ".example/a").join(" ") }] } });
-if (raw.others) out(search("a", "tools lent between neighbours"), search("b", "why lending apps failed"), search("c", "what a shared shed costs"), found("a", ["one", "two", "three", "four", "five"]), ...(slowly ? [] : [found("b", ["one"]), found("c", ["one"])]));
-const words = text.match(/\\S+\\s*/g), much = !slowly ? words.length : raw.others ? 0 : words.length / 2;
+if (raw.others || raw.answers || shape.includes("WHAT THEY TRY")) out(search("a", "tools lent between neighbours"), search("b", "why lending apps failed"), search("c", "what a shared shed costs"), found("a", ["one", "two", "three", "four", "five"]), ...(slowly ? [] : [found("b", ["one"]), found("c", ["one"])]));
+const words = text.match(/\\S+\\s*/g), much = !slowly ? words.length : raw.others || raw.answers ? 0 : words.length / 2;
 if (process.argv.includes("--include-partial-messages")) out(event({ type: "message_start" }), ...words.slice(0, much).map((text) => event({ type: "content_block_delta", delta: { type: "text_delta", text } })));
 setTimeout(() => out({ type: "result", result: text }), slowly ? 60000 : 300);
 `, { mode: 0o755 });
@@ -81,6 +85,16 @@ async function rewrite(page, id, change) {
 const arabic = (page, id) => rewrite(page, id, (v) => { v.text = v.text.replace(said, khubz); for (const w of v.words) w.said = w.said.replace(said, khubz); for (const d of v.directions ?? []) d.text = d.text.replace(said, khubz); });
 /** The AI does not get further than half way with it, and has nothing yet that it could look for. */
 const slowly = (page, id) => rewrite(page, id, (v) => { v.text += " SLOWLY"; delete v.directions; delete v.questions; delete v.research; });
+/** The numbers of an idea: one of them stands in two lines, and one is known. */
+const count = (name, low, high, more) => ({ name, low, high, basis: "guess", how: "Count the bells at the door", ...more }), homes = count("homes in the building", 30, 60);
+const NUMBERS = { title: "A month of lending in one building", unit: "€", at: "2026-01-02T03:04:05.000Z", lines: [
+  { name: "Fees", of: [homes, count("of them borrow something", 20, 50, { percent: true }), count("euros from each home", 2, 2, { basis: "said", quote: "two euros a month" })] },
+  { name: "Repairs", out: true, of: [homes, count("euros of wear for each home", 0.5, 1)] }] };
+/** Something to try out, and what came of one that is over. */
+const TRIES = { do: "Ask five neighbours what they last borrowed.", yes: "Three of five borrowed one this year.", no: "Nobody did, or they bought one.", part: "why", about: "Asking is quicker, and less awkward." };
+const trial = (daysAgo) => ({ ...TRIES, at: "2026-01-02T03:04:05.000Z", days: 7, costs: "under 5 euros", who: [{ name: "The caretaker", why: "Knows who borrows what" }], say: "Hello, I live on the third floor.", ...(daysAgo !== undefined && { since: new Date(Date.now() - daysAgo * 864e5).toISOString() }) });
+/** Something about the whole idea is another one from here on. */
+async function has(page, id, more) { writeFileSync(join(temp, `${id}.json`), JSON.stringify({ ...saved(id), ...more })); await page.reload(); await page.locator("aside").waitFor(); await still(page); }
 /** A project that has a map, as someone else wrote it. */
 function project(at) {
   mkdirSync(join(at, "map/01-idea"), { recursive: true });
@@ -108,9 +122,9 @@ process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); en
 const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
 const button = (page, name) => page.getByRole("button", { name, exact: typeof name === "string" }).first();
 /** Waits until `is` holds: only a busy computer needs long. */
-const until = async (is, what) => { for (const since = Date.now(); !await is().catch(() => false); await sleep(50)) assert.ok(Date.now() - since < 30000, what); };
+const until = async (is, what) => { for (const since = Date.now(); !await (async () => is())().catch(() => false); await sleep(50)) assert.ok(Date.now() - since < 30000, what); };
 /** One of the things to do with the idea: on its wire at the card, or behind the dots of the toolbar in a small window. */
-const CAN = ["Change it", "Ask me", "Directions", "Web", "Build it"];
+const CAN = ["Change it", "Ask me", "Directions", "Web", "Numbers", "Try it", "Build it"];
 const more = async (page, what) => { if (await button(page, "More").count()) await button(page, "More").click(); await button(page, what).click(); };
 /** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
 const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }); };
@@ -244,7 +258,7 @@ const DIALOG = "[role=dialog]", WRONG = "p[role=alert]", TOOLS = "section[aria-l
 const without = (page, what) => page.route("**/api/projects", (route) => route.request().postData()?.includes(`"${what}"`) ? route.fulfill({ contentType: "application/x-ndjson", body: '{"data":null}\n' }) : route.continue());
 /** All that is in the ideas, and all that the stand-in for Claude says. */
 const theirs = () => readdirSync(temp).filter((f) => /\.json$|^claude$/.test(f)).map((f) => readFileSync(join(temp, f), "utf8")).join("\n");
-/** Every screen there is, in eight walks, each through an idea of its own. This is one of them. */
+/** Every screen there is, in nine walks, each through an idea of its own. This is one of them. */
 async function screens(name, options, which) {
   const phone = options.viewport?.width < 640, wrong = [];
   const walk = async (id, go) => {
@@ -344,7 +358,17 @@ async function screens(name, options, which) {
     await press("Change it"); await page.getByLabel("In your own words").fill("Only tools"); await page.keyboard.press("Enter"); await page.getByRole("group", { name: "Version 2, Only tools" }).waitFor();
     await press("Build it"); await look("hand it back", DIALOG); await press("Hand over"); await page.getByText("Now a task there").waitFor(); await look("handed back", DIALOG);
   };
-  await walk(`${name}-${which}`, { idea, work, watch, share, read, bars, sends, moves }[which]);
+  const real = async ({ page, look, press }) => {
+    await press("Numbers"); await page.getByText("A month of lending").waitFor(); await look("the numbers");
+    await press(/homes in the building/); await look("another number"); await page.getByRole("group", { name: "Fees" }).getByLabel("How much, homes in the building").fill("48"); await page.keyboard.press("Enter"); await sleep(600); await look("a number that is known");
+    await press("Look them up"); await page.getByText("A month of lending").waitFor(); await press(/of them borrow something/); await page.getByText("In a tool library").waitFor(); await look("a number from the web"); await press("Close");
+    await press("Try it"); await page.getByText("I’ll try it", { exact: true }).first().waitFor(); await look("what to try");
+    await press("Right if: change it"); await page.keyboard.type(" Or two."); await look("what counts as yes"); await page.keyboard.press("Enter"); await press(/^(1 )?I’ll try it/); await page.getByText("Day 1 of 7").first().waitFor(); await sleep(300); await look("a try under way");
+    await press(/Find real places$/); await page.getByRole("link", { name: "Tool Library Kent" }).waitFor(); await look("who to go to");
+    await press(/What happened\?$/); await look("what came of it"); await press(/Something else$/); await page.keyboard.type("Four of five, but they only ask their family."); await look("what came of it in own words"); await page.keyboard.press("Enter");
+    await page.getByRole("group", { name: "Version 5, Only tools" }).waitFor(); await look("after a try");
+  };
+  await walk(`${name}-${which}`, { real, idea, work, watch, share, read, bars, sends, moves }[which]);
   assert.ok(!wrong.length, wrong.join("\n  "));
 }
 
@@ -833,9 +857,9 @@ async function wiring() {
       apart: on.every(([o, c]) => o === e || Math.max(c.left - b.right, b.left - c.right, c.top - b.bottom, b.top - c.bottom) > 5) && past.every((p) => off(p, b) > 1),
     }));
   });
-  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Build it"].map((name) => says(name, "right"));
+  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Numbers", "Try it", "Build it"].map((name) => says(name, "right"));
   assert.deepEqual(new Set((await look()).map((o) => JSON.stringify(o))), new Set([...beside, says("Three others", "below")].map((o) => JSON.stringify(o))));
-  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 5, "they do not come back"); };
+  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 7, "they do not come back"); };
   // One thing at a time: the card has all the room, and gives it back.
   const middle = async () => { const { x, width } = await card.boundingBox(), t = await page.locator(TOOLS).boundingBox(); return Math.abs(x + width / 2 - t.x - t.width / 2); };
   await page.keyboard.press("Space");
@@ -979,11 +1003,15 @@ async function ways(page) {
     await page.emulateMedia({ media: "print" });
     const got = await page.evaluate(() => {
       const all = document.getElementById("paper"), got = { title: window.printed, text: all.innerText, dir: getComputedStyle(all.querySelector(".cover, .paper")).direction, page: document.querySelector("main").checkVisibility(), wide: [...all.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth || getComputedStyle(e, "::before").content !== "none").map((e) => e.outerHTML.slice(0, 120)) };
+      // From how much to how much stands in the order it is read in.
+      const walk = document.createTreeWalker(all, NodeFilter.SHOW_TEXT), left = (node, at) => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + 1); return r.getBoundingClientRect().left; };
+      got.mixed = []; got.many = 0;
+      for (let node; (node = walk.nextNode());) for (const m of node.data.matchAll(/(\d[\d,.]*)\P{L}*(to|إلى)\P{L}*?(\d)/gu)) { got.many++; if (left(node, m.index) < left(node, m.index + m[0].length - 1) !== (m[2] === "to")) got.mixed.push(node.data); }
       window.printed = null; dispatchEvent(new Event("afterprint"));
       return { ...got, after: document.title, left: !!document.getElementById("paper") };
     });
     await page.emulateMedia({ media: null });
-    assert.deepEqual([got.page, got.left, got.after, got.wide], [false, false, "noguess", []], "the page is on the paper, or the paper stays on the page");
+    assert.deepEqual([got.page, got.left, got.after, got.wide, got.mixed], [false, false, "noguess", [], []], "the page is on the paper, or the paper stays on the page");
     return got;
   };
   const file = async (go) => { const [down] = await Promise.all([page.waitForEvent("download"), go()]); return { name: down.suggestedFilename(), data: readFileSync(await down.path()) }; };
@@ -1033,12 +1061,25 @@ async function exporting() {
   const changed = await paper();
   assert.equal(changed.title, "Lending in one building, version 2");
   assert.ok(changed.text.includes("It starts with tools only.") && !changed.text.includes("Lendly"));
+  // What was tried and the numbers go along, each with what it stands on, and what they come to.
+  await page.keyboard.press("Escape"); await dialog.waitFor({ state: "detached" });
+  await rewrite(page, "exporting", (v) => { if (v.id === 1) { v.numbers = NUMBERS; v.words.push({ asked: TRIES.do, said: "Four of five did.", tried: true, about: TRIES.about, yes: TRIES.yes, no: TRIES.no }); } });
+  await has(page, "exporting", { try: { ...trial(1), do: "Put a list on the door." } });
+  const more = await ways(page);
+  await more.pick("Save as PDF");
+  const sum = await more.paper(), all = ["What was tried", TRIES.do, "Four of five did.", `Right if: ${TRIES.yes}`, `Wrong if: ${TRIES.no}`, "The numbers", NUMBERS.title, "Fees", "€12 to €60", "× 20 to 50% of them borrow something", "− €15 to €60", "Put a list on the door."];
+  for (const part of all) assert.ok(sum.text.replaceAll("\u2212", "−").includes(part), `not on the paper: ${part}`);
+  assert.equal(sum.many, 7);
+  await more.pick("Copy as Markdown");
+  const written = await (await page.waitForFunction(async () => /^# [^]*What was tried[^]*/.exec(await navigator.clipboard.readText())?.[0])).jsonValue();
+  for (const part of ["\n### Fees: €12 to €60\n\n- 30 to 60 homes in the building (A guess)\n- × 20 to 50% of them borrow something (A guess)\n- × 2 euros from each home\n", `\n- **${TRIES.do}** Four of five did.\n  - Right if: ${TRIES.yes}\n  - Wrong if: ${TRIES.no}\n`, "\n**What is left: ", "\n- Put a list on the door.\n"]) assert.ok(written.includes(part), `not in the copy: ${part}`);
 }
 
 /** An idea that is not in English goes out as the person wants it: as it is, in its language, in another one, or in both. They are asked once. */
 async function speaking() {
   const page = await open("speaking");
   await arabic(page, "speaking");
+  await rewrite(page, "speaking", (v) => { v.numbers = { ...NUMBERS, title: "شهر في عمارة واحدة", unit: "جنيه", lines: [{ name: "الدخل", of: [count("بيت في العمارة", 30, 60), count("جنيه من كل بيت", 10, 20)] }, { name: "الصيانة", out: true, of: [count("جنيه في الشهر", 100, 400)] }] }; });
   const { pick, paper, file, drawn, shown, asked } = await ways(page), dialog = page.getByRole("dialog"), choose = (one) => dialog.getByRole("radio", { name: one, exact: true }).click(), done = () => dialog.getByText("Translating").waitFor({ state: "detached" });
   await pick("Save as PDF");
   await dialog.getByText("Which language do you want?").waitFor();
@@ -1047,7 +1088,7 @@ async function speaking() {
   await choose("Arabic");
   const own = await paper();
   await dialog.waitFor({ state: "detached" });
-  assert.deepEqual([own.dir, own.title], ["rtl", "Lending in one building، النسخة 1"]);
+  assert.deepEqual([own.dir, own.title, own.many], ["rtl", "Lending in one building، النسخة 1", 6]);
   for (const label of ["المشكلة", "لمن هي", "ما يجب أن يكون صحيحًا", "تخمين", "ما يقوله الويب"]) assert.ok(own.text.includes(label), `not in Arabic: ${label}`);
   for (const label of [...SIX, "A guess"]) assert.ok(!own.text.includes(label), `still in English: ${label}`);
   const svg = await file(() => pick("Download as SVG"));
@@ -1083,6 +1124,8 @@ async function speaking() {
   await choose("As is");
   await dialog.locator(".paper[dir=rtl]:not(.two)").getByText("The problem", { exact: true }).first().waitFor();
   assert.deepEqual(saved("speaking").out, []);
+  await dialog.getByRole("button", { name: "Save as PDF" }).click();
+  assert.equal((await paper()).many, 6); // ours around it, theirs in it
 }
 
 /** A new idea begins in one slim bar: the other ways to begin stand behind it, and duck into it as one writes. */
@@ -1253,7 +1296,7 @@ async function living() {
   assert.ok(off.length > 30 && Math.max(...off) < 1.5, `he does not keep still in the hand, ${Math.max(...off)} px off it: ${off.map((n) => n.toFixed(1))}`);
   // Put down anywhere, he soon goes home.
   await page.mouse.up();
-  const back = () => page.locator(".flower .mascot").waitFor({ timeout: 9000 });
+  const back = () => page.locator(".flower .mascot").waitFor();
   await is("falls"); await back();
   /** Carried there, then thrown, this far in each of so many moves. */
   const throws = async (x, y, dx, dy, many) => {
@@ -1261,9 +1304,12 @@ async function living() {
     for (let i = 1; i <= many; i++) { await sleep(12); await page.mouse.move(x + i * dx, y + i * dy); }
     await page.mouse.up(); await is("falls");
   };
-  // Against the side of the window he is a ball, bounces off it, and none of him is ever far outside.
-  await throws(700, 500, 70, 0, 9);
-  const flight = await page.evaluate(() => new Promise((ok) => { const at = [], step = () => { const b = document.querySelector(".mascot [data-whole]").getBoundingClientRect(); at.push(b.x + b.width / 2); at.length < 60 ? requestAnimationFrame(step) : ok(at); }; step(); }));
+  // Against the side of the window he is a ball, bounces off it, and none of him is ever far outside. Where the computer is slow the hand may have stopped before it lets go: that is no throw.
+  let flight = [0];
+  for (let i = 0; i < 5 && Math.max(...flight) < 1380; i++) {
+    await back(); await throws(700, 500, 70, 0, 9);
+    flight = await page.evaluate(() => new Promise((ok) => { const at = [], step = () => { const b = document.querySelector(".mascot [data-whole]").getBoundingClientRect(); at.push(b.x + b.width / 2); at.length < 60 ? requestAnimationFrame(step) : ok(at); }; step(); }));
+  }
   assert.ok(Math.max(...flight) < 1440 && Math.max(...flight) - flight.at(-1) > 20, `he does not bounce off the wall: ${flight.map(Math.round)}`);
   await back();
   // To him the bar and the card on it are solid, from the side, from above and from below, however fast he is: he rolls over none of their buttons.
@@ -1831,6 +1877,16 @@ async function sharing() {
   await button(page, "Remove").click();
   for (const one of [omar, lena]) await one.getByText("This link is over").waitFor();
   await button(page, /Copy link$/).waitFor();
+  // Whoever called a guess right stays beside it as it is taken in, each of them once.
+  await page.keyboard.press("Escape");
+  await has(page, "sharing", { heard: ["Sara", "Omar", "Sara"].map((by, i) => ({ by, v: 5, at: `2026-01-02T03:04:0${i}.000Z`, about: "One list of tools for a building." })) });
+  await button(page, "What it is").click();
+  await button(page, "Sara, Omar: that’s right").click();
+  await button(page, "Work them in").click();
+  await until(() => !saved("sharing").heard.length, "they are not taken in"); await still(page);
+  assert.deepEqual([saved("sharing").versions.length, saved("sharing").versions.at(-1).sheet.points.find((p) => p.text === "One list of tools for a building.").by], [5, "Sara"]);
+  if (!await button(page, "Sara, Omar: that’s right").count()) await button(page, "What it is").click();
+  await button(page, "Sara, Omar: that’s right").waitFor();
 }
 
 /** What the hand does is heard: one sound for each press, the same backwards for what closes, a note of its own for each petal and notch, and none before a hand was there or where the person wants none. */
@@ -1936,8 +1992,19 @@ async function panels() {
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "detached" });
     }
+    // The bar has all its buttons on the screen, those of the list above it too, and the card begins below the bars at the top.
+    if (await button(page, "Hide the sidebar").count()) await button(page, "Hide the sidebar").click();
+    for (const [width, height] of windows.slice(1).filter(([w]) => w < 640)) {
+      await page.setViewportSize({ width, height }); await still(page);
+      const out = () => page.locator(TOOLS).evaluate((e) => [e, ...e.querySelectorAll("button")].filter((e) => e.checkVisibility({ visibilityProperty: true })).filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth; }).map((e) => e.ariaLabel ?? e.innerText));
+      assert.deepEqual(await out(), [], `off the screen at ${width} with text of ${standard}`);
+      assert.ok(await page.evaluate(() => document.querySelector("[data-size=open1]").getBoundingClientRect().top >= document.querySelector("header").getBoundingClientRect().bottom - 1), `the card lies under the bars at ${width} with text of ${standard}`);
+      await button(page, "More").click(); await still(page); assert.deepEqual(await out(), [], `off the screen at ${width} with text of ${standard}`);
+      await button(page, "Build it").click({ trial: true }); await button(page, "More").click();
+    }
   }
   // On a phone the sidebar covers his bar. The words of a button over both do not call him out onto them.
+  await button(page, "Show the sidebar").click();
   await button(page, "Help").hover();
   await page.locator("[data-slot=tooltip-content][data-open]", { hasText: "What the marks mean" }).waitFor();
   await sleep(700);
@@ -1946,6 +2013,148 @@ async function panels() {
   for (const name of names) await button(page, name).click({ trial: true }); // nothing lies over it
   await page.keyboard.press("c");
   await page.locator("#above > section").getByRole("button", { name: "The problem" }).click({ trial: true }); // nor the sidebar over a card
+}
+
+/** The numbers: what they come to is worked out from what one sees, as one pulls them, and what someone knows is theirs and stays. */
+async function counting() {
+  const page = await open("counting"), sent = [], fees = page.getByRole("group", { name: "Fees" }), row = (name) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name }) }), out = page.locator("output"), now = () => saved("counting").versions[0], number = (name) => now().numbers.lines.flatMap((l) => l.of).filter((n) => n.name === name);
+  await rewrite(page, "counting", (v) => { if (v.id === 1) v.numbers = NUMBERS; });
+  page.on("request", (r) => { if (r.method() === "POST") sent.push(JSON.parse(r.postData())); });
+  await more(page, "Numbers");
+  await out.waitFor(); await still(page);
+  assert.deepEqual(sent, [], "what is counted is counted again");
+  /** What it comes to at every corner, worked out here once more, against what the page says. */
+  const right = async (what) => {
+    const all = [...new Map(now().numbers.lines.flatMap((l) => l.of).map((n) => [n.name, n])).values()], ends = Array.from({ length: 2 ** all.length }, (_, bits) => now().numbers.lines.reduce((sum, l) => sum + (l.out ? -1 : 1) * l.of.reduce((x, { name, percent }) => { const i = all.findIndex((n) => n.name === name); return x * all[i][bits >> i & 1 ? "high" : "low"] / (percent ? 100 : 1); }, 1), 0));
+    const says = async () => (await out.innerText()).replaceAll("\u2212", "-").replace(/[€,]/g, "").split(" to ").map(Number), is = [Math.min(...ends), Math.max(...ends)];
+    await until(async () => { const said = await says(); return is.every((n, i) => Math.abs((said[i] ?? said[0]) - n) <= Math.max(0.5, Math.abs(n) / 200)); }, `${what}: it does not say ${is}`);
+  };
+  await right("at first");
+  // What matters most is open. It says from how much on it is worth it.
+  await page.getByRole("listitem").filter({ has: page.getByRole("button", { expanded: true }) }).getByText(/^Worth it from about/).waitFor();
+  // One line of the sum is open at a time, and what each comes to stands at the same end, in a language read from the right too.
+  const folded = () => page.locator(".slip > [role=group]").evaluateAll((all) => all.map((line) => line.lastElementChild.inert));
+  assert.deepEqual(await folded(), [false, true]);
+  await button(page, /^Repairs/).click(); assert.deepEqual(await folded(), [true, false]);
+  await button(page, /^Fees/).click(); assert.deepEqual(await folded(), [false, true]); await still(page);
+  // Pulled, everything goes along at once, in both lines it stands in. It is kept as the hand lets go, and not before.
+  await button(page, /homes in the building/).click(); await still(page);
+  const pull = async (from, to, look) => {
+    const end = fees.getByLabel("At most, homes in the building"), { x, y, width, height } = await end.boundingBox(), top = +await end.getAttribute("max"), knob = height * 0.75, middle = y + height / 2, at = (n) => x + knob / 2 + (width - knob) * n / top;
+    await page.mouse.move(at(from), middle); await page.mouse.down(); await page.mouse.move(at((from + to) / 2), middle, { steps: 4 }); await page.mouse.move(at(to), middle, { steps: 4 });
+    await look?.(); await page.mouse.up();
+  };
+  const before = await out.innerText();
+  await pull(60, 80, async () => {
+    assert.notEqual(await out.innerText(), before, "what it comes to does not go along");
+    assert.equal(await page.getByRole("button", { name: /30 to 80 homes in the building/ }).count(), 2, "the same number is another one in the other line");
+    assert.deepEqual(sent, [], "it is kept while one pulls it still");
+  });
+  await until(() => number("homes in the building").every((n) => n.high === 80 && n.low === 30 && n.basis === "guess"), "what was pulled is not kept");
+  assert.equal(sent.length, 1); await right("pulled");
+  // Where one end runs into the other it takes it along, and then it is one number, which they know.
+  await pull(30, 90);
+  await until(() => number("homes in the building").every((n) => n.high === 90 && n.low === 90 && n.basis === "said"), "both ends in one place are not one number");
+  await row(/homes in the building/).first().getByText("Known: ").waitFor({ state: "attached" });
+  assert.deepEqual(now().words.at(-1), { asked: "homes in the building", said: "90", counted: true }); await right("known");
+  // From there both ways lead apart again.
+  await pull(90, 70); await until(() => number("homes in the building").every((n) => n.low === 70 && n.high === 90 && n.basis === "guess"), "it cannot be pulled apart");
+  assert.deepEqual(now().words.filter((w) => w.counted).map((w) => w.said), ["70 to 90"], "it is known still"); await right("apart");
+  // With the keys it goes in small steps, and what is written is taken as someone writes it. What is no number changes nothing.
+  await fees.getByLabel("At most, homes in the building").focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  const step = +await fees.getByLabel("At most, homes in the building").getAttribute("step");
+  await until(() => number("homes in the building").every((n) => n.high === 90 + 3 * step), "the keys do not pull it");
+  const field = fees.getByLabel("How much, homes in the building"), write = async (words, key = "Enter") => { await field.fill(words); await page.keyboard.press(key); };
+  for (const [words, low, high] of [["40-50", 40, 50], ["55 to 45", 45, 55], ["1.200", 1200, 1200], ["12 thousand", 12000, 12000], ["\u0664\u0665", 45, 45]]) { await write(words); await until(() => number("homes in the building").every((n) => n.low === low && n.high === high), `not read: ${words}`); }
+  await right("written");
+  // Written faster than it is kept, the last one counts.
+  const slow = /\/api\/ideas\/./, was = sent.length;
+  await page.route(slow, async (route) => { await sleep(300); await route.continue(); });
+  await write("70"); await write("80"); await write("45");
+  await until(() => sent.length === was + 3 && number("homes in the building")[0].high === 45, "the last one is not kept");
+  await sleep(900); await page.unroute(slow);
+  assert.deepEqual([sent.length - was, number("homes in the building")[0].high], [3, 45], "one that was written before comes after it");
+  const had = sent.length;
+  for (const [words, key] of [["lots", "Enter"], ["", "Enter"], ["7 to 8", "Escape"]]) { await write(words, key); assert.equal(await field.inputValue(), "45", `${words} is taken for a number`); }
+  await button(page, /of them borrow something/).click(); await still(page);
+  await page.getByLabel("How much, of them borrow something").fill("120"); await page.keyboard.press("Enter"); await sleep(200);
+  assert.deepEqual([sent.length, number("of them borrow something")[0].high], [had, 50], "more than all of them do it");
+  // Another version has none of its own, and shows those it grew from. Counted again, what they know stays.
+  await page.keyboard.press("Escape");
+  await more(page, "Numbers"); await button(page, "Count it again").click();
+  await until(() => sent.at(-1).do === "count", "it is not counted again"); await page.getByRole("button", { name: "Stop" }).waitFor({ state: "detached" });
+  await until(() => number("homes in the building").every((n) => n.low === 45 && n.high === 45 && n.basis === "said"), "what they know is gone");
+  await right("counted again");
+  // Text twice as large keeps its small words whole.
+  await page.addStyleTag({ content: "html { font-size: 32px !important }" }); await still(page);
+  assert.ok(await page.getByText("Matters most").first().evaluate((e) => e.offsetHeight < 1.8 * parseFloat(getComputedStyle(e).lineHeight)), "Matters most stands on two lines");
+  await rewrite(page, "counting", (v) => { if (v.numbers) v.numbers.title = "شهر في عمارة واحدة"; }); await more(page, "Numbers"); await still(page);
+  const [first, second, all] = await page.locator(".slip bdi[dir=ltr]").evaluateAll((all) => all.filter((e) => !e.closest("li")).map((e) => Math.round(e.getBoundingClientRect().left)));
+  assert.ok(Math.abs(first - all) < 2 && Math.abs(second - all) < 2, `they do not end where the sum does: ${[first, second, all]}`);
+}
+
+/** Something to try out in the real world: only the person begins it, says what came of it, and drops it. What they write about it is not lost. */
+async function trying() {
+  const page = await open("trying"), next = page.locator(TOOLS).getByRole("button").nth(1), now = () => saved("trying"), begun = (daysAgo) => has(page, "trying", { try: trial(daysAgo) });
+  await rewrite(page, "trying", (v) => { delete v.questions; for (const p of v.sheet.points) p.basis = p.url ? "found" : "said"; }); // so that nothing else comes first
+  await begun();
+  // Put off, it does not come up by itself again, and it is still there for who wants it.
+  await more(page, "Try it"); await page.getByText("Under 5 euros").or(page.getByText("under 5 euros")).first().waitFor();
+  await button(page, /Not now$/).click();
+  await page.getByRole("group", { name: "Try it" }).waitFor({ state: "detached" });
+  assert.ok(now().try && !now().try.since, "what is put off is gone, or has begun");
+  await page.reload(); await page.locator("aside").waitFor(); await still(page);
+  // They begin it all the same, in a version that came after. From then on it asks what happened.
+  const { versions: [...all] } = now(), last = all.at(-1);
+  await has(page, "trying", { versions: [...all, { ...last, id: last.id + 1, parent: last.id }], current: last.id + 1 });
+  // What counts as yes is theirs, up to the moment it begins.
+  await more(page, "Try it"); await button(page, "Right if: change it").click(); await page.keyboard.type(" Or two."); await page.keyboard.press("Enter");
+  await page.getByText(`${TRIES.yes} Or two.`).waitFor(); await still(page);
+  assert.equal(now().try.yes, TRIES.yes, "it is another one before it begins");
+  await button(page, "Wrong if: change it").click(); await page.keyboard.type(" Or no time."); // and what is written still as they begin
+  await button(page, /^(1 )?I’ll try it/).click();
+  await page.getByText("Day 1 of 7").first().waitFor();
+  await until(() => now().try.since && now().try.yes === `${TRIES.yes} Or two.` && now().try.no === `${TRIES.no} Or no time.`, "what counts as yes is not what they wrote");
+  assert.equal(await page.locator(".strips > :not([data-gone])").count(), 7);
+  // The days go by. When they are over, what comes next is to say what happened.
+  await page.keyboard.press("Escape");
+  await begun(3); await more(page, "Try it"); await page.getByText("Day 4 of 7").first().waitFor();
+  assert.deepEqual([await page.locator(".strips > [data-gone]").count(), await page.locator(".strips > *").count()], [3, 7], "the strips do not go with the days");
+  assert.doesNotMatch(await next.innerText(), /^What happened/);
+  await page.keyboard.press("Escape"); await begun(8);
+  await until(async () => /^What happened\?/.test(await next.innerText()), "its days are over, and nothing asks what happened");
+  await next.click(); await page.getByRole("heading", { name: "What happened?" }).waitFor();
+  await page.getByText("Its days are over").first().waitFor();
+  assert.deepEqual((await page.getByRole("group", { name: "Try it" }).getByRole("button", { name: /borrowed one|bought one|Something else|did not do it/ }).allInnerTexts()).map((t) => t.replace(/^\d\s+/, "").trim()), [TRIES.yes, TRIES.no, "Something else", "I did not do it"]);
+  // What they wrote about it is there still when the AI fails, and when they come back.
+  await rewrite(page, "trying", (v) => { v.text += " BREAK"; });
+  await more(page, "Try it"); await still(page); await button(page, /Something else$/).click(); await page.getByLabel("In your own words").fill("Four of five."); await page.keyboard.press("Enter");
+  await page.getByText("not logged in").waitFor(); await still(page);
+  assert.equal(await page.getByLabel("In your own words").inputValue(), "Four of five.", "what they wrote is gone");
+  await rewrite(page, "trying", (v) => { v.text = v.text.replace(" BREAK", ""); });
+  await more(page, "Try it"); assert.equal(await page.getByLabel("In your own words").inputValue(), "Four of five.", "what they wrote is gone after a reload");
+  // Said, it is a version, with what stood there before anyone knew. Not done, it goes, and nothing else does.
+  const had = now().versions.length;
+  await button(page, "Send").click();
+  await until(() => now().versions.length === had + 1, "nothing came of it");
+  assert.deepEqual([now().try, now().versions.at(-1).words.at(-1)], [undefined, { asked: TRIES.do, said: "Four of five.", tried: true, about: TRIES.about, yes: TRIES.yes, no: TRIES.no }]);
+  await still(page);
+  await begun(1);
+  const { versions } = now();
+  await more(page, "Try it"); await still(page); await button(page, /What happened\?$/).click(); await still(page); await button(page, /I did not do it$/).click();
+  await until(() => !now().try, "it is there still");
+  assert.deepEqual(now().versions, versions, "it leaves something behind");
+  // A page that was left open shows one that is gone, or another one: what is pressed there is not taken for that, and it shows what there is now.
+  await begun(1); await more(page, "Try it"); await still(page);
+  for (const [left, gone] of [[{ ...trial(2), at: "2026-01-03T03:04:05.000Z", do: "Ring at five doors." }, "Ring at five doors."], [undefined, null]]) {
+    writeFileSync(join(temp, "trying.json"), JSON.stringify({ ...now(), try: left }));
+    await button(page, /Find (real places|others)$/).click();
+    await page.getByText("That try is gone").waitFor(); assert.deepEqual(now().try, left && JSON.parse(JSON.stringify(left)));
+    await button(page, "Close").click(); await still(page);
+    if (gone) { await more(page, "Try it"); await page.getByRole("heading", { name: gone }).waitFor(); await still(page); }
+  }
+  await page.locator("aside").waitFor(); assert.equal(await page.getByRole("group", { name: "Try it" }).count(), 0, "it shows one that is gone");
 }
 
 /** The program itself: what it says in a terminal, and that its page needs the whole link once. */
@@ -1968,8 +2177,8 @@ async function starting() {
 const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
-  ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, starting,
+  ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "real", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, trying, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

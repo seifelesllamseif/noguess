@@ -1,7 +1,7 @@
 //! What an idea is here: versions that grow out of each other. Nothing in it is a score. It is kept as the JSON it is saved as, so what
 //! a newer noguess wrote into one is still there once this one changed it.
 use crate::helpers::{flat, list, now, push, text, words};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// The parts of an idea in their order, and what each is called: in ui/idea.ts too.
 pub const PARTS: [(&str, &str); 6] = [
@@ -38,6 +38,7 @@ pub const MAPPED: &str = "What does its nomiss map say?";
 const RIGHT: &str = "Is this right?";
 
 /// The person says a guess is right, or that it is a guess after all: what they said with a press they can take back, words of their own not.
+/// Who else calls it right goes on doing so.
 pub fn confirm(v: &mut Value, n: usize, said: &str, right: bool) -> Result<(), String> {
     let press = json!({ "asked": RIGHT, "said": said });
     let pressed = |w: &Value| w["asked"] == RIGHT && w["said"] == said;
@@ -46,22 +47,28 @@ pub fn confirm(v: &mut Value, n: usize, said: &str, right: bool) -> Result<(), S
     let point = point.and_then(Value::as_object_mut).ok_or("That line changed meanwhile")?;
     point.insert("basis".into(), if right { "said" } else { "guess" }.into());
     point.shift_remove("by");
-    if right { push(&mut v["words"], press) } else if let Some(all) = v["words"].as_array_mut() { all.retain(|w| !pressed(w)) }
+    if right { push(&mut v["words"], press) } else if let Some(all) = v["words"].as_array_mut() { all.retain(|w| *w != press) }
     Ok(())
 }
 
-/// The guesses others call right are known from them now, and what they said of those is done with.
+/// The guesses others call right are known from them now, and what they said of those is done with. Each who says so is kept, not only the first.
 pub fn agree(idea: &mut Value, id: i64) -> Result<(), String> {
     let (left, right): (Vec<Value>, Vec<Value>) = list(&idea["heard"]).iter().cloned().partition(|h| !text(&h["said"]).is_empty());
     let v = version_mut(idea, id)?;
     for h in right {
+        if agrees(v, text(&h["by"]), &h["about"]) { continue }
         let mut all = v.pointer_mut("/sheet/points").and_then(Value::as_array_mut).into_iter().flatten();
-        let Some(point) = all.find(|p| p["basis"] == "guess" && p["text"] == h["about"]) else { continue };
-        (point["basis"], point["by"]) = ("said".into(), h["by"].clone());
+        let Some(point) = all.find(|p| p["text"] == h["about"]) else { continue };
+        if point["basis"] == "guess" { (point["basis"], point["by"]) = ("said".into(), h["by"].clone()) }
         push(&mut v["words"], json!({ "asked": RIGHT, "said": h["about"], "by": h["by"] }));
     }
     idea["heard"] = left.into();
     Ok(())
+}
+
+/// Whether someone who was shown the idea called a line of it right, as far as that was taken in.
+pub fn agrees(v: &Value, who: &str, line: &Value) -> bool {
+    list(&v["words"]).iter().any(|w| w["asked"] == RIGHT && w["said"] == *line && w["by"] == who)
 }
 
 /// A version and those it grew out of, back to the first.
@@ -73,6 +80,10 @@ pub fn roots<'a>(idea: &'a Value, v: &'a Value) -> Vec<&'a Value> {
 /// The research a version stands on: its own, or that of the nearest version it grew out of.
 pub fn research<'a>(idea: &'a Value, v: &'a Value) -> Option<&'a Value> {
     roots(idea, v).into_iter().map(|x| &x["research"]).find(|r| r.is_object())
+}
+/// Its numbers, in the same way.
+pub fn numbers<'a>(idea: &'a Value, v: &'a Value) -> Option<&'a Value> {
+    roots(idea, v).into_iter().map(|x| &x["numbers"]).find(|n| n.is_object())
 }
 
 /// What one version says that another does not: what is new in it, what was a guess and is known now, and what is gone.
@@ -139,7 +150,7 @@ type Of<'a> = Option<(&'static str, &'a str)>;
 /// find is a guess beside its link, and all else is a guess.
 pub fn settle(raw: &Value, said: &[Value], found: Option<&Value>) -> Value {
     let said: Vec<(String, Of)> = said.iter().map(|w| {
-        let of = if let Some(by) = w["by"].as_str().filter(|by| !by.is_empty()) { Some(("by", by)) } else if w["asked"] == MAPPED { Some(("from", "map")) } else { None };
+        let of = if let Some(by) = w["by"].as_str().filter(|by| !by.is_empty()) { Some(("by", by)) } else if w["asked"] == MAPPED { Some(("from", "map")) } else if w["tried"] == true { Some(("from", "try")) } else { None };
         (format!(" {} ", words(text(&w["said"]))), of)
     }).collect();
     let finds: Vec<&Value> = found.into_iter().flat_map(finds).map(|(_, f)| f).collect();
@@ -162,6 +173,152 @@ pub fn settle(raw: &Value, said: &[Value], found: Option<&Value>) -> Value {
         Some(point)
     }).collect();
     json!({ "points": points, "next": list(&raw["next"]).iter().map(text).filter(|n| !n.is_empty()).take(3).collect::<Vec<_>>() })
+}
+
+/// The numbers of a sum, line by line.
+pub fn each(sum: &Value) -> impl Iterator<Item = &Value> {
+    list(&sum["lines"]).iter().flat_map(|row| list(&row["of"]))
+}
+pub fn each_mut(sum: &mut Value) -> impl Iterator<Item = &mut Value> {
+    sum["lines"].as_array_mut().into_iter().flatten().filter_map(|row| row["of"].as_array_mut()).flatten()
+}
+
+fn ends(n: &Value) -> Option<(f64, f64)> {
+    let (a, b, most) = (n["low"].as_f64()?, n["high"].as_f64()?, if n["percent"] == true { 100.0 } else { 1e12 });
+    let (low, high) = (a.min(b), a.max(b));
+    (low >= 0.0 && high > 0.0 && high <= most).then_some((low, high))
+}
+
+/// A number in digits, as serde_json writes it: the way of Rust's own library would come along for this alone, all 12 KB of it.
+fn digits(n: f64) -> String {
+    json!(n).to_string().trim_end_matches(".0").into()
+}
+
+/// A number as it is said: 8 to 16 repairs on one Saturday, 25% of them.
+pub fn amount(n: &Value) -> String {
+    let (low, high) = ends(n).unwrap_or_default();
+    format!("{}{}{} {}", digits(low), if low == high { String::new() } else { format!(" to {}", digits(high)) }, if n["percent"] == true { "%" } else { "" }, text(&n["name"])).trim().into()
+}
+
+/// One to twelve in letters, as `words` has them and a language each: who writes a small number writes it so. Left out is what means something else too.
+const SPELT: &str = "one two three four five six seven eight nine ten eleven twelve
+    eins zwei drei vier funf sechs sieben acht neun zehn elf zwolf
+    - deux trois quatre cinq six sept huit neuf dix onze douze
+    uno dos tres cuatro cinco seis siete ocho nueve diez - doce
+    واحد اثنان ثلاثه اربعه خمسه سته سبعه ثمانيه تسعه عشره - -
+    واحده اثنين ثلاث اربع خمس ست سبع ثماني تسع عشر - -";
+
+/// Whether some words have a number in them, however they write it: 1.200, 1,200, 1 200 and ١٢٠٠ are the same, and so are 1,200,000 and 1.2 million.
+/// But 90 days are not 0.9 of anything. What is written in a way that is not known here is not there.
+fn has(quote: &str, n: f64) -> bool {
+    if words(quote).split(' ').any(|word| SPELT.split_whitespace().position(|is| is == word).is_some_and(|at| (at % 12 + 1) as f64 == n)) { return true }
+    let digit = |c: char| c.to_digit(10).or(('٠'..='٩').position(|d| d == c).or(('۰'..='۹').position(|d| d == c)).map(|d| d as u32)).and_then(|d| char::from_digit(d, 10));
+    let quote: String = quote.chars().map(|c| digit(c).unwrap_or(c)).collect();
+    re!(r"\d+(?:[.,'’٬٫]\d+|[ \u{a0}\u{2009}\u{202f}]\d{3}\b)*").find_iter(&quote).any(|at| {
+        let all: Vec<&str> = at.as_str().split(|c: char| !c.is_ascii_digit()).collect();
+        // Three digits behind a sign are thousands, but for those of 0.125.
+        let after = all.last().filter(|last| all.len() > 1 && (last.len() != 3 || all[0] == "0")).map_or(0, |last| last.len());
+        let is = all.concat().bytes().fold(0.0, |is, d| is * 10.0 + f64::from(d - b'0')) / 10f64.powi(after as i32);
+        let word: String = quote[at.end()..].trim_start().chars().take_while(|c| c.is_alphabetic()).collect();
+        let times = match word.to_lowercase().as_str() {
+            "k" | "thousand" | "tsd" | "tausend" | "mille" | "mil" | "ألف" | "آلاف" => 1e3,
+            "m" | "mn" | "mio" | "million" | "millions" | "millionen" | "millones" | "مليون" | "ملايين" => 1e6,
+            "bn" | "mrd" | "billion" | "billions" | "milliarden" | "milliards" | "مليار" => 1e9,
+            _ => 1.0,
+        };
+        n > 0.0 && [is, is * times].iter().any(|is| (is - n).abs() <= n * 1e-9)
+    })
+}
+
+/// What a page says of a number, and which page that is.
+const PAGE: [&str; 4] = ["url", "date", "quote", "says"];
+
+/// Gives a number what a page shows of it. It is that page's own only when its words have both ends in them. With one of them it is as much as
+/// was made of that, and a guess like the other end. With none it stays as it was, as one does that the person set. The page stands beside it
+/// in any case.
+pub fn show(n: &mut Value, f: &Value) {
+    for key in &PAGE[..3] { if !f[key].is_null() { n[key] = f[key].clone() } }
+    n["says"] = f["text"].clone();
+    let Some((low, high)) = ends(if f["low"].is_null() { n } else { f }) else { return };
+    let there = |end| f["unknown"] != true && n["own"] != true && has(text(&f["quote"]), end);
+    let (is, was) = (there(low), there(high));
+    if is || was { (n["low"], n["high"]) = (json!(low), json!(high)) }
+    if is && was { n["basis"] = "found".into() }
+}
+
+/// The idea as a sum: lines of numbers that are multiplied, which come in or go out. What it comes to nobody says here: the page works it out.
+/// A number is said when the words it gives are the person's and have it in them, and found as `show` has it. One that is known already gives way
+/// to none that is known less, and what a page said of it stays beside it. What they set stays, unless they said another one since. An error
+/// where there is nothing to count, more than one can look over, or what they set is left out.
+pub fn count(raw: &Value, v: &Value, found: Option<&Value>, had: Option<&Value>) -> Result<Value, String> {
+    let is = |a: &Value, b: &Value| words(text(a)) == words(text(b));
+    let sure = |n: &Value| ["guess", "found", "said"].iter().position(|basis| n["basis"] == *basis);
+    let said: Vec<&Value> = list(&v["words"]).iter().filter(|w| w["by"].is_null()).collect();
+    let theirs: Vec<String> = said.iter().map(|w| format!(" {} ", words(&format!("{} {}", text(&w["said"]), if w["counted"] == true { text(&w["asked"]) } else { "" })))).collect();
+    let finds: Vec<&Value> = found.into_iter().flat_map(finds).map(|(_, f)| f).collect();
+    let number = |n: &Value| -> Option<Value> {
+        let ((low, high), name, quote) = (ends(n)?, flat(text(&n["name"])), flat(text(&n["quote"])));
+        let mut one = json!({ "low": low, "high": high, "name": name, "basis": "guess", "how": text(&n["how"]) });
+        if n["percent"] == true { one["percent"] = true.into() }
+        let was = had.into_iter().flat_map(each).find(|was| is(&was["name"], &n["name"]));
+        let (own, set) = (was.filter(|was| was["own"] == true), said.iter().rposition(|w| w["counted"] == true && is(&w["asked"], &n["name"])));
+        let says = theirs.iter().rposition(|says| !words(&quote).is_empty() && says.contains(&format!(" {} ", words(&quote))));
+        if says > set && (own.is_none() || set.is_some()) && has(&quote, low) && has(&quote, high) {
+            (one["basis"], one["quote"]) = ("said".into(), quote.into());
+        } else if let Some(own) = own {
+            one = own.clone();
+        } else if let Some(f) = nth(&n["find"]).and_then(|n| finds.get(n)) { show(&mut one, f) }
+        if let Some(was) = was {
+            if sure(was) > sure(&one) { one = was.clone() }
+            else if one["basis"] == "guess" && one["url"].is_null() { for key in PAGE { if !was[key].is_null() { one[key] = was[key].clone() } } }
+        }
+        (!name.is_empty()).then_some(one)
+    };
+    let sum = || {
+        // The same name is the same number, wherever it stands: the one that is known, where one of them is.
+        let mut all: Vec<Value> = vec![];
+        for n in each(raw) {
+            let one = number(n)?;
+            match all.iter_mut().find(|had| is(&had["name"], &one["name"])) { None => all.push(one), Some(had) => if sure(&one) > sure(had) { *had = one } }
+        }
+        let lines: Vec<Value> = list(&raw["lines"]).iter().map(|row| {
+            let (name, of) = (text(&row["name"]), list(&row["of"]).iter().filter_map(|n| all.iter().find(|one| is(&one["name"], &n["name"]))).collect::<Vec<_>>());
+            if name.is_empty() || !(1..=5).contains(&of.len()) || (1..of.len()).any(|n| of[..n].contains(&of[n])) { return None }
+            let mut line = json!({ "name": name, "of": of });
+            if row["out"] == true { line["out"] = true.into() }
+            Some(line)
+        }).collect::<Option<_>>()?;
+        let title = text(&raw["title"]);
+        (!title.is_empty() && lines.len() <= 4 && lines.iter().any(|row| row["out"].is_null())).then(|| json!({ "title": title, "unit": text(&raw["unit"]), "at": now(), "lines": lines }))
+    };
+    let sum = sum().ok_or("There was nothing to count")?;
+    match each(&v["numbers"]).find(|set| set["own"] == true && !each(&sum).any(|n| is(&n["name"], &set["name"]))) {
+        Some(set) => Err(format!("It left out what you set: {}", amount(set))),
+        None => Ok(sum),
+    }
+}
+
+/// The person says how much a number is, wherever it stands in the sum, and those are words of theirs from then on. Where both ends are the
+/// same they know it, else it is a guess still, and their own.
+pub fn say(v: &mut Value, mut sum: Value, name: &str, low: &Value, high: &Value) -> Result<(), String> {
+    let mut there = false;
+    for n in each_mut(&mut sum).filter(|n| n["name"] == name) {
+        let was = ends(n);
+        (n["low"], n["high"]) = (low.clone(), high.clone());
+        let (low, high) = ends(n).ok_or("That number does not fit")?;
+        // As much as before says nothing new, and it keeps its page. But one number that was a guess is known now.
+        if was == Some((low, high)) && (low != high || n["basis"] != "guess") { return Ok(()) }
+        (n["low"], n["high"], n["basis"]) = (json!(low), json!(high), if low == high { "said" } else { "guess" }.into());
+        // Their words said another one. What a page says stays beside it.
+        if let Some(n) = n.as_object_mut().filter(|n| !n.contains_key("url")) { n.shift_remove("quote"); }
+        n["own"] = true.into();
+        there = true;
+    }
+    if !there { return Err("That number changed meanwhile".into()) }
+    if let Some(all) = v["words"].as_array_mut() { all.retain(|w| w["counted"] != true || w["asked"] != name) }
+    push(&mut v["words"], json!({ "asked": name, "said": amount(&json!({ "low": low, "high": high })), "counted": true }));
+    v["numbers"] = sum;
+    Ok(())
 }
 
 /// What the news does not touch stays as it was, word for word and with its source: a model says only what is new, what that takes the place
@@ -278,6 +435,73 @@ mod tests {
     }
 
     #[test]
+    fn a_number_is_in_some_words_however_they_write_it() {
+        for (quote, n) in [("on 4 Saturdays", 4.0), ("4", 4.0), ("it costs 1.200 euros", 1200.0), ("EGP 1,200", 1200.0), ("بسعر ١٢٠٠ جنيه", 1200.0), ("۱۲ روز", 12.0), ("12.5%", 12.5), ("1.2 million people", 1_200_000.0), ("30k a year", 30000.0), ("٣ آلاف جنيه", 3000.0), ("5 m wide", 5.0), ("1.234.567,5 €", 1_234_567.5), ("0.125 l", 0.125), ("CHF 1’200", 1200.0), ("half to 3/4", 4.0), ("1 200 zł", 1200.0), ("three to five", 3.0), ("Zwölf von ihnen", 12.0), ("ثلاثة أيام", 3.0), ("deux ou trois", 3.0), ("de 10\u{202f}000 à 15 000,50 €", 10_000.0), ("de 10\u{202f}000 à 15 000,50 €", 15_000.5), ("4 to 7 a day", 4.0)] { assert!(has(quote, n), "{quote}") }
+        for (quote, n) in [("14 Saturdays", 4.0), ("in 2024", 4.0), ("three to five", 4.0), ("once a week", 11.0), ("un étudiant", 1.0), ("", 1.0), ("0", 0.0), ("the last 90 days", 0.9), ("90 days", 900.0), ("30 euros an hour", 3.0), ("1,200", 1.2), ("12.5%", 125.0), ("3 people", 3000.0), ("1 200 zł", 200.0), ("1 200 zł", 1.0)] { assert!(!has(quote, n), "{quote} {n}") }
+    }
+
+    #[test]
+    fn a_number_is_a_pages_own_only_where_both_its_ends_are_there() {
+        let of = |quote: &str, low: f64, high: f64, unknown: bool| {
+            let mut n = json!({ "low": 15.0, "high": 40.0, "basis": "guess" });
+            show(&mut n, &json!({ "url": "https://a.example/", "quote": quote, "text": "t", "low": low, "high": high, "unknown": unknown }));
+            assert_eq!((&n["url"], &n["says"]), (&json!("https://a.example/"), &json!("t")), "the page stands beside it in any case");
+            (n["low"].as_f64().unwrap(), n["high"].as_f64().unwrap(), text(&n["basis"]).to_string())
+        };
+        assert_eq!(of("one does 4 to 7 cars a day", 4.0, 7.0, false), (4.0, 7.0, "found".into()));
+        assert_eq!(of("63% could imagine it", 20.0, 63.0, false), (20.0, 63.0, "guess".into()), "the other end is nobody's but the model's");
+        assert_eq!(of("many of them do", 20.0, 30.0, false), (15.0, 40.0, "guess".into()));
+        assert_eq!(of("nobody knows whether it is 4 to 7", 4.0, 7.0, true), (15.0, 40.0, "guess".into()));
+    }
+
+    #[test]
+    fn a_number_is_known_only_where_their_words_have_it() {
+        let v = json!({ "words": [{ "said": "the two of us with a van help students every saturday, 30 euro an hour" }, { "said": "I pay 7 a month", "by": "Lena" }] });
+        let of = |n: f64, quote: &str| count(&json!({ "title": "A month", "lines": [{ "name": "In", "of": [{ "low": n, "high": n, "name": "x", "quote": quote }] }] }), &v, None, None).unwrap()["lines"][0]["of"][0]["basis"].take();
+        assert_eq!([of(2.0, "two of us"), of(30.0, "30 euro an hour")], ["said", "said"]);
+        for (n, quote) in [(9.0, "students"), (4.0, "every saturday"), (1200.0, "with a van"), (3.0, "30 euro an hour"), (2.0, "three of us"), (7.0, "I pay 7 a month"), (2.0, "")] { assert_eq!(of(n, quote), "guess", "{quote}") }
+    }
+
+    #[test]
+    fn one_name_is_one_number_and_what_they_set_stays_unless_they_said_another_since() {
+        let n = |low: f64, high: f64, name: &str, quote: &str| json!({ "low": low, "high": high, "name": name, "quote": quote, "how": "Ask" });
+        let sum = |lines: &[&[Value]]| json!({ "title": "A month", "lines": lines.iter().map(|of| json!({ "name": "In", "of": of })).collect::<Vec<_>>() });
+        let ends = |sum: &Value| each(sum).map(|n| format!("{} {}", amount(n), text(&n["basis"]))).collect::<Vec<_>>();
+        let (nothing, said) = (json!({}), json!({ "words": [{ "said": "3 euros each" }] }));
+        let two = count(&sum(&[&[n(10.0, 30.0, "repairs", "")], &[n(5.0, 8.0, "Repairs", ""), n(3.0, 3.0, "euros each", "3 euros")], &[n(9.0, 9.0, "euros each", "")]]), &said, None, None).unwrap();
+        assert_eq!(ends(&two), ["10 to 30 repairs guess", "10 to 30 repairs guess", "3 euros each said", "3 euros each said"]);
+        assert_eq!(count(&sum(&[&[n(1.0, 2.0, "repairs", ""), n(5.0, 8.0, "repairs", "")]]), &nothing, None, None).unwrap_err(), "There was nothing to count", "it is not multiplied with itself");
+
+        // They set one, and what they had said before is older than that. So is what any page says.
+        let mut v = said.clone();
+        say(&mut v, two, "euros each", &json!(8), &json!(8)).unwrap();
+        let had = v["numbers"].clone();
+        let page = json!({ "answers": [{ "text": "5 euros", "url": "https://a.example/", "quote": "5 euros each", "low": 5, "high": 5 }] });
+        let again = |v: &Value, quote: &str, low: f64| count(&sum(&[&[json!({ "low": low, "high": low, "name": "euros each", "quote": quote, "find": 1 })]]), v, Some(&page), Some(&had)).map(|sum| ends(&sum)[0].clone());
+        for quote in ["3 euros", "each", "8 euros each", ""] { assert_eq!(again(&v, quote, if quote == "3 euros" { 3.0 } else { 5.0 }).unwrap(), "8 euros each said", "{quote}") }
+        // In the next version they say another one, or nothing of it.
+        let mut next = json!({ "words": v["words"] });
+        assert_eq!(again(&next, "3 euros", 3.0).unwrap(), "8 euros each said");
+        push(&mut next["words"], json!({ "said": "I raise it to 12 euros" }));
+        assert_eq!(again(&next, "12 euros", 12.0).unwrap(), "12 euros each said");
+        // Set in the version before once this one was there.
+        assert_eq!(again(&said, "3 euros", 3.0).unwrap(), "8 euros each said");
+        // In the same one a sum without it does not take its place.
+        assert_eq!(count(&sum(&[&[n(1.0, 2.0, "euros for one", "")]]), &v, None, Some(&had)).unwrap_err(), "It left out what you set: 8 euros each");
+        assert!(count(&sum(&[&[n(1.0, 2.0, "euros for one", "")]]), &next, None, Some(&had)).is_ok());
+    }
+
+    #[test]
+    fn a_sum_is_one_that_can_be_worked_out_or_none() {
+        let row = |of: Value| json!({ "name": "In", "of": of });
+        let one = json!({ "low": 1, "high": 2, "name": "people" });
+        let sum = |lines: Value| count(&json!({ "title": "A month", "lines": lines }), &Value::Null, None, None).ok();
+        assert!(sum(json!([row(json!([one]))])).is_some());
+        for (what, lines) in [("no line", json!([])), ("nothing comes in", json!([{ "name": "Out", "out": true, "of": [one] }])), ("five lines", json!(vec![row(json!([one])); 5])), ("a line with nothing in it", json!([row(json!([]))])),
+            ("a number that is none", json!([row(json!([one, { "low": "2", "high": 3, "name": "x" }]))])), ("more than all of them", json!([row(json!([{ "low": 50, "high": 120, "percent": true, "name": "of them" }]))]))] { assert_eq!(sum(lines), None, "{what}") }
+    }
+
+    #[test]
     fn what_is_not_a_point_is_left_out() {
         assert_eq!(settle(&json!({ "points": [null, { "part": "score", "text": "9/10" }, { "part": "who", "text": " " }], "next": "x" }), &[], None), json!({ "points": [], "next": [] }));
         assert_eq!(settle(&Value::Null, &[], None), json!({ "points": [], "next": [] }));
@@ -299,7 +523,7 @@ mod tests {
         let now = |raw: Value| { let said = [json!({ "said": "for nurses, not students" })]; rework(&before, &raw, &said, &said, Some(&found()), true)["points"].take() };
         assert_eq!(now(json!({ "points": [] })), json!(before));
         assert_eq!(now(json!({ "points": [{ "replaces": 1, "part": "who", "text": "Nurses", "quote": "for nurses" }, { "replaces": null, "part": "why", "text": "It is cheap", "basis": "said" }], "gone": [3, 99, 0, "x"] })),
-            json!([{ "part": "who", "text": "Nurses", "basis": "said", "quote": "for nurses" }, before[1], before[3], { "part": "why", "text": "It is cheap", "basis": "guess" }]));
+            json!([json!({ "part": "who", "text": "Nurses", "basis": "said", "quote": "for nurses" }), before[1], before[3], json!({ "part": "why", "text": "It is cheap", "basis": "guess" })]));
         let again = now(json!({ "points": [{ "part": "who", "text": "students.", "basis": "guess" }, { "part": "risk", "find": 1 }, { "replaces": 4, "part": "nothing", "text": "x" }] }));
         assert_eq!((list(&again).len(), &again[0], &again[2]["basis"], &again[3]), (4, &before[0], &json!("found"), &before[3]), "said again it is no less known, and what is no point takes nobody's place");
         assert_eq!(points(&json!({ "sheet": rework(&[], &json!({ "points": [{ "part": "who", "text": "Nurses", "basis": "guess" }] }), &[], &[], None, true) })).len(), 1);

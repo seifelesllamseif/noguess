@@ -44,6 +44,10 @@ grows out of the one before, and you can go back to any of them and turn another
 found when the page behind its link says so: noguess opens it and looks. All else is a guess:
 call it right, put it right, or leave it one. "I don't know" is an answer too.
 
+**No score, but ways to find out.** A score would be one more guess. noguess makes a sum of the
+idea instead, and you pull its numbers to see which of them it hangs on. And it finds the smallest
+thing to try out there, with what would show you are wrong written down before you begin.
+
 **The flower shows how much is known.** Its six petals are the problem, who it is for, what it
 is, what they use today, why they would switch and what must be true: an outline while they
 are guesses, full once they are known. Nod, the cat under it, shows what the AI is doing, and does
@@ -60,8 +64,8 @@ not mind being poked.
 
 - **One small program.** Under 0.8 MB to download, about 1 MB on disk with its page in it, and
   2 MB of memory while it runs. It needs no runtime and no packages.
-- **Small answers.** An answer reads about 2,000 tokens, writes about 500 and takes about
-  five seconds. A web search is the large one: about 190,000 tokens and 40 seconds.
+- **Small answers.** An answer reads about 2,000 tokens, writes about 1,000 and takes about
+  eight seconds. A web search is the large one: about 250,000 tokens and a minute.
   [What it uses, measured](docs/usage.md#what-it-uses).
 - **Claude cannot reach your files.** noguess runs the Claude Code you have, through your own
   login, with web search or no tools at all and none of your settings.
@@ -83,8 +87,9 @@ not mind being poked.
    ```
 
 3. **Write your idea** and press Enter. It sorts what you said from what is still a guess.
-   Then press Space for whatever comes next: a guess to check, a question, a web search. Or turn
-   on **Auto**, and the AI goes on by itself and asks only what you alone know.
+   Then press Space for whatever comes next: a guess to check, a question, a web search,
+   something to try. Or turn on **Auto**, and the AI goes on by itself and asks only what you
+   alone know.
 
 <details>
 <summary><strong>Want your AI to do the install?</strong></summary>

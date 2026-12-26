@@ -1,7 +1,7 @@
 //! Whether a newer noguess is out, what changed in it, and putting it in the place of this one, the way this one came here.
 use crate::helpers::{held, tell};
 use crate::run::{NEVER, find, run};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::cmp::Ordering;
 use std::env::{current_exe, temp_dir};
 use std::os::unix::process::CommandExt;

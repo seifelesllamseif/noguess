@@ -20,7 +20,7 @@ test("an idea that was read before languages were asked for shows its own by its
 
 test("Arabic has all that stands around an idea, and an idea needs nothing said in its own language", () => {
   const arabic = idea({ name: "الجوارب" }, v(1, "الجوارب تضيع", { title: "First thought", sheet })), say = into(arabic, "ar");
-  for (const label of [...Object.values(PARTS), ...LABELS]) assert.match(say(label), /^[\p{Script=Arabic}\p{M}\s،]+$/u, label);
+  for (const label of [...Object.values(PARTS), ...LABELS]) assert.match(say(label), /^[\p{Script=Arabic}\p{M}\s\d،]+$/u, label);
   assert.deepEqual(missing(arabic, "ar", arabic.versions[0]), { seen: [], rest: [] });
   const english = idea({}, v(1, "Socks vanish", { sheet }));
   assert.deepEqual(missing(english, "en", english.versions[0]), { seen: [], rest: [] });
@@ -37,4 +37,7 @@ test("only what was never said in a language is asked for, what one sees first",
   assert.deepEqual(missing(is, "de", one).seen.slice(0, LABELS.length), LABELS, "what stands around it is asked for with it, once");
   const against = [{ text: "Few pay", url: "https://a.example" }, { q: "Is it allowed?", text: "Not here", url: "https://b.example" }];
   assert.deepEqual(missing(is, "fr", { ...one, research: { at: "", others: [], support: [], against, gap: "", answers: [] } }).rest, ["Who pays?", "Is it allowed?", "Few pay", "Not here"], "an answer that speaks against it has its question");
+  const tried = { asked: "Ask five people", said: "Two did", tried: true as const, about: "It is free", yes: "Three do", no: "None does" }, n = (name: string) => ({ low: 1, high: 2, name, basis: "guess" as const, how: "Ask them" });
+  const lines = missing({ ...is, try: { at: "", since: "2026-01-01", days: 7, who: [], do: "Ring ten bells", costs: "", say: "Hello", yes: "One", no: "None", part: "why", about: "It is free" } }, "fr", { ...one, words: [tried, { said: "never said there" }], numbers: { title: "A month", unit: "€", at: "", lines: [{ name: "Fees", of: [n("homes"), n("times")] }, { name: "Costs", out: true, of: [n("homes")] }] } }).rest;
+  assert.deepEqual(lines, ["Two did", "Three do", "None does", "A month", "Fees", "homes", "times", "Costs", "Ring ten bells", "Who pays?"], "what was tried and the numbers are said too, each once, and a sign of money is the same everywhere");
 });

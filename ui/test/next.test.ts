@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ASKED, FOUND, answers, asks, marks, says, skips, todo, type All } from "../src/next.ts";
-import type { Idea, Part, Point, Version } from "../src/idea.ts";
+import { ASKED, FOUND, TRY, answers, asks, dayOf, isOver, marks, says, skips, todo, type All } from "../src/next.ts";
+import type { Idea, Part, Point, Try, Version } from "../src/idea.ts";
 
 const point = (part: Part, text: string, basis: Point["basis"] = "guess"): Point => ({ part, text, basis });
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version => ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -58,7 +58,7 @@ test("the AI asks, searches, and then it is up to the person", () => {
   const used = { ...done, [FOUND]: { how: "right" as const } };
   assert.equal(does(of(asked, looked, v(3, 2, { sheet })), used), "ask");
   const again = v(3, 2, { sheet, questions: [{ q: "R", options: [] }] });
-  assert.equal(does(of(asked, looked, again, v(4, 3, { sheet })), used), "build", "it does not ask for ever");
+  assert.equal(does(of(asked, looked, again, v(4, 3, { sheet })), used), "try", "it does not ask for ever");
   const known = { ...sheet, points: sheet.points.concat(point("what", "a"), point("instead", "b"), point("why", "c")).map((p) => ({ ...p, basis: "said" as const })) };
   assert.equal(does(of(looked, v(3, 2, { sheet: known })), used), "build", "nothing is left to ask");
 });
@@ -68,7 +68,31 @@ test("what is to be looked up is looked for, but not again and again", () => {
   const two = v(2, 1, { sheet }), idea = { ...of(one, two), open };
   assert.equal(todo(idea, two, (v) => ({ ...done, ...(v === 1 && { [FOUND]: { how: "right" } }) })).does, "look");
   const three = v(3, 1, { sheet, research: found, questions: [{ q: "R", options: [] }] });
-  assert.equal(todo({ ...of(one, three, v(4, 3, { sheet })), open }, v(4, 3, { sheet }), () => ({ ...done, [FOUND]: { how: "right" } })).does, "build");
+  assert.equal(todo({ ...of(one, three, v(4, 3, { sheet })), open }, v(4, 3, { sheet }), () => ({ ...done, [FOUND]: { how: "right" } })).does, "try");
+});
+
+const attempt = (more: Partial<Try> = {}): Try => ({ at: "", part: "who", about: "A grandchild pays", do: "Ask five", days: 7, costs: "", say: "", yes: "3 of 5", no: "none", who: [], ...more }), ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString();
+
+test("what nobody can know from here is tried out before it is built, once, and only by who wants to", () => {
+  const done: All = { [WHO]: { how: "skip" }, [RISK]: { how: "skip" } }, asked = v(1, null, { sheet, research: nothing, questions: [{ q: "Q", options: [] }] }), again = v(2, 1, { sheet, questions: [{ q: "R", options: [] }] }), last = v(3, 2, { sheet });
+  const does = (more: Partial<Idea> = {}, step?: string, given: (v: number) => All = () => done, at = last) => todo({ ...of(asked, again, at), ...more }, at, given, step).does;
+  assert.equal(does(), "try");
+  assert.equal(does({ try: attempt() }), "shown", "it is there, and they have not seen it");
+  assert.equal(does({ try: attempt() }, TRY), "start");
+  assert.equal(does({ try: attempt() }, undefined, (id) => id === 2 ? { ...done, [TRY]: { how: "skip" } } : done), "build", "what was put off stays put off as the idea goes on");
+  assert.equal(does({ try: attempt({ since: ago(2) }) }), "build", "nobody has to wait for it");
+  assert.equal(does({ try: attempt({ since: ago(8) }) }), "tried", "its days are over");
+  assert.equal(does({ try: attempt({ since: ago(8) }) }, TRY), "build", "they went past it");
+  assert.equal(does({}, undefined, undefined, v(3, 2, { sheet, words: [{ asked: "Ask five", said: "Two of them", tried: true }] })), "build", "one was tried, and more is up to them");
+  assert.equal(does({}, undefined, () => ({}), v(3, 2, { sheet: { points: sheet.points.map((p) => ({ ...p, basis: "said" as const })), next: [] } })), "build", "there is no guess to settle");
+});
+
+test("a try is on its first day as it begins, and over once its days have passed", () => {
+  const since = "2026-03-01T10:00:00.000Z", at = (days: number) => Date.parse(since) + days * 864e5;
+  assert.deepEqual([0, 0.9, 1, 6.9, 7].map((d) => dayOf(attempt({ since }), at(d))), [1, 1, 2, 7, 8]);
+  assert.deepEqual([6.9, 7].map((d) => isOver(attempt({ since }), at(d))), [false, true]);
+  assert.ok(!isOver(attempt()) && !isOver(undefined), "it has not begun");
+  assert.equal(dayOf(attempt({ since }), at(-1)), 1, "a clock that was put right");
 });
 
 test("what was found waits until it was seen or worked in, whatever version that is", () => {

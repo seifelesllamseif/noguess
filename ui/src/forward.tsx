@@ -4,7 +4,7 @@ import { research } from "@/idea"
 import { Flower, LEAF } from "@/flower"
 import { mascot } from "@/mascot"
 import { still, swaps } from "@/motion"
-import { FOUND, WORK, says, skips } from "@/next"
+import { FOUND, isAsk, says, skips } from "@/next"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
 import { setPref, usePrefs } from "@/prefs"
@@ -31,7 +31,7 @@ export function Next() {
   // As it came up: the word on the button stays while one sees what was picked.
   const asked = useRef({ step, was: mine })
   if (asked.current.step !== step) asked.current = { step, was: mine }
-  const skip = !!step && step !== FOUND && step !== WORK && skips(asked.current.was, mine), busy = !to || !skip && waits(to, now)
+  const skip = isAsk(step) && skips(asked.current.was, mine), busy = !to || !skip && waits(to, now)
   const button = useRef<HTMLButtonElement>(null), what = JSON.stringify([idea?.id, v?.id, step, to]), label = busy ? "Working" : says(to, step, skip)
 
   const itself = auto && !busy && to.does !== "build" && goesOn(now), long = step === FOUND || fresh === v?.id ? LOOK : SOON
@@ -43,7 +43,7 @@ export function Next() {
     return () => clearTimeout(t)
   }, [itself, long, what])
   // While the person answers, the AI is not idle: it looks for what nobody looked for yet.
-  const looks = auto && !job && !!idea && !!v?.sheet && to?.does === "answer" && !!step && step !== FOUND && !research(idea, v)
+  const looks = auto && !job && !!idea && !!v?.sheet && to?.does === "answer" && isAsk(step) && !research(idea, v)
   useEffect(() => { if (looks) void run("look") }, [looks])
 
   // Who has never gone on yet, and has been here for a while without doing a thing, is shown once how that goes. Whoever only reads is left alone.
@@ -104,7 +104,7 @@ export function Next() {
     return () => { removeEventListener("keydown", key); removeEventListener("keyup", key); removeEventListener("pointerdown", other, true); removeEventListener("blur", other) }
   }, [])
   return (
-    <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && go()} className="relative w-50 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1">
+    <Button ref={button} disabled={busy} onClick={(e) => e.detail < 2 && go()} className="relative w-50 overflow-clip px-2 max-sm:w-auto max-sm:min-w-32 max-sm:flex-1 max-[18rem]:-order-1 max-[18rem]:min-w-0 max-[18rem]:basis-full max-[18rem]:px-0">
       <span aria-hidden className="holds" />
       {itself && <span key={what} aria-hidden style={{ animationDuration: `${long}ms` }} className="fills absolute inset-0 bg-primary-foreground/20" />}
       <span key={label} ref={swaps} className="relative flex items-center gap-2">

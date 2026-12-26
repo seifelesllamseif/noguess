@@ -1,6 +1,6 @@
 // An export speaks the languages the person picks. What it says around the idea is the same for every idea, so a language
 // is asked for that once; what it says of the idea is asked for as it changes.
-import { research, roots, type Idea, type Version } from "./idea.ts"
+import { counted, research, roots, type Idea, type Version } from "./idea.ts"
 
 /** What stands around an idea in an export, and how Arabic says it. */
 const ARABIC = {
@@ -29,6 +29,13 @@ const ARABIC = {
   "What nobody seems to do yet": "ما لا يبدو أن أحدًا يفعله بعد",
   "For it": "ما يؤيدها",
   "Against it": "ما يعارضها",
+  "What was tried": "ما جُرّب",
+  "Right if": "صحيح إذا",
+  "Wrong if": "خطأ إذا",
+  "The numbers": "الأرقام",
+  "1 to 2": "1 إلى 2",
+  "What is left": "ما يتبقى",
+  "Altogether": "المجموع",
   "Other directions": "اتجاهات أخرى",
   "How it got here": "كيف وصلت إلى هنا",
   "version": "النسخة",
@@ -76,10 +83,11 @@ export function into(idea: Idea, lang?: string): (line: string) => string {
  *  rest. With `base` it only says what changed between the two. */
 export function missing(idea: Idea, lang: string, v: Version, base?: Version | null): { seen: string[]; rest: string[] } {
   const had = words(idea, lang), web = research(idea, v), of = (x?: Version | null) => (x ? [x.text, x.title, ...(x.sheet?.points ?? []).map((p) => p.text)] : [])
-  const lack = (all: string[]) => [...new Set(all)].filter((line) => line && !Object.hasOwn(had, line))
+  const lack = (all: string[]) => [...new Set(all)].filter((line) => /\p{L}/u.test(line) && !Object.hasOwn(had, line)), sum = counted(idea, v)?.numbers
   const seen = lack([...(lang === "en" ? [] : LABELS), ...(lang === own(idea) ? [] : [idea.name, ...of(v), ...of(base)].filter((line) => !LABELS.includes(line)))])
   const rest = lang === own(idea) || base ? [] : [
-    ...roots(idea, v).map((x) => x.title), ...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q), ...(v.directions ?? []).flatMap((d) => [d.title, d.text, d.cost]),
+    ...roots(idea, v).map((x) => x.title), ...v.words.filter((w) => w.tried).flatMap((w) => [w.asked!, w.said, w.yes!, w.no!]), ...(sum ? [sum.title, sum.unit, ...sum.lines.flatMap((row) => [row.name, ...row.of.map((n) => n.name)])] : []),
+    ...(idea.try?.since ? [idea.try.do] : []), ...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q), ...(v.directions ?? []).flatMap((d) => [d.title, d.text, d.cost]),
     ...(web ? [...[...web.answers, ...web.against].flatMap((f) => f.q ?? []), ...[...web.answers, ...web.others, ...web.support, ...web.against].map((f) => f.text), web.gap] : []),
   ].filter((line) => !LABELS.includes(line))
   return { seen, rest: lack(rest).filter((line) => !seen.includes(line)) }

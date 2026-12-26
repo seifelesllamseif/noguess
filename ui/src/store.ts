@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react"
 import { version, type Around, type Idea, type Live, type Part, type Project, type Row, type Spot, type State, type Version, type Visit } from "@/idea"
-import { ASKED, FOUND, WORK, answers, finds, isAI, news, todo, type All, type Given, type Todo } from "@/next"
+import { ASKED, FOUND, SUM, TRY, WORK, answers, finds, isAI, isAsk, isOver, news, todo, type All, type Does, type Given, type Todo } from "@/next"
 import { called, code, missing } from "@/words"
 import { readPrefs, setPref } from "@/prefs"
 import { tell } from "@/alerts"
@@ -21,11 +21,18 @@ const DOING = {
   look: ["Searching the web", "The web search is done"],
   use: ["Working it in", "A new version is ready"],
   hear: ["Working their answers in", "A new version is ready"],
+  try: ["Finding what to try", "Found something to try"],
+  places: ["Looking for who to ask", "Found who to ask"],
+  tried: ["Working in what happened", "A new version is ready"],
+  count: ["Counting it through", "The numbers are ready"],
+  dig: ["Looking the numbers up", "Looked the numbers up"],
 } as const
 export type Work = keyof typeof DOING
 export const doing = (what: Work) => DOING[what][0]
 /** Those whose result is a version of its own. */
-export const grows = (what?: Work) => what === "say" || what === "answer" || what === "take" || what === "use" || what === "hear"
+export const grows = (what?: Work) => what === "say" || what === "answer" || what === "take" || what === "use" || what === "hear" || what === "tried"
+/** What the card shows after a work that has it to itself meanwhile: what came of it. */
+const AFTER: Partial<Record<Work, string>> = { look: FOUND, try: TRY, places: TRY, count: SUM, dig: SUM }
 
 export interface Job { what: Work; since: number; idea: { id: string; name: string }; v: number; /** Which direction. */ n?: number }
 export type Card = "change" | "options"
@@ -206,24 +213,25 @@ const leaving = (e: BeforeUnloadEvent) => e.preventDefault()
 /** Has the AI do something with the version the person is at, one thing at a time. Says whether it worked. */
 export async function run(what: Work, more: { n?: number; answers?: ReturnType<typeof answers> } & Record<string, unknown> = {}, on = now.idea, v = on?.current): Promise<boolean> {
   if (!on || !v || now.job) return false
-  const mine = stopping = new AbortController(), again = () => void run(what, more, on, v)
+  const mine = stopping = new AbortController(), again = () => void run(what, more, on, v), from = now.step === TRY || now.step === SUM ? now.step : null
   // What they answered goes along with whatever makes a new version: it would stay behind with this one.
   const own = more.answers ?? [], told = grows(what) ? answers(version(on, v), given({ ...now, idea: on }, v)).filter(({ q }) => !own.some((a) => a.q === q)) : []
   was = "", nth = 0
   see(NONE)
   // What it asks or looks for has the card to itself, where the person is at nothing else.
-  set({ job: { what, since: Date.now(), idea: on, v, n: more.n }, card: null, wrong: null, news: null, tab: null, ...(grows(what) ? { part: null, step: null } : (what === "ask" || what === "look") && !now.step && !now.part && { step: WORK }) })
+  set({ job: { what, since: Date.now(), idea: on, v, n: more.n }, card: null, wrong: null, news: null, tab: null, ...(grows(what) ? { part: null, step: null } : (what === "ask" || AFTER[what]) && (!now.step || from) && !now.part && { step: WORK }) })
   addEventListener("beforeunload", leaving) // a page that goes away takes the work with it
   try {
     const idea = await call<Idea>(`/api/ideas/${on.id}`, { do: what, v, ...more, ...(told.length && { answers: [...told, ...own] }) }, mine.signal)
-    if (now.idea?.id === on.id) set({ job: null, idea, ...(grows(what) ? idea.current !== v && { part: null, step: null, ahead: [], fresh: idea.current } : now.step === WORK && { step: what === "ask" ? unasked(current(idea))?.q ?? null : FOUND }) })
+    if (now.idea?.id === on.id) set({ job: null, idea, ...(grows(what) ? idea.current !== v && { part: null, step: null, ahead: [], fresh: idea.current } : now.step === WORK && { step: (what === "ask" ? unasked(current(idea))?.q : AFTER[what]) ?? null }) })
     else set({ job: null, news: { id: on.id, name: idea.name, what: DOING[what][1] } })
     tell(what === "ask" ? "asks" : "done", idea.name, DOING[what][1])
     void refresh()
     return true
   } catch (e) {
-    set({ job: null, ...(now.step === WORK && { step: null }), ...(!mine.signal.aborted && { wrong: { why: (e as Error).message, again } }) })
-    if (!mine.signal.aborted) tell("failed", on.name, (e as Error).message)
+    // Back to where they were, with what they wrote there.
+    set({ job: null, ...((now.step === WORK || from && !now.step && !now.card && !now.part) && { step: from }), ...(!mine.signal.aborted && { wrong: { why: (e as Error).message, again } }) })
+    if (!mine.signal.aborted) { tell("failed", on.name, (e as Error).message); void anew(on.id) }
     return false
   } finally { removeEventListener("beforeunload", leaving) }
 }
@@ -242,14 +250,16 @@ export function give(more: Record<string, Given | undefined>, v?: number) {
 export const next = (of = now): Todo | null => { const v = current(of.idea); return of.idea && v ? todo(of.idea, v, (id) => given(of, id), of.step, readPrefs().auto) : null }
 /** The AI is at it, and does one thing at a time. What it makes a new version of takes no more answers. */
 export const waits = ({ does }: Todo, { job, idea } = now) => !!job && (isAI(does) || (does === "build" || grows(job.what)) && job.idea.id === idea?.id)
+/** What opens on the card for them. */
+const OPENS: Partial<Record<Does, string>> = { found: FOUND, shown: TRY, start: TRY, tried: TRY }
 /** On to that: what only they can say opens on the card, all else the AI does. */
 export function forward() {
   const { idea, step } = now, v = current(), to = next()
   if (!idea || !v || !to || waits(to)) return
   // What is open and has no answer they went past.
-  if (step && step !== FOUND && step !== WORK && !given()[step]) give({ [step]: { how: "skip" } })
+  if (step && (isAsk(step) || step === TRY && isOver(idea.try)) && !given()[step]) give({ [step]: { how: "skip" } })
   if (to.does === "use") give({ [FOUND]: { how: "right" } }, news(idea, v, (id) => given(now, id))?.id)
-  set({ card: null, part: null, wrong: null, news: null, held: null, step: to.does === "answer" ? to.q! : to.does === "found" ? FOUND : null })
+  set({ card: null, part: null, wrong: null, news: null, held: null, step: to.does === "answer" ? to.q! : OPENS[to.does] ?? null })
   if (to.does === "hear") set({ tab: "heard" })
   if (to.does === "build") void build()
   if (!isAI(to.does)) return
@@ -297,10 +307,14 @@ export const askOthers = (all: string[]) => { const had = given(); set({ step: n
 
 /** An idea as it came back, unless that was overtaken: by a new version, or by the next click. */
 const took = (idea: Idea) => { if (now.idea?.id === idea.id && idea.versions.length >= now.idea.versions.length) set({ idea: { ...idea, current: now.idea.current } }) }
-/** What needs no AI, and can happen while it works. */
-export async function quick(what: "go" | "state" | "confirm" | "close" | "hand" | "hear" | "unhear" | "unlink", more: Record<string, unknown> = {}, v = now.idea!.current): Promise<void> {
-  took(await call<Idea>(`/api/ideas/${now.idea!.id}`, { do: what, v, ...more }))
-  void refresh()
+/** Refused, it may be that another page changed what this one shows: it shows the idea as it is then. */
+const anew = (id: string) => call<Idea>("/api/ideas/" + id).then(took, () => {})
+let before: Promise<unknown> = Promise.resolve()
+/** What needs no AI, and can happen while it works. One after the other: what comes back last is how it is then. */
+export function quick(what: "go" | "state" | "confirm" | "close" | "hand" | "hear" | "unhear" | "unlink" | "start" | "drop" | "number", more: Record<string, unknown> = {}, v = now.idea!.current): Promise<void> {
+  const { id } = now.idea!, mine = before.then(() => call<Idea>(`/api/ideas/${id}`, { do: what, v, ...more })).then((idea) => { took(idea); void refresh() })
+  before = mine.catch(() => anew(id))
+  return mine
 }
 /** Has the exports of a version speak these languages, or the next part of what they have to say in them. */
 export async function translate(v: number, out: string[], compared?: number, signal?: AbortSignal): Promise<Idea> {

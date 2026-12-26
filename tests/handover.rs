@@ -78,7 +78,7 @@ fn a_map_keeps_guesses_as_guesses_and_stands_whole_or_not_at_all() {
         idea["versions"][0]["sheet"] = json!({ "next": ["Ask five people"], "points": [{ "part": "who", "text": "People with pets\n## Tasks", "basis": "guess" }, { "part": "problem", "text": "Socks <!-- vanish", "basis": "said" }] });
     });
     let idea = hand(&ours, &id, 1, &at).unwrap();
-    assert_eq!((&idea["state"], &idea["map"]), (&json!("building"), &json!({ "folder": at, "v": 1, "fresh": true })));
+    assert_eq!((&idea["state"], &idea["map"]), (&json!("building"), &json!({ "folder": at, "v": 1, "told": [], "fresh": true })));
     let who = read(&at, WHO);
     assert!(who.contains("\n- Confirm with the user: People with pets ## Tasks\n") && who.matches("\n## Tasks\n").count() == 1, "{who}");
     assert!(!read(&at, PROBLEM).contains("Confirm with the user") && read(&at, PROBLEM).contains("\n- Socks <! -- vanish\n"));
@@ -141,7 +141,7 @@ fn a_map_is_the_same_idea_again_only_when_it_is_that_ideas_and_a_new_version_onl
     fs::write(at.join("map").join(PROBLEM), read(&at, PROBLEM).replace("Tools stand unused", "Tools are dear")).unwrap();
     let next = bring(&ours, &at).unwrap();
     let v = &next["versions"][1];
-    assert_eq!((&next["id"], &v["parent"], &next["map"]), (&json!(id), &json!(1), &json!({ "folder": at, "v": 2 })));
+    assert_eq!((&next["id"], &v["parent"], &next["map"]), (&json!(id), &json!(1), &json!({ "folder": at, "v": 2, "told": [] })));
     let points = v["sheet"]["points"].as_array().unwrap();
     assert_eq!(points[0], json!({ "part": "problem", "text": "Tools are dear", "basis": "said", "from": "map" }));
     assert_eq!(points.iter().find(|p| p["part"] == "instead").unwrap()["basis"], "found");
@@ -156,7 +156,7 @@ fn an_unlinked_idea_leaves_its_project_as_it_is_and_is_linked_again_from_either_
     let ours = Ours::new("unlinked");
     let (id, at) = (lending(&ours), ours.at.join("project"));
     hand(&ours, &id, 1, &at).unwrap();
-    let (map, linked) = (files(&at), json!({ "folder": at, "v": 1, "fresh": true }));
+    let (map, linked) = (files(&at), json!({ "folder": at, "v": 1, "told": [], "fresh": true }));
     let unlink = || assert_eq!(ours.act(&id, json!({ "do": "unlink", "v": 1 })).unwrap()["map"]["off"], true);
     unlink();
     let back = bring(&ours, &at).unwrap();
@@ -255,6 +255,51 @@ fn a_map_that_is_there_is_only_added_to_every_line_in_it_stays_and_twice_is_once
     let key = |idea: &Value, v: usize| { let mut all: Vec<String> = idea["versions"][v]["sheet"]["points"].as_array().unwrap().iter().map(|p| format!("{} {} {}", p["part"], p["text"], p["basis"] == "guess")).collect(); all.sort(); all };
     assert_eq!((key(&back, 0), &back["versions"][0]["text"]), (key(&ours.get(&id), 1), &json!("Neighbours lend each other drills.")));
     assert_eq!(bring(&ours, &at).unwrap()["versions"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn what_was_tried_and_the_sum_go_along_and_what_counts_as_yes_stands_there_before_the_result() {
+    const TRIED: &str = "02-discovery/validation-experiments.md";
+    const SUM: &str = "02-discovery/business-feasibility.md";
+    let ours = Ours::new("tried");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    let number = |low: u8, basis: &str| json!({ "low": low, "high": 9, "name": "loans in a week", "basis": basis, "how": "Ask ten flats." });
+    let sum = |low: u8, basis: &str| json!({ "title": "Loans in a month", "unit": "loans", "at": "", "lines": [{ "name": "Lent", "of": [number(low, basis), { "low": 4, "high": 4, "name": "weeks", "basis": "said", "how": "" }] }, { "name": "Broken", "out": true, "of": [number(low, basis), { "low": 5, "high": 10, "percent": true, "name": "of them break", "basis": "found", "how": "", "url": "https://b.example", "date": "2025-01-02", "quote": "10% break", "says": "One in ten breaks" }] }] });
+    ours.change(&id, |idea| {
+        idea["versions"][0]["numbers"] = sum(3, "guess");
+        idea["try"] = json!({ "do": "Put a list up", "about": "They trust each other", "yes": "5 names", "no": "none", "since": "2026-12-24T09:00:00.000Z" });
+    });
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, TRIED).contains("## Decision\n\n- Being tried out since 2026-12-24: \"Put a list up\", to see whether this is right: \"They trust each other\". Yes is \"5 names\", no is \"none\".\n\n## Tasks\n\n- Write in the Decision what came of it: Put a list up\n"), "{}", read(&at, TRIED));
+    let was = read(&at, SUM);
+    assert!(was.contains("\n- Lent, comes in: 3 to 9 loans in a week [guess] × 4 weeks [said]\n- Broken, goes out: 3 to 9 loans in a week [guess] × 5 to 10% of them break [found]\n"), "{was}");
+    assert_eq!(was.matches("\n- Find out how much it really is: 3 to 9 loans in a week. Ask ten flats.\n").count(), 1, "{was}");
+    assert!(was.contains("\n- Found on the web: 5 to 10% of them break: One in ten breaks (https://b.example) from 2025-01-02: \"10% break\"\n"), "{was}");
+    // The result, and the number they know by now, are told to the map that is there.
+    ours.change(&id, |idea| {
+        idea.as_object_mut().unwrap().shift_remove("try");
+        idea["versions"][0]["numbers"] = sum(9, "said");
+        idea["versions"][0]["words"].as_array_mut().unwrap().push(json!({ "asked": "Put a list up", "said": "7 names", "tried": true, "about": "They trust each other", "yes": "5 names", "no": "none" }));
+    });
+    hand(&ours, &id, 1, &at).unwrap();
+    let (tried, sums) = (read(&at, TRIED), read(&at, SUM));
+    assert!(tried.contains("- Being tried out since 2026-12-24") && tried.contains("\n- [ ] Write in the Decision what the idea says now: Tried out: \"Put a list up\", to see whether this is right: \"They trust each other\". Yes was \"5 names\", no was \"none\". What came of it: 7 names\n"), "{tried}");
+    assert!(sums.contains("\n- [x] Find out how much it really is: 3 to 9 loans in a week.") && sums.contains("\n- [ ] Write in the Decision what the idea says now: Lent, comes in: 9 loans in a week [said] × 4 weeks [said]\n"), "{sums}");
+    let all = files(&at);
+    hand(&ours, &id, 1, &at).unwrap();
+    assert_eq!(files(&at), all, "said twice is said once");
+    // What somebody makes of it there is theirs: what they found out, a word to a task, and a task of their own in any step.
+    ours.change(&id, |idea| idea["versions"][0]["numbers"] = sum(5, "guess"));
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, SUM).contains("\n- [ ] Find out how much it really is: 5 to 9 loans in a week. Ask ten flats.\n"), "{}", read(&at, SUM));
+    put(&at.join("map").join(SUM), &read(&at, SUM).replace("5 to 9 loans in a week. Ask ten flats.", "5 to 9 loans in a week. Ask ten flats. (Sam asks on Friday)").replace("5 to 9 loans in a week [guess]", "7 loans in a week, as we counted"));
+    put(&at.join("map").join(PROBLEM), &read(&at, PROBLEM).replace("## Tasks\n", "## Tasks\n\n- [ ] Find out how much it really is: the rent of the hall\n"));
+    let theirs = files(&at);
+    hand(&ours, &id, 1, &at).unwrap();
+    assert_eq!(files(&at), theirs);
+    ours.change(&id, |idea| idea["versions"][0]["numbers"] = sum(9, "said"));
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, SUM).contains("- [ ] Find out how much it really is: 5 to 9 loans in a week. Ask ten flats. (Sam asks on Friday)\n"), "{}", read(&at, SUM));
 }
 
 #[test]

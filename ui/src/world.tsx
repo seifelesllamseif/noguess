@@ -8,7 +8,7 @@ import { Flower, Petal } from "@/flower"
 import { Go } from "@/go"
 import { Info, Route, Scale } from "@/icons"
 import { fades, leave, sized, still, whenSized, winds } from "@/motion"
-import { asks } from "@/next"
+import { TRY, asks } from "@/next"
 import { Choice, SIZE, type Option } from "@/options"
 import { ACROSS, place, type Box } from "@/place.ts"
 import { usePrefs } from "@/prefs"
@@ -19,7 +19,7 @@ import { Steps } from "@/timeline"
 import { HIGH, KEYS, Names, Opened, SPOT, face, side, stepOf, type Room } from "@/version"
 
 const SMALL = 256, MAKING = 320, BELOW = 44, GAP = 16
-/** Under the one that others hang from, and between those at the side: with four of them, the wire to the next version goes through their middle. */
+/** Under the one that others hang from, and between those at the side: with an even number of them, the wire to the next version goes through their middle. */
 const FORK = 40, APART = 12
 /** As long as a card takes to open: page.css has it too. */
 const TIME = 480
@@ -101,15 +101,16 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
   const row = across === 1 ? 0 : Math.max(0, ...under.map(high)), highs = under.map((key, i) => Math.max(high(key), row, over.includes(ways[i]?.title) ? high(`back${i}`) : 0))
   const drop = fork ? hook.far + hook.h + (under.length ? FORK : 0) : under.length ? BELOW : 0
   const below = drop + (!under.length ? 0 : across === 1 ? highs.reduce((sum, h) => sum + h + GAP, -GAP) : Math.max(...highs))
-  const placed = place(cards, (id) => id === at ? { w: room.w, h: high(`open${id}`, 360), below, beside: beside.length && size.far + size.w } : { w: id === making ? MAKING : SMALL, h: high(String(id)) })
+  // The wire to the next version goes through after the first two of what is at its side, and the others go on down from there: that way all of it is the least high.
+  const next = size.h + APART, up = 2 * next - APART / 2, past = beside.length * next - APART - up - high(`open${at}`, 360) / 2
+  const placed = place(cards, (id) => id === at ? { w: room.w, h: high(`open${id}`, 360), below: Math.max(below, past), beside: beside.length && size.far + size.w } : { w: id === making ? MAKING : SMALL, h: high(String(id)) })
   const boxes = new Map([...placed].map(([id, b]) => [String(id), b])), mid = placed.get(at)!
   under.reduce((y, key, i) => {
     const w = looking ? MAKING : broad, h = highs[i]
     boxes.set(key, { x: mid.x + (looking ? (mid.w - w) / 2 : across === 1 ? 0 : i * (broad + GAP)), y, w, h })
     return across === 1 ? y + h + GAP : y
   }, mid.y + mid.h + drop)
-  const middle = mid.y + mid.h / 2 - (beside.length * (size.h + APART) - APART) / 2
-  beside.forEach((o, i) => boxes.set(does(o), { x: mid.x + mid.w + size.far, y: middle + i * (size.h + APART), w: size.w, h: size.h }))
+  beside.forEach((o, i) => boxes.set(does(o), { x: mid.x + mid.w + size.far, y: mid.y + mid.h / 2 - up + i * next, w: size.w, h: size.h }))
   if (fork) boxes.set(does(fork), { x: mid.x + (mid.w - hook.w) / 2, y: mid.y + mid.h + hook.far, w: hook.w, h: hook.h })
 
   useLayoutEffect(() => {
@@ -164,7 +165,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
   // What had the focus was the small card, which is open now.
   useEffect(() => { if (document.activeElement?.matches("[data-small]") && document.activeElement.closest(`[id='n:${at}']`)) el(String(at)).focus({ preventScroll: true }) }, [at])
 
-  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, asked = step && asks(here, given()).find(({ q }) => q === step)?.point?.part, shown = part ?? asked, lit = shown ? [KEYS.indexOf(shown)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
+  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, asked = step === TRY ? idea!.try!.part : step && asks(here, given()).find(({ q }) => q === step)?.point?.part, shown = part ?? asked, lit = shown ? [KEYS.indexOf(shown)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
   // In the middle beside a long text: it stays where it is on the screen when the text does not.
   const small = room.stacked && !!step, spot = SPOT(room, small), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (
@@ -249,7 +250,7 @@ function Way({ way, i, width, busy, known, over, onTurn, onPoint }: { way: Direc
         {children}
       </div>
       <span aria-hidden className="absolute end-4 top-4 text-muted-foreground transition-colors group-hover/way:text-foreground [&_svg]:size-4.5">{sign}</span>
-      <Go says="Go this way" room={width - 34} disabled={busy} onGo={() => run("take", { n: i })} className="absolute bottom-4 left-4" />
+      <Go says="Go this way" room={width - 34} disabled={busy} onGo={() => run("take", { n: i, title: way.title })} className="absolute bottom-4 left-4" />
     </div>
   )
   return (

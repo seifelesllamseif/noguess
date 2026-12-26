@@ -1,5 +1,5 @@
 // What an idea needs next, one thing at a time: first what only the person can say, then what the AI can find out for them.
-import { PARTS, fills, research, roots, type Idea, type Part, type Point, type Research, type Version } from "./idea.ts"
+import { PARTS, RIGHT, fills, research, roots, type Idea, type Part, type Point, type Research, type Try, type Version } from "./idea.ts"
 
 /** What someone answered: that a guess is right, what is true in their own words or in those they picked, that they do not know, or that they skip it. */
 export type Given = { said?: string; how?: "right" | "unsure" | "skip" | "pick" }
@@ -8,10 +8,12 @@ export type All = Record<string, Given>
 export const skips = (was?: Given, is?: Given) => (!was || was.how === "skip") && (!is?.said || is.how === "pick")
 /** One thing the person is asked: a guess, by its place in the sheet, or a question of the AI. The engine knows it by its `q`. */
 export type Ask = { q: string; options: string[]; point?: Point; n?: number }
-/** What is no question: what was found, that the AI has asked already, and what it is at. */
-export const FOUND = "#found", ASKED = "#asked", WORK = "#work"
+/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, and the numbers. */
+export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum"
+/** Whether a step is something they are asked. */
+export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM].includes(step)
 
-const ORDER = Object.keys(PARTS) as Part[], RIGHT = "Is this right?"
+const ORDER = Object.keys(PARTS) as Part[]
 /** All there is to say about a version, around the flower. A guess that was called right stays among them: nothing is counted anew half way. */
 export const asks = (v: Version, given: All): Ask[] => [
   ...(v.sheet?.points ?? []).map((point, n) => ({ q: `${RIGHT} ${point.text}`, options: [], point, n }))
@@ -25,7 +27,11 @@ export const answers = (v: Version, given: All) => asks(v, given).flatMap(({ q, 
   return said.trim() ? [{ q, said: said.trim() }] : how !== "unsure" ? [] : [...(point ? [] : [{ q, how: "suggest" }]), { q, how: "look up" }]
 })
 
-export type Does = "answer" | "found" | "hear" | "build" | /** The AI's. */ "work" | "read" | "ask" | "look" | "use"
+/** The day of a try it is, from 1 on, and whether there is something to say of it: its days are over. */
+export const dayOf = ({ since }: Try, now = Date.now()) => Math.max(1, Math.floor((now - Date.parse(since!)) / 864e5) + 1)
+export const isOver = (it?: Try, now?: number) => !!it?.since && dayOf(it, now) > it.days
+
+export type Does = "answer" | "found" | "hear" | "shown" | "start" | "tried" | "build" | /** The AI's. */ "work" | "read" | "ask" | "look" | "use" | "try"
 export type Todo = { does: Does; q?: string; /** How many guesses, or questions, are left. */ left?: number }
 
 /** How many things a search brought back. */
@@ -38,32 +44,41 @@ export function news(idea: Idea, v: Version, of: (v: number) => All): Version | 
 
 /**
  * What comes next. `of` is what they answered to a version, and `step` what they are at, which they are done with then. With `auto`
- * what was found is worked in without asking. It ends: the AI asks twice and searches twice at most, all more is up to the person.
+ * what was found is worked in without asking. It ends: the AI asks twice and searches twice at most, then it finds one thing to try for what
+ * nobody can know from here, and all more is up to the person.
  */
 export function todo(idea: Idea, v: Version, of: (v: number) => All, step?: string | null, auto = false): Todo {
   if (!v.sheet) return { does: "read" }
+  const it = idea.try
+  if (step === TRY && it && !it.since) return { does: "start" }
   const web = news(idea, v, of)
   if (web && step === FOUND) return { does: "use" } // what they answered so far goes along
-  const given = of(v.id), all = asks(v, given), left = all.filter(({ q }) => q !== step && !given[q]), from = all.findIndex(({ q }) => q === step)
+  const given = of(v.id), all = asks(v, given), left = all.filter(({ q, point }) => q !== step && !given[q] && !(it?.since && point?.text === it.about)), // what they try out right now shows itself
+    from = all.findIndex(({ q }) => q === step)
   const next = left.find((a) => all.indexOf(a) > from) ?? left[0]
   if (next) return { does: "answer", q: next.q, left: left.filter((a) => !a.point === !next.point).length }
   if (answers(v, given).length) return { does: "work" }
   if (idea.heard?.length) return { does: "hear" }
+  // What they put off once does not come up by itself again, in no version after it either.
+  const before = roots(idea, v), off = before.some((x) => of(x.id)[TRY])
+  if (isOver(it) && step !== TRY && !off) return { does: "tried" }
   if (web) return { does: auto ? "use" : "found" }
-  const before = roots(idea, v), asked = before.filter((x) => x.questions).length + +(ASKED in given && !v.questions), lacks = fills(v.sheet).some((f) => f !== 1)
+  const asked = before.filter((x) => x.questions).length + +(ASKED in given && !v.questions), lacks = fills(v.sheet).some((f) => f !== 1)
   if (lacks && !asked) return { does: "ask" }
   if (!research(idea, v) || before.filter((x) => x.research).length < 2 && idea.open.some((o) => o.how === "look up")) return { does: "look" }
-  return { does: lacks && asked < 2 ? "ask" : "build" }
+  if (lacks && asked < 2) return { does: "ask" }
+  if (off || !v.sheet.points.some((p) => p.basis === "guess")) return { does: "build" }
+  return { does: it ? it.since ? "build" : "shown" : v.words.some((w) => w.tried) ? "build" : "try" }
 }
 /** What the AI does by itself, with nobody there. */
-export const isAI = (does: Does) => !["answer", "found", "hear", "build"].includes(does)
+export const isAI = (does: Does) => !["answer", "found", "hear", "shown", "start", "tried", "build"].includes(does)
 
 /** So many of them. */
 export const some = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : what.endsWith("s") ? "es" : "s"}`
 /** What Next says it does. */
 export const says = ({ does, q, left = 0 }: Todo, step?: string | null, skip = false) => skip ? "Skip" : ({
   answer: step ? "Next" : q?.startsWith(RIGHT) ? `Check ${some(left, "guess")}` : `Answer ${some(left, "question")}`,
-  found: "See what it found", hear: "See what they said", build: "Build it", work: "Work it in", use: "Work it in", read: "Find the guesses", ask: "Ask me", look: "Search the web",
+  found: "See what it found", hear: "See what they said", shown: "See what to try", start: "I’ll try it", tried: "What happened?", build: "Build it", try: "Find what to try", work: "Work it in", use: "Work it in", read: "Find the guesses", ask: "Ask me", look: "Search the web",
 })[does]
 
 export type Mark = { from: number; to: number; part: Part }
