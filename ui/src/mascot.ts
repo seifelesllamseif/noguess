@@ -525,9 +525,10 @@ function falls(dt: number) {
 }
 /** Out on the page he follows the edge he is at, is on his way, or is in a hand or in the air. */
 function moves(dt: number) {
-  if (is === "there") { if (!place!.isConnected) return goes(); Object.assign(at, spotOf(place!)) }
+  // That is gone, or a panel that has grown up to the end of the window since: no strip of him is left there.
+  if ((is === "there" || is === "goes") && (!place!.isConnected || place!.role === "dialog" && !isSeen(place!))) return goes()
+  if (is === "there") Object.assign(at, spotOf(place!))
   if (is === "goes") {
-    if (!place!.isConnected) return goes()
     const k = max(0, (now - trip.at) / trip.long), end = spotOf(place!), far = end.x - trip.x, { x, y } = at
     // What he put away on the way he takes up again, also when he turned back halfway.
     if (k >= 1) { if (!act) goesOn(); if (!trip.ducks && !isMouse()) s.flat.v += 7; arrives(); return }
