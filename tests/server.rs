@@ -194,8 +194,10 @@ fn an_idea_an_earlier_noguess_saved_opens_and_what_it_called_found_by_a_link_alo
     let mut is = old.clone();
     is["versions"][0]["sheet"]["points"][1]["basis"] = "guess".into();
     assert_eq!(ours.get("old"), is, "its link is still there, and so is all else");
-    assert_eq!(ours.ask("GET /api/ideas", None).unwrap()[0]["fills"], json!([null, 1.0, null, null, null, 0.0]));
+    let row = || ours.ask("GET /api/ideas", None).unwrap()[0].take();
+    assert_eq!((&row()["fills"], &row()["proven"]), (&json!([null, 1.0, null, null, null, 0.0]), &json!(8)));
     assert_eq!(ours.act("old", json!({ "do": "confirm", "v": 1, "n": 1, "text": old["versions"][0]["sheet"]["points"][1]["text"], "on": true })).unwrap()["versions"][0]["sheet"]["points"][1]["basis"], "said");
+    assert_eq!(row()["proven"], 17);
 }
 
 #[test]

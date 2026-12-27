@@ -200,11 +200,12 @@ export function Canvas({ inert, onBackground, children }: { inert: boolean; onBa
     }
     // What was dragged was not pressed.
     const click = (e: MouseEvent) => { if (moved) { e.stopPropagation(); e.preventDefault() } }
-    // Tab reaches cards that are out of view or under a panel: move the view to them.
-    const focus = (e: FocusEvent) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) reveal(e.target) }
+    // Tab reaches cards that are out of view or under a panel: move the view to them. A field one writes in is seen with its buttons, as it grows too.
+    const focus = ({ target }: Event) => { if (target instanceof Element && target.matches(":focus-visible")) reveal(target.closest("form") ?? target) }
     const scroll = () => { if (el.scrollLeft || el.scrollTop) { viewport.follow = false; scrolled() } }
     const gone = new AbortController(), { signal } = gone
     el.addEventListener("focusin", focus, { signal })
+    el.addEventListener("input", focus, { signal })
     el.addEventListener("scroll", scroll, { signal })
     el.addEventListener("wheel", wheel, { passive: false, signal })
     el.addEventListener("pointerdown", down, { signal })

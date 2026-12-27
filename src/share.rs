@@ -130,7 +130,7 @@ fn door() -> io::Result<u16> {
     if let Some(port) = PORT.get() { return Ok(*port) }
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let port = listener.local_addr()?.port();
-    thread::spawn(move || DOOR.open(&listener, handle));
+    thread::spawn(move || DOOR.open(&listener, &handle));
     Ok(*PORT.get_or_init(|| port))
 }
 
@@ -238,7 +238,7 @@ fn is_theirs(heard: &Value, guest: &Guest) -> bool {
 }
 
 /// What a guest may know: the idea as it is now. Not how it got here, what the person said word for word, what others said or that they said it,
-/// its numbers, what is being tried, nor where on this computer it is built.
+/// its numbers, its brief, what is being tried, nor where on this computer it is built.
 fn view(idea: &Value, guest: &Guest) -> Result<Value, String> {
     let v = version(idea, idea["current"].as_i64().unwrap_or(0))?;
     let shown = |p: &Value| {
@@ -253,8 +253,8 @@ fn view(idea: &Value, guest: &Guest) -> Result<Value, String> {
     let mut now = json!({ "id": v["id"], "parent": null, "at": v["at"], "title": v["title"], "change": "", "text": v["text"], "words": [] });
     if v["sheet"].is_object() { now["sheet"] = json!({ "next": v["sheet"]["next"], "points": points(v).iter().map(shown).collect::<Vec<_>>() }) }
     if let Some(mut found) = research(idea, v).cloned() {
-        // What it took is between the person and their plan.
-        if let Some(found) = found.as_object_mut() { for key in ["searches", "tokens", "cost"] { found.shift_remove(key); } }
+        // What it took is between the person and their plan, and what else it was asked for only the page of theirs has a use for.
+        if let Some(found) = found.as_object_mut() { for key in ["searches", "tokens", "cost", "land", "typed"] { found.shift_remove(key); } }
         now["research"] = found;
     }
     let open: Vec<Value> = list(&idea["open"]).iter().map(|o| json!({ "q": o["q"], "how": "later" })).collect();

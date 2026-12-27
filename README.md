@@ -44,9 +44,13 @@ grows out of the one before, and you can go back to any of them and turn another
 found when the page behind its link says so: noguess opens it and looks. All else is a guess:
 call it right, put it right, or leave it one. "I don't know" is an answer too.
 
-**No score, but ways to find out.** A score would be one more guess. noguess makes a sum of the
-idea instead, and you pull its numbers to see which of them it hangs on. And it finds the smallest
-thing to try out there, with what would show you are wrong written down before you begin.
+**The score is counted, not given.** No AI rates your idea. How much of it is proven stands in the
+flower, and is counted from its lines: a guess counts nothing, your own word half, and a web page,
+someone else or a real try all of it. What speaks against the idea takes as much away.
+
+**There are ways to find out.** noguess makes a sum of the idea, from what it costs to start to how
+many people there are, and you pull its numbers to see which of them it hangs on. And it finds the
+smallest thing to try out there, with what would show you are wrong written down before you begin.
 
 **The flower shows how much is known.** Its six petals are the problem, who it is for, what it
 is, what they use today, why they would switch and what must be true: an outline while they
@@ -55,7 +59,7 @@ not mind being poked.
 
 | noguess is | noguess is not |
 |---|---|
-| what is known, and what is still a guess | a score or a verdict on your idea |
+| what is known, and what is still a guess | an AI that rates your idea |
 | versions that branch, with none lost | a chat to scroll back through |
 | yours to shape, park, drop or build | a plan with dates, or a business-plan template |
 | files on your own computer | a service, or one more account |
@@ -120,11 +124,12 @@ you work it in. [How it works](docs/usage.md#sharing-it).
   </picture>
 </p>
 
-**Build it** hands the version you are at to [nomiss](https://github.com/seifelesllamseif/nomiss),
-which keeps what a project has decided from idea to retirement: each guess goes over as
-something to confirm. A new idea **From nomiss** goes the other way and makes one of a
-project's map. You need neither: an idea also goes out as a PDF, a picture or Markdown, with
-nothing of noguess in it.
+**Build it** writes a short brief first: the smallest first version, what is not in it, and how
+you see that it works. Then it hands the version you are at to
+[nomiss](https://github.com/seifelesllamseif/nomiss), which keeps what a project has decided from
+idea to retirement: each guess goes over as something to confirm. A new idea **From nomiss** goes
+the other way and makes one of a project's map. You need neither: an idea also goes out as a PDF, a
+picture or Markdown, with nothing of noguess in it.
 
 ## Docs
 

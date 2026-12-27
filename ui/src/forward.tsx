@@ -61,7 +61,7 @@ export function Next() {
 
   // On a card that says what going on means there, it presses that: one sees what was chosen.
   const chosen = () => document.querySelector<HTMLElement>("[data-next]"), go = () => { const row = chosen(); learns("next"); if (row) row.click(); else forward() }
-  const press = useRef(() => {}), held = useRef<{ t: number; all: HTMLElement[] }>(null)
+  const press = useRef((_: number) => {}), held = useRef<{ at: number; t: number; all: HTMLElement[]; goes: () => void }>(null)
   const lets = (go?: () => void) => {
     if (!held.current) return
     clearInterval(held.current.t)
@@ -69,7 +69,7 @@ export function Next() {
     held.current = null
     if (go) go(); else play("down")
   }
-  press.current = () => {
+  press.current = (at) => {
     if (busy || held.current || !skip && justCame()) return
     const goes = () => {
       play("tap")
@@ -77,8 +77,10 @@ export function Next() {
       go()
     }, row = chosen()
     if (!skip || !row) return goes()
+    const since = performance.now()
     let n = 0
-    held.current = { all: [button.current!, row], t: window.setInterval(() => { if (++n < NOTCHES) play("tick", n * 3); else lets(goes) }, HOLD / NOTCHES) }
+    // Never at the first tick: after a page stood still, that one can be before the key which came up meanwhile.
+    held.current = { at, goes, all: [button.current!, row], t: window.setInterval(() => { if (++n < 2 || performance.now() - since < HOLD - 10) play("tick", n * 3); else lets(goes) }, HOLD / NOTCHES) }
     for (const el of held.current.all) el.dataset.holds = ""
     play("tick")
   }
@@ -87,13 +89,15 @@ export function Next() {
   useEffect(() => {
     let last = 0
     const key = (e: KeyboardEvent) => {
-      if (e.type === "keyup" ? e.code === "Space" : e.code !== "Space") lets()
+      const up = e.type === "keyup", had = held.current
+      // By the times of the keys themselves: a page that is busy comes to neither of them at once.
+      if (up ? e.code === "Space" : e.code !== "Space") lets(up && had && e.timeStamp - had.at >= HOLD ? had.goes : undefined)
       if (e.code !== "Space" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || taken(e) || tabs && document.activeElement?.closest("button, a, summary, [tabindex='0']")) return
       // What was pressed with the pointer has the focus still, and would be pressed again as the key comes up.
       e.preventDefault()
-      if (e.type === "keyup" || e.repeat || performance.now() - last < 160) return
+      if (up || e.repeat || performance.now() - last < 160) return
       last = performance.now()
-      press.current()
+      press.current(e.timeStamp)
     }
     // Who does something else meanwhile, or is gone, has let go of it.
     const other = () => lets()

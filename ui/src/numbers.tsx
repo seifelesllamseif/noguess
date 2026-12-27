@@ -10,7 +10,7 @@ import { Fold } from "@/settings"
 import { play } from "@/sound"
 import { BIG, Head } from "@/step"
 import { failed, quick, run, useNow } from "@/store"
-import { about, comes, comesTo, each, even, having, leaves, most, much, range, reach, read } from "@/sum"
+import { about, back, comes, comesTo, each, even, having, leaves, months, most, much, range, reach, read, starts } from "@/sum"
 import { Tip } from "@/tip"
 import { side } from "@/version"
 
@@ -30,6 +30,22 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
   }
   /** What was pulled is kept as the hand lets go of it. */
   const lets = () => { const one = hand.current; hand.current = undefined; if (one) save(one) }
+  const { lines, once = [], people = [] } = sum, pays = months(sum)
+  /** A line that opens on its numbers. `by` is what stands before each but the first. */
+  const line = (i: number, name: string, of: Count[], comes: string, by = "", alone = false) => (
+    <div key={i} role="group" aria-label={name}>
+      {!alone && <button type="button" data-hit aria-expanded={at === i} onClick={() => setAt(at === i ? -1 : i)} className={cn(ROW, "font-medium")}>
+        <span aria-hidden className="mt-0.5 shrink-0"><Petal fill={of.filter((n) => n.basis !== "guess").length / of.length} /></span>
+        <span className="min-w-0 wrap-anywhere">{name}</span>
+        <span className="ms-auto shrink-0 tabular-nums"><bdi dir="ltr">{comes}</bdi></span>
+      </button>}
+      <Fold open={at === i || alone}><ul>{of.map((n, j) => (
+        <Number key={n.name} n={n} by={j ? by : ""} tag={of === people ? ["TAM", "SAM", "SOM"][j] : n.name === matters && "Matters most"} open={open === n.name} onOpen={() => setOpen(open === n.name ? undefined : n.name)}>
+          <Pull n={n} was={all.find((m) => m.name === n.name)!} pays={even(sum, n)} onPull={(to) => setPulled(hand.current = { name: n.name, to })} onWrite={(to) => save({ name: n.name, to })} />
+        </Number>
+      ))}</ul></Fold>
+    </div>
+  )
   return (
     <div role="group" aria-label="The numbers" dir={side(sum.title)}>
       <Head sign={<Abacus />} name={of === v ? "The numbers" : `The numbers of version ${of.id}`}>
@@ -38,21 +54,11 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
       <h2 className={BIG}>{sum.title}</h2>
       <div className="printer" onPointerUp={() => setTimeout(lets) /* as the knobs do */} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
         <div className="slip">
-          {sum.lines.map((row, i) => (
-            <div key={i} role="group" aria-label={row.name}>
-              {sum.lines.length > 1 && <button type="button" data-hit aria-expanded={at === i} onClick={() => setAt(at === i ? -1 : i)} className={cn(ROW, "font-medium")}>
-                <span aria-hidden className="mt-0.5 shrink-0"><Petal fill={row.of.filter((n) => n.basis !== "guess").length / row.of.length} /></span>
-                <span className="min-w-0 wrap-anywhere">{row.name}</span>
-                <span className="ms-auto shrink-0 tabular-nums"><bdi dir="ltr">{row.out && "\u2212 "}{comesTo(comes(row), sum.unit)}</bdi></span>
-              </button>}
-              <Fold open={at === i || sum.lines.length === 1}><ul>{row.of.map((n, j) => (
-                <Number key={n.name} n={n} times={j > 0} matters={n.name === matters} open={open === n.name} onOpen={() => setOpen(open === n.name ? undefined : n.name)}>
-                  <Pull n={n} was={all.find((m) => m.name === n.name)!} pays={even(sum, n)} onPull={(to) => setPulled(hand.current = { name: n.name, to })} onWrite={(to) => save({ name: n.name, to })} />
-                </Number>
-              ))}</ul></Fold>
-            </div>
-          ))}
+          {lines.map((row, i) => line(i, row.name, row.of, (row.out ? "\u2212 " : "") + comesTo(comes(row), sum.unit), "×", lines.length === 1))}
           <p className="total flex flex-wrap items-baseline justify-between gap-x-3 px-2"><span className="font-medium">{leaves(sum)}</span><output className="ms-auto text-[22px] leading-8 font-semibold tracking-tight tabular-nums"><bdi dir="ltr">{comesTo(range(sum), sum.unit)}</bdi></output></p>
+          {once.length > 0 && line(lines.length, "To start", once, comesTo(starts(sum), sum.money!), "+")}
+          {pays && <p className="flex justify-between gap-x-3 ps-7.5 pe-2"><span>Months to earn it back</span><output className="shrink-0 font-medium tabular-nums">{back(pays)}</output></p>}
+          {people.length > 0 && line(lines.length + 1, "The market", people, much(people[0]))}
         </div>
       </div>
       {all.some((n) => n.basis === "guess" && !n.url) && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("dig")} className="mt-3"><Globe />Look them up</Button>}
@@ -62,18 +68,18 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
 
 const STANDS = { guess: "A guess", found: "From the web", said: "Known" }, ROW = "flex w-full items-start gap-1.5 rounded-lg px-2 py-1 text-start transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 /** One number, with a sign for what it stands on, and what there is to do with it below. */
-function Number({ n, times, matters, open, onOpen, children }: { n: Count; times: boolean; matters: boolean; open: boolean; onOpen: () => void; children: React.ReactNode }) {
+function Number({ n, by, tag, open, onOpen, children }: { n: Count; by: string; tag?: string | false; open: boolean; onOpen: () => void; children: React.ReactNode }) {
   const sign = useRef<HTMLSpanElement>(null), was = useRef(n.basis)
   useEffect(() => { if (n.basis === "said" && was.current === "guess") pops(sign.current!); was.current = n.basis }, [n.basis])
   return (
     <li>
       <button type="button" data-hit aria-expanded={open} onClick={onOpen} className={ROW}>
-        <span aria-hidden className="w-2.5 shrink-0 text-muted-foreground">{times && "×"}</span>
+        <span aria-hidden className="w-2.5 shrink-0 text-muted-foreground">{by}</span>
         <span ref={sign} className="relative mt-0.5 shrink-0">{n.basis === "found" ? <Globe className="size-4" /> : <Petal fill={n.basis === "guess" ? 0 : 1} />}<span className="sr-only">{STANDS[n.basis]}: </span></span>
         <span className="min-w-0 flex-1 wrap-anywhere">
           <bdi dir="ltr" className="font-medium tabular-nums">{much(n)}</bdi> {n.name}
           {n.url && n.basis !== "found" && <> <Globe aria-hidden className="inline size-3.5 align-[-0.15em] text-muted-foreground" /><span className="sr-only">, a page says something of it</span></>}
-          {matters && <> <span ref={fades} className="inline-block rounded-full bg-foreground/10 px-2 text-xs leading-5 font-medium whitespace-nowrap">Matters most</span></>}
+          {tag && <> <span ref={fades} className="inline-block rounded-full bg-foreground/10 px-2 text-xs leading-5 font-medium whitespace-nowrap">{tag}</span></>}
         </span>
       </button>
       <Fold open={open}>{children}</Fold>

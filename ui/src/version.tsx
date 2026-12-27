@@ -1,14 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Check, LoaderCircle, X } from "lucide-react"
+import { Check, LoaderCircle, Minus, X } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, RIGHT, compare, confirmed, counted, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
+import { PARTS, RIGHT, briefed, compare, confirmed, counted, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
 import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { RING, TURNS } from "@/film/flower.ts"
 import { Flower, Nomiss, Petal } from "@/flower"
 import { FileText, Folder, Globe, ListChecks, Maximize, PencilLine, Search, Undo2, UserRound } from "@/icons"
 import { LONG, fades, grows, lands, pops, sends, sized, still, swaps } from "@/motion"
-import { FOUND, SUM, TRY, WORK, asks, marks } from "@/next"
+import { ALL, FOUND, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
 import { Button } from "@/parts/button"
 import { usePrefs } from "@/prefs"
 import { play } from "@/sound"
@@ -52,7 +52,7 @@ export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room
 export const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
 
 /** What a card is at in place of its text: a step that is still there. */
-export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
+export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === ALL ? v.sheet : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
 
 /** Which petal is pointed at, and what it is to press one: the words of a part do both too. */
 interface Pointing { pointed: number | null; onPoint: (i: number | null) => void; onPick: (p: Part) => void }
@@ -187,12 +187,12 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
   return (
     <li data-writing={writing || undefined} className="line grid gap-1.5">
       <InPlace text={mine?.said || point.text} plain={point.text} on={writing} label="What is it then?" busy={!GUEST && !!job} onSend={send} onAway={() => setWriting(false)} />
-      {writing ? null : point.basis === "found" ? <Source url={point.url!} />
-        : (
+      {!writing && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
+            {point.basis === "found" ? <Source url={point.url!} /> : may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
               : <span className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>}
-            {!GUEST && <Agreed all={[...v.words.filter((w) => w.asked === RIGHT && w.said === point.text && w.by), ...heard.filter((h) => !h.said)] as Heard[]} but={point.by} />}
+            {!guess && point.against && <span className={MARK}><Minus className="size-3.5" />Speaks against it</span>}
+            {!GUEST && point.basis !== "found" && <Agreed all={[...v.words.filter((w) => w.asked === RIGHT && w.said === point.text && w.by), ...heard.filter((h) => !h.said)] as Heard[]} but={point.by} />}
           </div>
         )}
       {!writing && heard.filter((h) => h.said).map((h) => <Remark key={h.by + h.at} h={h} />)}
@@ -233,6 +233,15 @@ export function InPlace({ text, plain, on, label, busy, onSend, onAway }: { text
       ) : <p dir={side(plain)} className={cn(LINE, opened.current && "opens")}>{plain}</p>}
     </div>
   )
+}
+
+/** A line of theirs, with a pencil to put it right where it stands. */
+export function Own({ label, text, onSay }: { label: string; text: string; onSay: (said: string) => unknown }) {
+  const [on, setOn] = useState(false), away = () => setOn(false)
+  return <>
+    <div className="min-w-0 flex-1"><InPlace text={text} plain={text} on={on} label={label} busy={false} onSend={async (said) => { try { await onSay(said); away(); return true } catch (e) { failed(e as Error); return false } }} onAway={away} /></div>
+    {!on && <Button variant="ghost" size="icon-sm" data-hit aria-label={`${label}: change it`} onClick={() => setOn(true)} className="-my-0.5 text-muted-foreground"><PencilLine /></Button>}
+  </>
 }
 
 /** Those who call a guess right, each asked without the others: each face lands on it as they say so, and they are counted, also once that is taken in. Where it is one, whose face the line has already (`but`), that says it. After Pin UI's Chat Reactions. */

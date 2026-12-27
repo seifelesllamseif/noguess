@@ -34,7 +34,7 @@ pub fn link(port: u16, key: &str, from: &str) -> String {
 
 pub fn serve(listener: TcpListener, key: String) -> ! {
     let key: &'static str = key.leak();
-    DOOR.open(&listener, move |stream, known| handle(stream, key, known))
+    DOOR.open(&listener, Box::leak(Box::new(move |stream: &TcpStream, known: &dyn Fn(&str)| handle(stream, key, known))))
 }
 
 /// Another site open in the browser can reach a local port too: its host or its origin gives it away.
@@ -66,7 +66,7 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
         ("POST", ["ideas"]) => Answer::said(match (word("folder"), word("said")) {
             ("", "") => Err("Write the idea first".into()),
             ("", said) => store::create(said),
-            (folder, _) => handover::bring(folder).and_then(store::receive),
+            (folder, _) => handover::bring(folder, &store::built).and_then(store::receive),
         }, 400),
         ("POST", ["ideas", id]) => return stream_of(stream, &|gone, say| act(id, &body, gone, say)),
         // The page says all that is on it, and gets the file.

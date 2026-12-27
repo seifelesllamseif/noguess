@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "cn"
-import { lanes, type Version } from "@/idea"
+import { lanes, proven, type Version } from "@/idea"
 import { still, swaps } from "@/motion"
+import { Percent } from "@/proven"
 
 const BEND = 32
 
@@ -29,7 +30,7 @@ export function Tree({ versions, current, fresh, row, onPick }: { versions: Vers
           const lit = (on: boolean) => () => { document.getElementById("n:" + v.id)?.toggleAttribute("data-hover", on) }
           return (
             <button key={v.id} type="button" aria-current={v.id === current ? "true" : undefined} onPointerEnter={lit(true)} onPointerLeave={lit(false)} onClick={() => onPick(v.id)} style={{ paddingInlineStart: 24 + most * step }} className={cn(row, v.id === fresh && "animate-in animation-duration-500 fade-in-0")}>
-              <span style={{ minWidth: digits }} className="text-end text-muted-foreground tabular-nums"><span className="sr-only">Version </span>{v.id}</span><bdi className="min-w-0 flex-1 text-left text-pretty wrap-anywhere">{v.title}</bdi>
+              <span style={{ minWidth: digits }} className="text-end text-muted-foreground tabular-nums"><span className="sr-only">Version </span>{v.id}</span><bdi className="min-w-0 flex-1 text-left text-pretty wrap-anywhere">{v.title}</bdi>{v.sheet && <Percent n={proven(v.sheet).percent} />}
             </button>
           )
         })}

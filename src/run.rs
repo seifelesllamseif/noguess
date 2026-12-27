@@ -3,7 +3,6 @@
 use crate::helpers::{cut, held, list, parse, tell, text};
 use serde_json::Value;
 use std::cell::Cell;
-use std::collections::HashSet;
 use std::env;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -153,7 +152,7 @@ pub struct On<'a> {
 
 /// Asks the Claude Code CLI you are logged into. It gets web search or no tools at all, and none of your own settings: what it reads on the
 /// web must not reach your files. With the answer come the links its searches really brought back.
-pub fn ask(system: &str, prompt: &str, on: &On, web: bool) -> Result<(Value, HashSet<String>), String> {
+pub fn ask(system: &str, prompt: &str, on: &On, web: bool) -> Result<(Value, Vec<String>), String> {
     let mut args = vec!["-p", "--output-format", "stream-json", "--verbose"];
     if on.seen.is_some() { args.push("--include-partial-messages") }
     args.extend(["--model", "sonnet", "--system-prompt", system, "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--tools", if web { "WebSearch" } else { "" }]);

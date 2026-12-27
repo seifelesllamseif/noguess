@@ -8,10 +8,10 @@ export type All = Record<string, Given>
 export const skips = (was?: Given, is?: Given) => (!was || was.how === "skip") && (!is?.said || is.how === "pick")
 /** One thing the person is asked: a guess, by its place in the sheet, or a question of the AI. The engine knows it by its `q`. */
 export type Ask = { q: string; options: string[]; point?: Point; n?: number }
-/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, and the numbers. */
-export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum"
+/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, the numbers, the brief, and how much of all is proven. */
+export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum", PLAN = "#plan", ALL = "#all"
 /** Whether a step is something they are asked. */
-export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM].includes(step)
+export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM, PLAN, ALL].includes(step)
 
 const ORDER = Object.keys(PARTS) as Part[]
 /** All there is to say about a version, around the flower. A guess that was called right stays among them: nothing is counted anew half way. */
@@ -51,6 +51,7 @@ export function todo(idea: Idea, v: Version, of: (v: number) => All, step?: stri
   if (!v.sheet) return { does: "read" }
   const it = idea.try
   if (step === TRY && it && !it.since) return { does: "start" }
+  if (step === PLAN) return { does: "build" }
   const web = news(idea, v, of)
   if (web && step === FOUND) return { does: "use" } // what they answered so far goes along
   const given = of(v.id), all = asks(v, given), left = all.filter(({ q, point }) => q !== step && !given[q] && !(it?.since && point?.text === it.about)), // what they try out right now shows itself

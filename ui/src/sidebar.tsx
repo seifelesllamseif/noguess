@@ -8,6 +8,7 @@ import { OF_STATE, PanelLeft, Plus, Search, Settings } from "@/icons"
 import { comes, fades, grows, smooth, swaps } from "@/motion"
 import { Button } from "@/parts/button"
 import { Separator } from "@/parts/separator"
+import { Percent } from "@/proven"
 import { Fold, isPhone } from "@/settings"
 import { go, set, show, useNow } from "@/store"
 import { MOD, Tip } from "@/tip"
@@ -68,11 +69,11 @@ function Ideas({ then }: { then: (go: () => void) => () => void }) {
   // Another one was opened: that is all one wanted from the list.
   useEffect(() => setAll(false), [idea?.id])
   const list = (
-    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills }) => {
+    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills, proven }) => {
       const Sign = OF_STATE[state]
       return (
         <button key={id} ref={had.has(id) ? grows : arrives} type="button" onClick={then(() => void show(id))} className={ROW}>
-          <Flower fills={fills} /><bdi key={name} ref={swaps} className={NAME}>{name}</bdi><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
+          <Flower fills={fills} /><bdi key={name} ref={swaps} className={NAME}>{name}</bdi><Percent n={proven} /><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
         </button>
       )
     })}</div>

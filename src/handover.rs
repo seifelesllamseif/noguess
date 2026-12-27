@@ -1,7 +1,7 @@
 //! Hands an idea over to nomiss as the map of its project, and reads such a map back as an idea. A guess goes in as something to confirm,
 //! never as decided, and nothing in a map that is there is written over.
 use crate::helpers::{flat, list, plain, push, secret, text};
-use crate::idea::{self, Since, amount, each, finds, numbers, points, research, roots, since, version};
+use crate::idea::{self, Since, amount, asked, brief, each, finds, numbers, points, research, roots, since, version};
 use crate::local::{place, short};
 use crate::think::sum;
 use serde_json::Value;
@@ -22,6 +22,10 @@ const UNKNOWN: &str = "02-discovery/unknowns";
 const MARKET: &str = "02-discovery/market-research";
 const TRIED: &str = "02-discovery/validation-experiments";
 const SUM: &str = "02-discovery/business-feasibility";
+const FIRST: &str = "03-product-definition/mvp";
+const EDGE: &str = "03-product-definition/scope-boundaries";
+/// Those that change without a new version.
+const ALIVE: [&str; 4] = [TRIED, SUM, FIRST, EDGE];
 
 // What is written here is what `bring` reads again: a line and its pattern belong together.
 const ONLY: &str = "Only an idea so far: nothing is built, and ==what is marked to confirm is a guess==.";
@@ -38,6 +42,7 @@ const MAYBE: &str = "Confirm with the user, then write in the Decision, what the
 const GONE: &str = "Take out of the Decision what the idea no longer says: ";
 const TEXT: &str = "Say in MAP.md what the project is now: ";
 const HOW_MUCH: &str = "Find out how much it really is: ";
+const CAME: &str = "Write in the Decision what came of it: ";
 const WENT_OVER: &str = "Go over the step's Done when lines: nobody has checked them yet.";
 
 /// One line each: a heading, a comment or a `---` in someone's text must not become the file's own.
@@ -50,8 +55,9 @@ fn step(decision: &[String], tasks: &[String], notes: &[String], guidance: u8) -
     format!("---\nstatus: in-progress\nby: noguess\nguidance: {guidance}\n---\n{}{}{}", part("Decision", decision), part("Tasks", tasks), part("Notes", notes))
 }
 
-fn unknowns(idea: &Value, v: &Value) -> Vec<String> {
-    list(&idea["open"]).iter().map(|o| format!("{ASK}{}", text(&o["q"]))).chain(list(&v["sheet"]["next"]).iter().map(|n| format!("{FIND}{}", text(n)))).collect()
+/// What is not known yet, as tasks: what nobody could answer, and what to find out next.
+fn unknowns(open: &[Value], next: &[Value]) -> Vec<String> {
+    open.iter().map(|o| format!("{ASK}{}", text(&o["q"]))).chain(next.iter().map(|n| format!("{FIND}{}", text(n)))).collect()
 }
 
 /// The page of a find, the day that is from, and its own words: none where nobody looked for them, or they only say that something is not known.
@@ -98,7 +104,7 @@ fn tried(idea: &Value, v: &Value) -> Option<String> {
     let it = &idea["try"];
     if !it["since"].is_null() {
         all.push(format!("Being tried out since {}: {}", day(&it["since"]), is(&it["do"], it, "is")));
-        tasks.insert(0, format!("Write in the Decision what came of it: {}", text(&it["do"])));
+        tasks.insert(0, format!("{CAME}{}", text(&it["do"])));
     }
     (!all.is_empty()).then(|| step(&all, &tasks, &[], 1))
 }
@@ -112,6 +118,13 @@ fn summed(idea: &Value, v: &Value) -> Option<String> {
     let tasks = all.iter().filter(|n| n["basis"] == "guess").map(|n| format!("{HOW_MUCH}{}. {}", amount(n), text(&n["how"]))).chain([WENT_OVER.into()]);
     let notes = all.iter().filter(|n| !n["url"].is_null()).map(|n| format!("{}{}: {} {}", if n["basis"] == "guess" { MADE } else { FOUND }, amount(n), text(&n["says"]), source(n)));
     Some(step(&decision.collect::<Vec<_>>(), &tasks.collect::<Vec<_>>(), &notes.collect::<Vec<_>>(), 1))
+}
+
+/// The brief, in the two steps it belongs to: what the first version is and how one sees that it works, and what is not in it.
+fn briefed(idea: &Value, v: &Value, at: &str) -> Option<String> {
+    let all: Vec<(String, bool)> = brief(idea, v).iter().filter(|it| (it["of"] == "not") == (at == EDGE)).map(|it| (format!("{}: {}", asked(it), text(&it["text"])), it["basis"] == "guess")).collect();
+    let tasks: Vec<String> = all.iter().filter(|(_, guess)| *guess).map(|(says, _)| format!("{SURE}{says}")).chain([WENT_OVER.into()]).collect();
+    (!all.is_empty()).then(|| step(&all.into_iter().map(|(says, _)| says).collect::<Vec<_>>(), &tasks, &[], 1))
 }
 
 /// The nomiss map an idea starts with: its files, each by its path. Every step stays open.
@@ -139,14 +152,14 @@ auto: true   # agents decide in place of asking and list what they decided for y
         let tasks: Vec<String> = own.iter().filter(|p| p["basis"] == "guess").map(|p| format!("{SURE}{}", text(&p["text"]))).chain([WENT_OVER.into()]).collect();
         files.push((path.into(), step(&own.iter().map(|p| text(&p["text"]).to_string()).collect::<Vec<_>>(), &tasks, &own.iter().filter_map(|p| shown(p)).collect::<Vec<_>>(), guidance)));
     }
-    let open = unknowns(idea, v);
+    let open = unknowns(list(&idea["open"]), list(&v["sheet"]["next"]));
     if !open.is_empty() { files.push((UNKNOWN.into(), step(&[], &open, &[], 1))) }
     if let Some(found) = research(idea, v) {
         let (gap, at) = (text(&found["gap"]), day(&found["at"]));
         let decision = if gap.is_empty() { format!("A web search was made on {at}; what it found is under Notes.") } else { format!("{GAP} {at}: {gap}") };
         files.push((MARKET.into(), step(&[decision], &["Confirm with the user: they agree with what the search found.".into(), "Use the closest of these by hand: nobody has yet.".into()], &finds(found).map(noted).collect::<Vec<_>>(), 1)));
     }
-    for (path, body) in [(TRIED, tried(idea, v)), (SUM, summed(idea, v))] { if let Some(body) = body { files.push((path.into(), body)) } }
+    for (path, body) in ALIVE.into_iter().zip([tried(idea, v), summed(idea, v), briefed(idea, v, FIRST), briefed(idea, v, EDGE)]) { if let Some(body) = body { files.push((path.into(), body)) } }
     for (path, _) in &mut files[1..] { path.push_str(".md") }
     Ok(files)
 }
@@ -184,10 +197,10 @@ fn section(rows: &[impl AsRef<str>], name: &str) -> Option<Range<usize>> {
     Some(all[i] + 1..all.get(i + 1).copied().unwrap_or(rows.len()))
 }
 
-/// A text without the marks a map writes it with.
+/// A text as it reads in a map, without the marks.
 pub fn bare(s: &str) -> String {
     let s = re!(r"!?\[([^\]]*)\]\([^)\s]*\)").replace_all(s, "$1");
-    let s = flat(&re!(r"==|\*\*|`").replace_all(&s, ""));
+    let s = line(&re!(r"==|\*\*|`").replace_all(&s, ""));
     s.strip_prefix('\\').map(|s| s.trim().to_string()).unwrap_or(s)
 }
 
@@ -272,61 +285,83 @@ pub struct Brought {
     pub text: String,
     pub points: Vec<Value>,
     pub open: Vec<Value>,
-    pub next: Vec<String>,
+    pub next: Vec<Value>,
     pub research: Option<Value>,
+    /// The same line by line, as `hand` keeps what it told one.
+    pub told: Value,
 }
 
-/// What nobody could answer yet: "Ask the user: Who pays?", "Question for the owner: …" and "Ask the user whether …".
+/// What a task asks, where nobody could answer that yet: "Ask the user: Who pays?", "Question for the owner: …" and "Ask the user whether …".
+fn question(task: &str) -> Option<String> {
+    let found = re!(r"(?i)^(?:ask|questions? for) the (?:user|owner|person)\b[:,]?\s*(.+)$").captures(task)?;
+    let mut q = found[1].to_string();
+    if let Some(first) = q.get_mut(..1) { first.make_ascii_uppercase() }
+    Some(q)
+}
+/// Whether two say the same, whatever the marks in them and however large the letters.
+pub fn same(a: &str, b: &str) -> bool {
+    bare(a).to_lowercase() == bare(b).to_lowercase()
+}
 fn asks(open: &mut Vec<Value>, tasks: &[String]) {
-    for task in tasks {
-        let Some(found) = re!(r"(?i)^(?:ask|questions? for) the (?:user|owner|person)\b[:,]?\s*(.+)$").captures(task) else { continue };
-        let mut q = found[1].chars();
-        let q: String = q.next().into_iter().flat_map(char::to_uppercase).chain(q).collect();
-        if !open.iter().any(|o| text(&o["q"]).to_lowercase() == q.to_lowercase()) { open.push(json!({ "q": q, "how": "later" })) }
+    for q in tasks.iter().filter_map(|task| question(task)) {
+        if !open.iter().any(|o| same(text(&o["q"]), &q)) { open.push(json!({ "q": q, "how": "later" })) }
     }
 }
 
-/// What the nomiss map in a project's folder says of the idea behind it. It reads, and asks no AI.
-pub fn bring(folder: &str) -> Result<Brought, String> {
+/// What the nomiss map in a project's folder says of the idea behind it, which `built` gives where there is one here. It reads, and asks no AI.
+pub fn bring(folder: &str, built: &dyn Fn(&str) -> Option<Value>) -> Result<Brought, String> {
     let mut at = place(folder)?;
     if at.ends_with("map") && at.join("MAP.md").exists() { at.pop(); }
     let main = parse(&own(&at, "MAP.md")?.ok_or(format!("No nomiss map in {}", short(&at)))?);
     let product = main.has("product");
     if !product.is_empty() { return Err(format!("Bring in {}, which has its main map", short(&place(&at.join(product).to_string_lossy())?))) }
 
-    let (mut all, mut open) = (vec![], vec![]);
+    let (idea, mut steps, mut all, mut open, mut told) = (built(&short(&at)).unwrap_or_default(), vec![], vec![], vec![], json!({}));
     let about: Vec<String> = statements(&main.rows, 0..main.before()).into_iter().map(|s| s.text).filter(|s| *s != bare(ONLY) && s != "What this project is, in two or three sentences.").collect();
     let mut says = about.join("\n\n");
-    for (part, path, _) in STEPS {
-        let Some(raw) = own(&at, &format!("{path}.md"))? else { continue };
-        let file = parse(&raw);
-        let tasks = file.tasks();
+    for (part, path, _) in STEPS { if let Some(raw) = own(&at, &format!("{path}.md"))? { steps.push((part, path, parse(&raw))) } }
+    // Someone may have moved a line to another step, and left there what is to be confirmed of it, or was.
+    let every = |name: &str| steps.iter().flat_map(|(.., file)| file.says(name)).collect::<Vec<_>>();
+    let (anywhere, to_do) = (every("Decision"), every("Tasks"));
+    let named = |tasks: &[Said], line: &str, done: bool| tasks.iter().any(|t| t.done == done && [SURE, MAYBE].iter().any(|start| t.text.strip_prefix(start) == Some(line)));
+    for (part, path, file) in &steps {
+        let (here, tasks) = (file.says("Tasks"), file.tasks());
         asks(&mut open, &tasks);
         // What was put off or does not apply has a reason for a decision, not a part of the idea.
         if ["not-started", "deferred", "n/a"].iter().any(|status| file.has("status").starts_with(status)) { continue }
         // What the idea said last that nobody has worked into the map yet.
         let after = |start: &str| tasks.iter().filter_map(|t| t.strip_prefix(start).map(String::from)).collect::<Vec<_>>();
-        let (sure, maybe, gone) = (after(NOW), after(MAYBE), after(GONE));
-        let now: Vec<String> = [sure.clone(), maybe.clone()].concat();
-        if let Some(is) = after(TEXT).into_iter().next() { says = is }
-        let decided = file.says("Decision").into_iter().map(|s| s.text).filter(|s| !gone.contains(s) && !now.contains(s));
-        let lines: Vec<String> = decided.chain(now.clone()).collect();
-        let confirms: Vec<&String> = tasks.iter().filter(|t| !t.starts_with(MAYBE) && re!(r"(?i)\bconfirm\b.{0,30}\bwith the (user|owner|person)\b").is_match(t)).collect();
-        let confirmed = |line: &str| confirms.iter().any(|t| t.strip_prefix(SURE) == Some(line));
+        let (sure, gone) = (after(NOW), after(GONE));
+        if let Some(is) = after(TEXT).pop() { says = is }
+        // A table can begin more rows than one with the same words.
+        let mut lines: Vec<String> = vec![];
+        for line in file.says("Decision").into_iter().map(|s| s.text).filter(|s| !gone.contains(s)).chain(sure.clone()).chain(after(MAYBE)) { if !lines.contains(&line) { lines.push(line) } }
         // Where something is still to be confirmed and nothing says which line it is, none of them passes for known. Nor does what a map
-        // assumes: only what was written here says of each line whether someone knows it.
-        let none = !file.says("For now").is_empty() || confirms.iter().any(|t| !lines.iter().any(|line| t.strip_prefix(SURE) == Some(line))) || part == "risk" && file.has("by") != "noguess";
+        // assumes: only what was written here says of each line whether someone knows it. But what it was told as known stays that, and so does
+        // what somebody there agreed to by name.
+        let which = |t: &str| t.starts_with(MAYBE) || t.strip_prefix(SURE).is_some_and(|line| lines.iter().any(|is| is == line) || anywhere.iter().any(|is| is.text == line));
+        let none = !file.says("For now").is_empty() || tasks.iter().any(|t| re!(r"(?i)\bconfirm\b.{0,30}\bwith the (user|owner|person)\b").is_match(t) && !which(t)) || *part == "risk" && file.has("by") != "noguess";
         let notes = file.says("Notes");
         for line in &lines {
             let from = |start: &str| notes.iter().find_map(|n| sourced(n.text.strip_prefix(start)?).filter(|(says, _)| says == line)).map(|(_, find)| find);
             let find = from(FOUND).or(from(EARLIER));
+            // The same words can be known in one step and a guess in another: what its own says of a line goes first, and the others are asked
+            // where that says nothing.
+            let was = as_guess(&idea, path, line);
+            let elsewhere = |guess: bool| STEPS.iter().any(|(_, path, _)| as_guess(&idea, path, line) == Some(guess));
+            let known = || named(&to_do, line, true) || was.is_none() && elsewhere(false);
+            // One that is known is in doubt again by what is open in a step without that line: it was left there as somebody moved it.
+            let left = || !elsewhere(true) && steps.iter().any(|(.., file)| named(&file.says("Tasks"), line, false) && !file.says("Decision").iter().any(|s| s.text == *line));
+            let waits = named(&here, line, false) || !named(&here, line, true) && if was == Some(false) { left() } else { named(&to_do, line, false) || none && !known() };
             // What nobody looked for on its page is a guess, whatever it was called when it was written down.
-            let guess = maybe.contains(line) || !sure.contains(line) && (none || confirmed(line)) || find.as_ref().is_some_and(|find| find["quote"].is_null());
+            let guess = !sure.contains(line) && waits || find.as_ref().is_some_and(|find| find["quote"].is_null());
             let basis = if guess { "guess" } else if find.is_some() { "found" } else { "said" };
             let mut point = if guess { find.or(from(MADE)) } else { find }.unwrap_or(json!({}));
-            (point["part"], point["text"], point["basis"]) = (part.into(), line.as_str().into(), basis.into());
+            (point["part"], point["text"], point["basis"]) = ((*part).into(), line.as_str().into(), basis.into());
             if basis == "said" { point["from"] = "map".into() }
             all.push(point);
+            push(&mut told[*path], line.as_str().into());
+            if guess { push(&mut told[*path], format!("{SURE}{line}").into()) }
         }
     }
     if says.is_empty() {
@@ -335,11 +370,21 @@ pub fn bring(folder: &str) -> Result<Brought, String> {
     }
     if says.is_empty() { return Err(format!("The map in {} is still empty", short(&at))) }
 
-    let left = parse(&own(&at, &format!("{UNKNOWN}.md"))?.unwrap_or_default()).tasks();
+    let unknown = parse(&own(&at, &format!("{UNKNOWN}.md"))?.unwrap_or_default());
+    let left = unknown.tasks();
     asks(&mut open, &left);
-    let next = left.iter().filter(|t| !re!(r"(?i)^(ask|questions? for) the ").is_match(t)).map(|t| t.strip_prefix(FIND).unwrap_or(t).to_string()).take(3).collect();
+    let mut next: Vec<Value> = left.iter().filter(|t| !re!(r"(?i)^(ask|questions? for) the ").is_match(t)).map(|t| t.strip_prefix(FIND).unwrap_or(t).into()).collect();
+    // As an idea says it: how somebody else put it there is theirs. A question can stand in any of its steps, and is asked once.
+    let mut asked = open.clone();
+    // An earlier noguess did not keep what it told a map. What is open here still and stands there was asked there, also where it is done.
+    if !idea["map"]["told"].is_object() {
+        let there = |o: &&Value| to_do.iter().chain(&unknown.says("Tasks")).any(|t| question(&t.text).is_some_and(|q| same(&q, text(&o["q"]))));
+        asked.extend(list(&idea["open"]).iter().filter(there).cloned());
+    }
+    told[UNKNOWN] = unknowns(&asked, &next).into();
+    next.truncate(3);
     let name = Some(main.title()).filter(|title| !title.is_empty()).unwrap_or_else(|| at.file_name().unwrap_or_default().to_string_lossy().into_owned());
-    Ok(Brought { folder: short(&at), name, text: says, points: all, open, next, research: seen(&parse(&own(&at, &format!("{MARKET}.md"))?.unwrap_or_default())) })
+    Ok(Brought { folder: short(&at), name, text: says, points: all, open, next, told, research: seen(&parse(&own(&at, &format!("{MARKET}.md"))?.unwrap_or_default())) })
 }
 
 /// What an earlier search found, where it is written the way it is written here.
@@ -352,7 +397,7 @@ fn seen(file: &File) -> Option<Value> {
         let kind = match &is[1] { "For it" => "support", "Against it" => "against", "Looked up" => "answers", _ => "others" };
         find["text"] = is[3].into();
         // One against it can be the answer to a question.
-        match (kind, is.get(2).map_or("", |name| name.as_str())) { ("others", name) => find["name"] = name.into(), ("support", _) | ("against", "") => {}, (_, q) => find["q"] = q.into() }
+        match (kind, is.get(2).map_or("", |name| name.as_str())) { ("support" | "against", "") => {}, ("others" | "support", name) => find["name"] = name.into(), (_, q) => find["q"] = q.into() }
         push(&mut found[kind], find);
         some = true;
     }
@@ -366,8 +411,9 @@ fn seen(file: &File) -> Option<Value> {
 fn add(raw: String, name: &str, later: &[&str], says: &[String]) -> String {
     let end = if raw.contains("\r\n") { "\r" } else { "" };
     let mut rows: Vec<String> = raw.trim_end_matches('\n').split('\n').map(String::from).collect();
-    let item = |row: &str| re!(r"^[-*+]\s+(?:\[[ xX]\]\s+)?").replace(row.trim(), "").into_owned();
-    let have: Vec<String> = rows.iter().map(|row| item(row)).collect();
+    let item = |row: &str| bare(&re!(r"^[-*+]\s+(?:\[[ xX]\]\s+)?").replace(row.trim(), ""));
+    // One can go on over more rows than one.
+    let have: Vec<String> = rows.iter().map(|row| item(row)).chain(statements(&rows, 0..rows.len()).into_iter().map(|said| said.text)).collect();
     let mut new: Vec<String> = says.iter().map(|s| format!("- {}", line(s))).filter(|row| !have.contains(&item(row))).map(|row| row + end).collect();
     if new.is_empty() { return raw }
     if let Some(last) = rows.last_mut().filter(|last| !last.ends_with(end)) { last.push_str(end) }
@@ -401,47 +447,105 @@ fn reopen(file: &str) -> String {
     rows.join("\n")
 }
 
-/// Tells a map that is there what the idea says by now, as work for the step it belongs to. Nothing in it is written over: an agent works each
-/// line in, next to all that was decided since.
-fn tell(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Result<(), String> {
-    let was = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?;
+/// What a map was told of a step, line by line. An earlier noguess kept that of two of them alone, in one list.
+fn told<'a>(idea: &'a Value, step: &str) -> &'a [Value] {
+    let all = &idea["map"]["told"];
+    list(if all.is_object() { &all[step] } else if [TRIED, SUM].contains(&step) { all } else { &Value::Null })
+}
+
+/// The step a point belongs to.
+fn home(p: &Value) -> &'static str {
+    STEPS.iter().find(|(part, ..)| p["part"] == *part).map_or("", |(_, step, _)| step)
+}
+
+/// Whether it was told a line of a step as a guess, where it was told that one.
+fn as_guess(idea: &Value, step: &str, line: &str) -> Option<bool> {
+    let says = |start: &str| told(idea, step).iter().any(|told| *told == bare(&format!("{start}{line}")));
+    says("").then(|| says(SURE))
+}
+
+/// The version a map is from, as that was told it: what is a guess changes within one too.
+pub fn as_told(idea: &Value) -> Result<Value, String> {
+    let mut was = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?.clone();
+    for p in was.pointer_mut("/sheet/points").and_then(Value::as_array_mut).into_iter().flatten() {
+        if let Some(guess) = as_guess(idea, home(p), text(&p["text"])) { p["basis"] = if guess { "guess" } else { "said" }.into() }
+    }
+    Ok(was)
+}
+
+/// What a map says of the idea by now, with what it was told of all that `bring` does not read there.
+pub fn heard(idea: &Value, mut says: Value) -> Value {
+    for step in ALIVE.into_iter().chain([UNKNOWN, MARKET]) { for line in told(idea, step) { if !list(&says[step]).contains(line) { push(&mut says[step], line.clone()) } } }
+    says
+}
+
+/// Whether a map was told to ask something, or asked it itself, or it was answered here: an earlier noguess kept nothing of the first two.
+pub fn was_asked(idea: &Value, q: &str) -> bool {
+    told(idea, UNKNOWN).iter().any(|told| same(text(told), &format!("{ASK}{q}"))) || list(&idea["versions"]).iter().flat_map(|v| list(&v["words"])).any(|w| same(text(&w["asked"]), q))
+}
+
+/// The files of a map that is there, as they are once it is told what the idea says by now: as work for the step it belongs to. Nothing in it is
+/// written over: an agent works each line in, next to all that was decided since.
+fn adds(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Result<Vec<(String, String)>, String> {
+    let (was, whole) = (&as_told(idea)?, idea["map"]["told"].is_object());
     let (Since { fresh, sure, gone }, found, old) = (since(was, v), research(idea, v), roots(idea, was));
     let why: Vec<&str> = roots(idea, v).into_iter().filter(|x| !old.iter().any(|y| y["id"] == x["id"])).map(|x| text(&x["change"])).collect();
     let why = if why.is_empty() { "It went back to an earlier version.".into() } else { why.into_iter().rev().collect::<Vec<_>>().join(" ") };
     let other = line(text(&was["text"])) != line(text(&v["text"]));
-    // What it says already is nothing to tell it again. A question may stand in any of its steps.
-    let has = bring(&at.to_string_lossy())?;
-    let fresh: Vec<&Value> = fresh.into_iter().filter(|p| !has.points.iter().any(|had| had["part"] == p["part"] && had["text"] == bare(text(&p["text"])) && (had["basis"] == "guess") == (p["basis"] == "guess"))).collect();
-    let asked: Vec<String> = has.open.iter().map(|o| format!("{ASK}{}", text(&o["q"]))).chain(has.next.iter().map(|n| format!("{FIND}{n}"))).collect();
-    let was_told = |line: &str| list(&idea["map"]["told"]).iter().any(|told| told == line);
+    // A question may stand in any of its steps.
+    let has = bring(&at.to_string_lossy(), &|_| Some(idea.clone()))?;
+    let stands = |step: &str, p: &Value| matches!(own(at, &format!("{step}.md")), Ok(Some(raw)) if parse(&raw).says("Decision").iter().any(|s| s.text == bare(text(&p["text"]))));
+    // Whether what is to be said of a line is said in a step: in its own, or, once it is gone from there, wherever somebody put it.
+    let is_in = |p: &Value, at: &str| {
+        let told = |step: &str| as_guess(idea, step, text(&p["text"])).is_some();
+        let (own, put) = (home(p), |step: &str| !told(step) && stands(step, p));
+        if stands(own, p) || !told(own) || !STEPS.iter().any(|(_, step, _)| put(step)) { at == own } else { put(at) }
+    };
     let mut out = vec![];
-    for step_ in STEPS.map(|(_, path, _)| path).into_iter().chain([UNKNOWN, MARKET, TRIED, SUM]) {
-        let path = format!("{step_}.md");
-        let there = own(at, &path)?;
+    for step_ in STEPS.map(|(_, path, _)| path).into_iter().chain([UNKNOWN, MARKET]).chain(ALIVE) {
+        // Where an earlier noguess did not keep what it told a map, the version that has is all there.
+        if !whole && was["id"] == v["id"] && step_ != UNKNOWN && !ALIVE.contains(&step_) { continue }
+        let (path, told) = (format!("{step_}.md"), told(idea, step_));
+        let was_told = |line: &str| told.iter().any(|told| told == line);
+        // What is not known yet may stand in another step already: a file is only for what does not.
+        let there = own(at, &path)?.or((step_ == UNKNOWN).then(String::new));
         let given = files.iter().find(|(file, _)| *file == path).map(|(_, body)| body.clone());
+        let is: Vec<String> = given.as_deref().map(all_of).unwrap_or_default().into_iter().map(|said| said.text).collect();
+        let still = |line: &str| is.iter().any(|is| is == line);
+        // What is done there says nothing any more, and can be to do again. Only where it is known what it was told can one say that.
+        let had: Vec<String> = there.as_deref().map(all_of).unwrap_or_default().into_iter().filter(|said| !said.done || !whole).map(|said| said.text).collect();
         // What the whole file would say now that the one there does not, and that it was not told before: somebody may have put it right since.
-        let news = |name: &str| -> Vec<String> {
-            let had: Vec<String> = there.as_deref().map(all_of).unwrap_or_default();
-            given.as_deref().map(parse).iter().flat_map(|file| file.says(name)).map(|s| s.text).filter(|s| !was_told(s) && !had.iter().any(|had| had.ends_with(s))).collect()
-        };
-        let mine = |p: &&&Value| STEPS.iter().any(|(part, path, _)| p["part"] == *part && *path == step_);
+        let news = |name: &str| -> Vec<String> { given.as_deref().map_or(vec![], |file| parse(file).says(name)).into_iter().map(|s| s.text).filter(|s| !was_told(s) && !had.iter().any(|had| had.ends_with(s))).collect() };
         let says = |start: &str, p: &Value| format!("{start}{}", text(&p["text"]));
         let (mut tasks, mut notes): (Vec<String>, Vec<String>) = (vec![], vec![]);
         if let Some(there) = &there {
             match step_ {
-                UNKNOWN => tasks = unknowns(idea, v).into_iter().filter(|s| !asked.contains(&bare(s))).collect(),
+                UNKNOWN => tasks = unknowns(list(&idea["open"]), list(&v["sheet"]["next"])).into_iter().filter(|s| !list(&has.told[UNKNOWN]).iter().chain(told).any(|there| same(text(there), s)) && !had.contains(&bare(s))).collect(),
                 MARKET => {
-                    notes = found.into_iter().flat_map(finds).filter(|(_, f)| !there.contains(text(&f["url"]))).map(noted).collect();
+                    // The address of one page can begin as that of another does: it is that one where nothing but a dot or the like comes after it.
+                    let names = |says: &str, url: &str| says.match_indices(url).any(|(at, _)| !says[at + url.len()..].chars().take_while(|c| !c.is_whitespace() && *c != ')').any(char::is_alphanumeric));
+                    notes = found.into_iter().flat_map(finds).filter(|(_, f)| ![there.as_str()].into_iter().chain(told.iter().map(text)).any(|says| names(says, text(&f["url"])))).map(noted).collect();
                     if !notes.is_empty() { tasks.push("Go over what the last web search found, under Notes.".into()) }
                 }
-                TRIED | SUM => {
+                TRIED | SUM | FIRST | EDGE => {
                     tasks = news("Decision").into_iter().map(|s| format!("{NOW}{s}")).chain(news("Tasks")).collect();
                     notes = news("Notes");
+                    // What the brief said there and does not any more: it may stand in the other of its two steps now.
+                    if [FIRST, EDGE].contains(&step_) { tasks.extend(parse(there).says("Decision").iter().filter(|s| was_told(&s.text) && !still(&s.text)).map(|s| format!("{GONE}{}", s.text))) }
                 }
                 _ => {
-                    tasks.extend(fresh.iter().filter(mine).map(|p| says(if p["basis"] == "guess" { MAYBE } else { NOW }, p)));
-                    tasks.extend(gone.iter().filter(mine).map(|p| says(GONE, p)));
-                    notes = fresh.iter().chain(&sure).filter(mine).filter_map(|p| shown(p)).collect();
+                    let open = parse(there).tasks();
+                    let [fresh, sure, gone] = [&fresh, &sure, &gone].map(|all| all.iter().copied().filter(|p| is_in(p, step_)).collect::<Vec<_>>());
+                    let waits = |start: &str, p: &Value| open.contains(&bare(&says(start, p)));
+                    for p in &fresh {
+                        let start = match (p["basis"] == "guess", stands(step_, p)) { (true, true) => SURE, (true, false) => MAYBE, (false, true) => continue, (false, false) => NOW };
+                        tasks.push(says(start, p));
+                    }
+                    // What nobody has written there yet is not to be taken out, nor what the idea has there by now as well.
+                    for p in gone { if !still(&bare(text(&p["text"]))) && (stands(step_, p) || !waits(NOW, p) && !waits(MAYBE, p)) { tasks.push(says(GONE, p)) } }
+                    // What was to be confirmed and then written there is only to be written by now.
+                    for p in &sure { if waits(MAYBE, p) { tasks.push(says(NOW, p)) } }
+                    notes = [fresh, sure].concat().into_iter().filter_map(shown).collect();
                 }
             }
         }
@@ -450,20 +554,33 @@ fn tell(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Resul
             notes.push(format!("The idea changed on {}: {why}", day(&v["at"])));
         }
         let mut now = there.clone().or(given.clone()).unwrap_or_default();
-        if now.is_empty() && !tasks.is_empty() { now = step(&[], &[], &[], 1) }
+        if now.trim().is_empty() && !tasks.is_empty() { now = step(&[], &[], &[], 1) }
         let more = add(now.clone(), "Tasks", &["Evidence", "Notes", "For the blueprint"], &tasks.iter().map(|t| format!("[ ] {t}")).collect::<Vec<_>>());
+        let more = tick(&more, false, |task| tasks.iter().any(|t| bare(t) == task));
         now = add(if more == now { now } else { reopen(&more) }, "Notes", &["Evidence", "For the blueprint"], &notes);
-        // What the person said is right by now is nothing to ask them again, nor is a number that is another one by now. A task that somebody
-        // else wrote there, or wrote something to, is theirs.
-        let mut rows: Vec<String> = now.split('\n').map(String::from).collect();
-        let open = given.as_deref().map(parse).map_or(vec![], |file| file.tasks());
-        for task in section(&rows, "Tasks").map_or(vec![], |within| statements(&rows, within)) {
-            if !task.done && (sure.iter().filter(mine).any(|p| task.text == bare(&says(SURE, p))) || task.text.starts_with(HOW_MUCH) && was_told(&task.text) && !open.contains(&task.text)) { rows[task.at] = re!(r"^(\s*[-*+]\s+)(?:\[ \]\s+)?").replace(&rows[task.at], "${1}[x] ").into_owned() }
-        }
-        let now = rows.join("\n");
+        // What the person said is right by now is nothing to ask them again, nor is what they answered, or a number that is another one by now. What
+        // was to be written or taken out, and they thought better of, is not. Any other task that somebody else wrote there, or wrote something to,
+        // is theirs, and nobody agrees with a search by going back to before it.
+        let over = |task: &str| {
+            let says = task.strip_prefix(MAYBE).map_or(task.strip_prefix(NOW).unwrap_or(task).into(), |says| format!("{SURE}{says}"));
+            step_ != MARKET && [NOW, MAYBE, HOW_MUCH, SURE, CAME].iter().any(|start| task.starts_with(start)) && was_told(&says) && !still(&says)
+                // It can stand in any of its steps, in any words.
+                || question(task).is_some_and(|q| was_asked(idea, &q) && !list(&idea["open"]).iter().any(|o| same(text(&o["q"]), &q)))
+                || task.strip_prefix(GONE).is_some_and(still)
+                || task.strip_prefix(TEXT).is_some_and(|is| is != bare(text(&v["text"])) && list(&idea["versions"]).iter().any(|x| is == bare(text(&x["text"]))))
+                // What is a guess again is to be confirmed first.
+                || !ALIVE.contains(&step_) && task.strip_prefix(NOW).is_some_and(|is| still(&format!("{SURE}{is}")))
+        };
+        // One that somebody moved to another step is done there, unless that has a line of the same words itself, or they are a guess in another part.
+        let right = |p: &&&Value| home(p) == step_ || as_guess(idea, step_, text(&p["text"])).is_none() && !(stands(step_, p) && stands(home(p), p)) && !points(v).iter().any(|other| other["basis"] == "guess" && bare(text(&other["text"])) == bare(text(&p["text"])));
+        let now = tick(&now, true, |task| over(task) || sure.iter().filter(right).any(|p| [SURE, MAYBE].iter().any(|start| task == bare(&says(start, p)))));
         if now != there.unwrap_or_default() { out.push((path, now)) }
     }
-    for (path, now) in out {
+    Ok(out)
+}
+
+fn tell(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Result<(), String> {
+    for (path, now) in adds(idea, v, at, files)? {
         let file = at.join("map").join(path);
         let half = file.with_extension(format!("md.{}.half", secret()));
         let done = fs::create_dir_all(file.parent().unwrap_or(at)).and_then(|()| fs::write(&half, now)).and_then(|()| fs::rename(&half, &file));
@@ -474,16 +591,25 @@ fn tell(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Resul
 }
 
 /// All that a file says, line by line.
-fn all_of(file: &str) -> Vec<String> {
+fn all_of(file: &str) -> Vec<Said> {
     let file = parse(file);
-    ["Decision", "Tasks", "Notes"].iter().flat_map(|name| file.says(name)).map(|said| said.text).collect()
+    ["Decision", "Tasks", "Notes"].iter().flat_map(|name| file.says(name)).collect()
+}
+
+/// Ticks some of its tasks as done, or takes that back.
+fn tick(file: &str, done: bool, which: impl Fn(&str) -> bool) -> String {
+    let mut rows: Vec<String> = file.split('\n').map(String::from).collect();
+    for task in section(&rows, "Tasks").map_or(vec![], |within| statements(&rows, within)) {
+        if task.done != done && which(&task.text) { rows[task.at] = re!(r"^(\s*(?:[-*+]|\d+[.)])\s+)(?:\[[ xX]\]\s+)?").replace(&rows[task.at], if done { "${1}[x] " } else { "${1}[ ] " }).into_owned() }
+    }
+    rows.join("\n")
 }
 
 /// Writes the map into a project's folder, whole or not at all. One that is there is only added to, and only when it is this idea's. Gives what
-/// the idea keeps of it: where it is, the version it is from, and what it was told of the numbers and of what was tried, which change within one.
+/// the idea keeps of it: where it is, the version it is from, and all it was told, of which some changes within one.
 pub fn hand(idea: &Value, v: &Value, at: &Path) -> Result<Value, String> {
     let (files, to) = (map(idea, v)?, at.join("map"));
-    let told: Vec<String> = files.iter().filter(|(path, _)| [TRIED, SUM].iter().any(|step| path.starts_with(step))).flat_map(|(_, body)| all_of(body)).collect();
+    let told: Value = files[1..].iter().map(|(path, body)| (path.trim_end_matches(".md").to_string(), all_of(body).into_iter().map(|said| said.text).collect::<Value>())).collect();
     let is = |at: &Path| json!({ "folder": short(at), "v": v["id"], "told": told });
     if to.exists() {
         // A project that was moved is where they say, once there is no map any more where it was.
@@ -548,11 +674,14 @@ fn slug(name: &str) -> String {
     if name.is_empty() { "my-idea".into() } else { name }
 }
 
-/// Where an idea is built, or would be, and whether that is there: its own project; or what they picked, which is the project itself unless it
-/// only holds others; or a new folder beside the project that was worked on last.
+/// Where an idea is built, or would be, and whether that is there: its own project, with how many steps of its map the version they are at would
+/// add to; or what they picked, which is the project itself unless it only holds others; or a new folder beside the project that was worked on last.
 pub fn spot(idea: &Value, picked: &str, known: &[String]) -> Result<Value, String> {
     if picked.is_empty() && let Some(folder) = idea["map"]["folder"].as_str() {
-        return Ok(json!({ "folder": folder, "there": place(folder)?.join("map/MAP.md").exists() }));
+        let at = place(folder)?;
+        // Where nobody can say, handing it over says why.
+        let more = || { let v = version(idea, idea["current"].as_i64().unwrap_or(0))?; adds(idea, v, &at, &map(idea, v)?) };
+        return Ok(json!({ "folder": folder, "there": at.join("map/MAP.md").exists(), "adds": more().ok().map(|all| all.len()) }));
     }
     let home = place("~")?;
     let at = if picked.is_empty() { beside(idea, known)? } else { place(picked)? };

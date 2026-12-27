@@ -55,7 +55,7 @@ fn begin() -> Result<(), String> {
             // The page brings it in: one noguess alone writes to the ideas.
             folder if from.is_empty() && !folder.starts_with('-') => {
                 let at = std::path::absolute(folder).map_err(|e| format!("{folder}: {e}"))?;
-                from = handover::bring(&at.to_string_lossy())?.folder;
+                from = handover::bring(&at.to_string_lossy(), &|_| None)?.folder;
             }
             other => port = other.strip_prefix("--port=").ok_or(format!("Unknown option '{other}': noguess --help has them all"))?.into(),
         }

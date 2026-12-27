@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "cn"
 import { X } from "lucide-react"
-import { PARTS, fills, type Direction, type Part, type Version } from "@/idea"
+import { PARTS, fills, proven, type Direction, type Part, type Version } from "@/idea"
 import { Seconds } from "@/ask"
 import { goHere, goTo, see, stay, viewport } from "@/canvas"
 import { Flower, Petal } from "@/flower"
@@ -12,8 +12,9 @@ import { TRY, asks } from "@/next"
 import { Choice, SIZE, type Option } from "@/options"
 import { ACROSS, place, type Box } from "@/place.ts"
 import { usePrefs } from "@/prefs"
+import { Middle, Percent } from "@/proven"
 import { play } from "@/sound"
-import { doing, given, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/store"
+import { GUEST, doing, given, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/store"
 import { ties, type Ends } from "@/ties"
 import { Steps } from "@/timeline"
 import { HIGH, KEYS, Names, Opened, SPOT, face, side, stepOf, type Room } from "@/version"
@@ -187,12 +188,13 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
             {v ? (
               <button type="button" data-hit data-small data-size={id} ref={sized} inert={open} onClick={() => go(id)}
                 className={cn("flex w-64 items-start gap-1.5 py-2.5 ps-10 pe-3 text-start text-sm leading-5 outline-none transition-opacity duration-200", open ? "opacity-0" : "delay-150")}>
-                <span className="text-muted-foreground tabular-nums"><span className="sr-only">Version </span>{id}</span><span dir={side(v.title)} className="along min-w-0 flex-1 text-pretty wrap-anywhere">{v.title}</span>
+                <span className="text-muted-foreground tabular-nums"><span className="sr-only">Version </span>{id}</span><span dir={side(v.title)} className="along min-w-0 flex-1 text-pretty wrap-anywhere">{v.title}</span>{v.sheet && !GUEST && <Percent n={proven(v.sheet).percent} />}
               </button>
             ) : <Making job={mine!} size={String(id)} />}
             <div className="bloom pointer-events-none absolute top-0 left-0 origin-top-left" style={{ width: spot.size, height: spot.size, transform: open ? `translate(${spot.x}px, ${spot.y + down}px)` : `translate(12px, 10px) scale(${20 / spot.size})` }}>
               <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && mascot !== "off"} />
               {open && !small && <Names v={v!} room={room} lit={lit} pointed={pointed} onPick={v!.sheet && pick} />}
+              {open && !small && v!.sheet && !GUEST && <Middle sheet={v!.sheet} />}
             </div>
             {open && <Opened v={v!} room={room} spot={spot} step={step} job={mine} pointed={pointed} onPoint={point} onPick={pick} />}
           </div>

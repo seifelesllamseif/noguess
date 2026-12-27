@@ -3,7 +3,7 @@ import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { Check, LoaderCircle } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, compare, counted, fills, research, roots, since, version, type Find, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
+import { BRIEF, PARTS, briefed, compare, counted, fills, research, roots, since, version, type Count, type Find, type Idea, type Part, type Piece, type Point, type Version } from "@/idea"
 import { called, into, missing, own, type Label } from "@/words"
 import { Seconds, Wrong } from "@/ask"
 import { bloom } from "@/bloom"
@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/parts/dialog"
 import { readPrefs, setPref, usePrefs } from "@/prefs"
 import { Fold, Segmented, Switch } from "@/settings"
 import { drawn, set, translate, useNow } from "@/store"
-import { comes, comesTo, leaves, much, range } from "@/sum"
+import { back, comes, comesTo, leaves, months, much, range, starts } from "@/sum"
 import { Swap } from "@/swap"
 import { KEYS, guesses, said, side, site } from "@/version"
 
@@ -222,18 +222,22 @@ async function savePng(svg: string, name: string) {
 
 export function markdown(idea: Idea, v: Version, says = tongues(idea, v)) {
   return says.map((on) => {
-    const { t, say } = on, web = research(idea, v), out = [`# ${say(idea.name)}`, say(v.text)]
+    const { t, say } = on, web = research(idea, v), brief = briefed(idea, v)?.brief, out = [`# ${say(idea.name)}`, say(v.text)]
     // The link comes last: a day after it would stand on its other side where one reads from the right.
     const find = (list: Find[]) => list.map((f) => { const name = f.name ?? f.q; return `- ${name ? `**${say(name)}**: ` : ""}${say(f.text)} (${listed([...notes(f, on), f.url], on)})` }).join("\n")
     const add = (title: Label, body: string, level = "##") => { if (body) out.push(`${level} ${t(title)}`, body) }
+    if (brief) out.push(`## ${t("The brief")}`, brief.map((it) => `- **${t(BRIEF[it.of])}**: ${say(it.text)}${it.basis === "guess" ? ` (${t("A guess")})` : ""}`).join("\n"))
     if (v.sheet) out.push(`## ${t("What is known and what is a guess")}`)
     for (const part of KEYS) add(PARTS[part], said(v).filter((p) => p.part === part).map((p) => `- ${say(p.text)}${p.basis === "guess" ? ` (${t("A guess")})` : ""}${p.url ? ` (${p.url})` : ""}`).join("\n"), "###")
     if (tried(v).length) out.push(`## ${t("What was tried")}`, ...tried(v).map((w) => `- **${say(w.asked!)}** ${say(w.said)}\n  - ${t("Right if")}: ${say(w.yes!)}\n  - ${t("Wrong if")}: ${say(w.no!)}`))
     const sum = counted(idea, v)?.numbers
     if (sum) {
-      const to = t("1 to 2"), adds = (all: [number, number]) => comesTo(all, say(sum.unit), to)
-      out.push(`## ${t("The numbers")}`, say(sum.title), ...sum.lines.flatMap((row) => [`### ${say(row.name)}: ${row.out ? "\u2212 " : ""}${adds(comes(row))}`,
-        row.of.map((n, i) => `- ${i ? "× " : ""}${much(n, to)} ${say(n.name)}${n.basis === "guess" ? ` (${t("A guess")})` : ""}${n.url && n.basis !== "said" ? ` (${n.url})` : ""}`).join("\n")]), `**${t(leaves(sum))}: ${adds(range(sum))}**`)
+      const to = t("1 to 2"), { once = [], people = [] } = sum, pays = months(sum)
+      const list = (of: Count[], by: string) => of.map((n, i) => `- ${i ? by : ""}${much(n, to)} ${say(n.name)}${n.basis === "guess" ? ` (${t("A guess")})` : ""}${n.url && n.basis !== "said" ? ` (${n.url})` : ""}`).join("\n")
+      out.push(`## ${t("The numbers")}`, say(sum.title), ...sum.lines.flatMap((row) => [`### ${say(row.name)}: ${row.out ? "\u2212 " : ""}${comesTo(comes(row), say(sum.unit), to)}`, list(row.of, "× ")]), `**${t(leaves(sum))}: ${comesTo(range(sum), say(sum.unit), to)}**`)
+      if (once.length) out.push(`### ${t("To start")}: ${comesTo(starts(sum), say(sum.money!), to)}`, list(once, "+ "))
+      if (pays) out.push(`**${t("Months to earn it back")}: ${back(pays, to, t("1 or more"))}**`)
+      add("The market", list(people, ""), "###")
     }
     add("Still to find out", asked(idea, v).map((q) => `- ${say(q)}`).join("\n"))
     if (web) {
@@ -255,7 +259,7 @@ const EDIT = { new: "add", gone: "del", same: undefined }
 /** An idea's document opens on its cover; what changed between two versions opens with its name. `first`: only as much as its first page can hold. */
 function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v: Version; base: Version | null; says?: Tongue[]; first?: boolean }) {
   const [from, to] = order(v, base), web = base ? undefined : research(idea, to), known = fills(to.sheet), all = said(to), open = guesses(to)
-  const next = base ? [] : asked(idea, to), sum = base ? undefined : counted(idea, to)?.numbers
+  const next = base ? [] : asked(idea, to), brief = base ? undefined : briefed(idea, to)?.brief, sum = base ? undefined : counted(idea, to)?.numbers, pays = sum && months(sum)
   // As much of the idea as a cover has room for; a longer one has a page of its own.
   const long = Math.max(...says.map(({ say }) => say(to.text).length)) > (says.length > 1 ? 600 : 900)
   const parts = KEYS.map((part) => ({ part, list: points(part, from, to) })).filter(({ list }) => list.length && (!base || list.some((p) => p.kind !== "same")))
@@ -263,6 +267,13 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
   const Row = ({ as: Tag = "div", className, more, children }: { as?: "div" | "li"; className?: string; more?: boolean; children: (on: Tongue) => ReactNode }) => (
     <Tag className={cn("row", className)} data-more={more || undefined}>{says.map((on, i) => <div key={i} lang={on.lang} dir={on.rtl ? "rtl" : "ltr"}>{children(on)}</div>)}</Tag>
   )
+  const Counts = ({ name, comes, of, by = "" }: { name: (on: Tongue) => string; comes: (on: Tongue) => string; of: Count[]; by?: string }) => (
+    <div className="known">
+      <Row className="head">{(on) => <h3><bdi>{name(on)}</bdi><span><bdi>{comes(on)}</bdi></span></h3>}</Row>
+      <ul className="points">{of.map((n, i) => <Row as="li" key={n.name}>{({ t, say, dir }) => <><Petal fill={n.basis === "guess" ? 0 : 1} /><span dir={dir(n.name)}>{i > 0 && by}<bdi>{much(n, t("1 to 2"))}</bdi> {say(n.name)}{n.url && n.basis !== "said" && <> <Link url={n.url} /></>}</span></>}</Row>)}</ul>
+    </div>
+  )
+  const Comes = ({ of, comes }: { of: Label; comes: (on: Tongue) => string }) => <Row className="known">{(on) => <h3><bdi>{on.t(of)}</bdi><b className="ms-auto"><bdi>{comes(on)}</bdi></b></h3>}</Row>
   const Title = ({ of, also }: { of: Label; also?: (on: Tongue) => ReactNode }) => <Row className="head">{(on) => <h2><bdi>{on.t(of)}</bdi>{also?.(on)}</h2>}</Row>
   const Finds = ({ title, list }: { title: Label; list: Find[] }) => list.map((f, i) => (
     <Row key={i} className="part" more={i > 0}>{(on) => { const { t, say, dir } = on, name = say(f.name ?? f.q ?? ""); return <><h4>{!i && <bdi>{t(title)}</bdi>}</h4><p dir={dir(f.text)}>{name && <b><bdi>{name}</bdi>{/[.?!…؟。]$/.test(name) ? "" : "."} </b>}{say(f.text)} <Link url={f.url} /> <bdi className="quiet">{listed(notes(f, on), on)}</bdi></p></> }}</Row>
@@ -293,6 +304,10 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
       )}
       {!(first && !base) && <>
         {!base && long && <section className="fresh-page"><Title of="The idea" /><Row>{({ say, dir }) => <div className="words" dir={dir(to.text)}>{text(say(to.text))}</div>}</Row></section>}
+        {brief && <section className="whole"><Title of="The brief" />{(Object.keys(BRIEF) as (keyof typeof BRIEF)[]).map((of) => { const list = brief.filter((it) => it.of === of); return list.length > 0 && <div key={of} className="known">
+          <Row className="head">{({ t }) => <h3><bdi>{t(BRIEF[of])}</bdi></h3>}</Row>
+          <ul className="points">{list.map((it) => <Row as="li" key={it.text}>{({ say, dir }) => <><Petal fill={it.basis === "guess" ? 0 : 1} /><span dir={dir(it.text)}>{say(it.text)}</span></>}</Row>)}</ul>
+        </div> })}</section>}
         {parts.length > 0 && (
           <section>
             <Title of={base ? "What changed" : "What is known and what is a guess"} />
@@ -311,13 +326,11 @@ function Doc({ idea, v, base, says = tongues(idea, v), first }: { idea: Idea; v:
         {sum && (
           <section className="whole">
             <Title of="The numbers" also={({ say }) => <span><bdi>{say(sum.title)}</bdi></span>} />
-            {sum.lines.map((row, i) => (
-              <div key={i} className="known">
-                <Row className="head">{({ t, say }) => <h3><bdi>{say(row.name)}</bdi><span><bdi>{row.out && "\u2212 "}{comesTo(comes(row), say(sum.unit), t("1 to 2"))}</bdi></span></h3>}</Row>
-                <ul className="points">{row.of.map((n, i) => <Row as="li" key={n.name}>{({ t, say, dir }) => <><Petal fill={n.basis === "guess" ? 0 : 1} /><span dir={dir(n.name)}>{i > 0 && "× "}<bdi>{much(n, t("1 to 2"))}</bdi> {say(n.name)}{n.url && n.basis !== "said" && <> <Link url={n.url} /></>}</span></>}</Row>)}</ul>
-              </div>
-            ))}
-            <Row className="known">{({ t, say }) => <h3><bdi>{t(leaves(sum))}</bdi><b className="ms-auto"><bdi>{comesTo(range(sum), say(sum.unit), t("1 to 2"))}</bdi></b></h3>}</Row>
+            {sum.lines.map((row, i) => <Counts key={i} name={({ say }) => say(row.name)} comes={({ t, say }) => (row.out ? "\u2212 " : "") + comesTo(comes(row), say(sum.unit), t("1 to 2"))} of={row.of} by="× " />)}
+            <Comes of={leaves(sum)} comes={({ t, say }) => comesTo(range(sum), say(sum.unit), t("1 to 2"))} />
+            {!!sum.once?.length && <Counts name={({ t }) => t("To start")} comes={({ t, say }) => comesTo(starts(sum), say(sum.money!), t("1 to 2"))} of={sum.once} by="+ " />}
+            {pays && <Comes of="Months to earn it back" comes={({ t }) => back(pays, t("1 to 2"), t("1 or more"))} />}
+            {!!sum.people?.length && <Counts name={({ t }) => t("The market")} comes={({ t }) => much(sum.people![0], t("1 to 2"))} of={sum.people} />}
           </section>
         )}
         {next.length > 0 && <section className="whole"><Title of="Still to find out" /><ul className="asks">{next.map((q) => <Row as="li" key={q}>{({ say, dir }) => <p dir={dir(q)}>{say(q)}</p>}</Row>)}</ul></section>}

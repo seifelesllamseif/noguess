@@ -113,6 +113,8 @@ export const Scale = drawn(<><Path d="M12 2.5V17M4.5 6.5H10M14 6.5h5.5M7.5 20.5h
 export const Abacus = drawn(<><Path d="M4 2.5v19M20 2.5v19M4 7.5h16M4 16.5h16" /><Solid m="right" d="M6.5 4.5h3.4v6H6.5z" /><Solid m="right" d="M11 4.5h3.4v6H11z" /><Solid m="left" d="M14 13.5h3.4v6H14z" /></>)
 /** Something to try out there: a sheet that is put up, with strips to tear off. One is gone. */
 export const Notice = drawn(<><Path d="M20 12.5V3H4v18h11.5" /><Draw d="M8 7.5h8" /><Path d="M4 13h11.5M7.8 13v8M11.6 13v8M15.4 13v8" /><Solid m="drop" d="M18 15.5h3.8V23H18z" /></>)
+/** What is built first: something that goes into its box, which stands open. */
+export const Crate = drawn(<><Path d="M4.2 10v10.5h15.6V10M4.2 10 1.8 5.4M19.8 10l2.4-4.6" /><Solid m="drop" d="M8.7 7.6h6.6v6.6H8.7z" /></>)
 
 export const OF_STATE: Record<State, Icon> = { shaping: Sprout, parked: Pause, dropped: Dropped, building: Hammer }
 

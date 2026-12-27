@@ -1,6 +1,7 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { aged, compare, confirmed, fills, lanes, left, research, tokens, type Idea, type Research, type Version } from "../src/idea.ts";
+import { aged, briefed, compare, confirmed, fills, lanes, left, proven, research, stands, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -10,6 +11,19 @@ test("research counts for what grew out of its version, not for a branch beside 
   const idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null), v(2, 1, { research: found }), v(3, 2), v(4, 1)] };
   assert.equal(research(idea, idea.versions[2]), found);
   assert.equal(research(idea, idea.versions[3]), undefined);
+});
+
+test("a brief stands for what grew out of its version, until one is written there", () => {
+  const plan = (text: string): Plan[] => [{ of: "first", text, basis: "guess" }], idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null, { brief: plan("a") }), v(2, 1, { brief: [] }), v(3, 2, { brief: plan("b") }), v(4, null)] };
+  assert.deepEqual(idea.versions.map((x) => briefed(idea, x)?.id), [1, 1, 3, undefined]);
+});
+
+test("how much is proven is counted as the engine counts it, line by line", () => {
+  for (const is of JSON.parse(readFileSync(new URL("proven.json", import.meta.url), "utf8")) as (Sheet & { what: string; proven: number })[]) assert.equal(proven(is).percent, is.proven, is.what);
+  const line = (more: Partial<Point>): Point => ({ part: "risk", text: "", basis: "said", ...more });
+  assert.deepEqual([line({}), line({ from: "map" }), line({ from: "try" }), line({ by: "Lena" }), line({ basis: "found" }), line({ basis: "guess", against: true }), line({ against: true })].map(stands), ["said", "said", "shown", "shown", "shown", "guess", "against"]);
+  const { all, sum, percent } = proven({ next: [], points: [line({}), line({ basis: "found", against: true })] });
+  assert.deepEqual([all.filter((is) => is === "none").length, sum, percent], [5, 0, 0], "each part nothing is said about is one more, and it is never less than nothing");
 });
 
 test("what was found and is not in the idea is listed, what speaks against it first", () => {

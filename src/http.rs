@@ -2,7 +2,6 @@
 use crate::helpers::{held, parse};
 use serde_json::Value;
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -24,14 +23,17 @@ pub struct Door {
     inside: Mutex<Vec<(usize, Arc<TcpStream>, String)>>,
 }
 
+/// What is done with one of them. It says whose key it was shown.
+type Meets = dyn Fn(&TcpStream, &dyn Fn(&str)) -> io::Result<()> + Sync;
+
 impl Door {
     /// With room for `most` at once. So many places of `own` are a key's: what it takes beyond them is held like a stranger's.
     pub const fn new(most: usize, own: usize) -> Door {
         Door { most, own, inside: Mutex::new(vec![]) }
     }
 
-    /// Lets in whoever comes. Where there is no room, the one who has held a place longest gives way. `answer` says whose key it was shown.
-    pub fn open(&'static self, listener: &TcpListener, answer: impl Fn(&TcpStream, &dyn Fn(&str)) -> io::Result<()> + Copy + Send + 'static) -> ! {
+    /// Lets in whoever comes. Where there is no room, the one who has held a place longest gives way.
+    pub fn open(&'static self, listener: &TcpListener, answer: &'static Meets) -> ! {
         let mut from = 0;
         loop {
             from += 1;
@@ -58,7 +60,8 @@ pub struct Request {
     pub method: String,
     pub path: String,
     pub query: String,
-    headers: HashMap<String, String>,
+    /// All that comes before what is sent along, as it came.
+    head: String,
     start: Vec<u8>,
     until: Instant,
 }
@@ -82,16 +85,14 @@ impl Request {
             if let Some(at) = start.windows(4).position(|w| w == b"\r\n\r\n") { break at }
         };
         let head = String::from_utf8_lossy(&start[..end]).into_owned();
-        let mut lines = head.split("\r\n");
-        let mut first = lines.next().unwrap_or("").split(' ');
+        let mut first = head.split("\r\n").next().unwrap_or("").split(' ');
         let (method, url) = (first.next().unwrap_or("").into(), first.next().unwrap_or(""));
         let (path, query) = url.split_once('?').unwrap_or((url, ""));
-        let headers = lines.filter_map(|line| line.split_once(':')).map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().into())).collect();
-        Ok(Some(Request { method, path: path.into(), query: query.into(), headers, start: start.split_off(end + 4), until }))
+        Ok(Some(Request { method, path: path.into(), query: query.into(), head, start: start.split_off(end + 4), until }))
     }
 
     pub fn header(&self, name: &str) -> &str {
-        self.headers.get(name).map_or("", String::as_str)
+        self.head.split("\r\n").skip(1).filter_map(|line| line.split_once(':')).filter(|(is, _)| is.trim().eq_ignore_ascii_case(name)).last().map_or("", |(_, value)| value.trim())
     }
 
     /// What its address says after the question mark. Nothing here is asked for by a name that would have to be unpacked first.

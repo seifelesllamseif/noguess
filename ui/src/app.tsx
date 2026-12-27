@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Check, ChevronDown, Ellipsis, Square } from "lucide-react"
 import { cn } from "cn"
-import { STATES, counted, research, type State } from "@/idea"
+import { STATES, counted, research, unplanned, type State } from "@/idea"
 import { GoButton, Slide, Zoom } from "@/bar"
 import { Build } from "@/build"
 import { Canvas, fitAll, mapKey, stay, viewport } from "@/canvas"
@@ -28,7 +28,7 @@ import { Share } from "@/share"
 import { play } from "@/sound"
 import { Sidebar } from "@/sidebar"
 import { Swap } from "@/swap"
-import { GUEST, around, ask, atWork, back, bringIn, build, current, end, forth, given, leaveStep, load, run, set, setState, show, stop, useNow } from "@/store"
+import { GUEST, around, ask, atWork, back, bringIn, current, end, forth, given, leaveStep, load, run, set, setState, show, stop, toBuild, useNow } from "@/store"
 import { comesTo, range } from "@/sum"
 import { toggleTheme, useDark } from "@/theme"
 import { MOD, Quiet, REDO, SHIFT, Tip } from "@/tip"
@@ -49,7 +49,7 @@ function Page() {
   const now = useNow(), { idea, job, card, part, step, scene, rows, from, wrong, news } = now, v = current(idea), { back: before, on: after } = around(now), { mascot } = usePrefs(), busy = atWork(now)
   const width = useSyncExternalStore(onSize, () => innerWidth), high = useSyncExternalStore(onSize, () => innerHeight), dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN); return saved ? saved === "1" : matchMedia("(width < 48rem)").matches || !rows?.length })
-  const [finding, setFinding] = useState(false), [settings, setSettings] = useState(false), [sharing, setSharing] = useState(false), [exporting, setExporting] = useState<boolean | Kind>(false), [copied, setCopied] = useState(false), [asking, setAsking] = useState(false)
+  const [finding, setFinding] = useState(false), [settings, setSettings] = useState(false), [sharing, setSharing] = useState(false), [exporting, setExporting] = useState<boolean | Kind>(false), [copied, setCopied] = useState(false), [asking, setAsking] = useState("")
   const above = useRef<HTMLDivElement>(null)
   const beside = min || width < 768 ? 0 : 312
   // What can be done with the idea is on wires around its card, with words where that keeps enough room for its own. In a small window it is in the toolbar.
@@ -76,7 +76,7 @@ function Page() {
   }
   const toggle = () => setMin((m) => !m), change = () => set({ card: card === "change" ? null : "change", wrong: null })
   /** Where it can go is known in a moment. Until then it shows that it opens, and keeps the focus, which it gets back later. */
-  const hand = () => { if (asking) return; setAsking(true); set({ card: null }); void build().finally(() => setAsking(false)) }
+  const hand = () => { const { id } = idea!; if (asking === id) return; setAsking(id); void toBuild().finally(() => setAsking((is) => is === id ? "" : is)) }
   const found = finds(idea && v ? research(idea, v) : undefined), open = v?.questions?.filter(({ q }) => !given(now)[q]).length ?? 0
   const sum = idea && v && counted(idea, v)?.numbers, it = idea?.try, opens = (step: string) => () => { play("up"); set({ step, card: null, part: null, wrong: null }) }
   const tools: Option[] = !idea || !v ? [] : [
@@ -86,7 +86,7 @@ function Page() {
     { does: "look", label: "Web", line: found ? `${found} found` : "What is out there", icon: Globe, keys: "search research look", run: () => { if (found) set({ tab: "web", card: null }); else void run("look") }, off: !!job },
     { does: "count", label: "Numbers", line: sum ? comesTo(range(sum), sum.unit) : "How big it could be", icon: Abacus, keys: "count sum money market size price", run: sum ? opens(SUM) : () => void run("count"), off: !v.sheet || !!job && !sum },
     { does: "try", label: "Try it", line: !it ? "A small real test" : !it.since ? "See what to try" : isOver(it) ? "What happened?" : `Day ${dayOf(it)} of ${it.days}`, icon: Notice, keys: "test experiment validate real people", run: it ? opens(TRY) : () => void run("try"), off: !it && (!!job || !guesses(v)) },
-    { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy, on: asking || !!now.building },
+    { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy || !!job && unplanned(idea, v), on: asking === idea.id || !!now.building },
   ]
   const tiles: Action[] = job ? [] : tools.slice(0, 6).filter((t) => !t.off)
   const actions: Action[] = [

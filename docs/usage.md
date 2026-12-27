@@ -73,29 +73,37 @@ window it is under the three dots of the bar.
   cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
 - **Web.** What does this already, what speaks for the idea, what speaks against it and
   what nobody seems to do yet. noguess then opens the pages itself: each find has its link,
-  the words of that page which show it and how old the page is, or says **not checked**.
+  the words of that page which show it and how old the page is, or says **not checked**. The apps
+  that do this already are looked up in Apple's App Store as well, and what people who use them
+  complain about there is among the finds.
   **Work it in** puts right what the search shows to be wrong. It takes back nothing you
   said, and what it leaves out comes first under **Web**, what speaks against the idea
-  before the rest. **Search again** looks anew once the idea has changed.
+  before the rest. **Search again** looks anew once the idea has changed, and **Google Trends**
+  opens with what people type in when they have the problem.
 - **Numbers.** Your idea as a sum, such as how many homes there are, how many of them join and
   what each pays, less what it costs. The AI says which numbers belong in it, the page works out
   what they come to, from the least to the most. Press a number to pull either end of it or to
   write it, and what is left goes along. The green mark shows from where on it is worth it, and
   **Matters most** stands at the number that changes the most. **Look them up** searches the web
-  for those that are guesses. When your idea has changed it can be counted again, and what you
-  set yourself stays as you set it.
+  for those that are guesses. Below the sum stand what is paid once **to start**, in how many
+  months that is earned back, and **the market** in three numbers: how many people have the problem,
+  how many of them it fits, and how many would be there after a year. When your idea has changed it
+  can be counted again, and what you set yourself stays as you set it.
 - **Try it.** Some guesses no search settles. This gives you the smallest thing to do out there
   for the one your idea hangs on most: what to do, the words to go there with, and who to ask.
   What would show it is right, and what wrong, is set before you begin, and yours to change.
   **Find real places** searches the web for groups, shops and places where those people are, each
   with its link. When its days are over noguess asks what happened, and your answer makes the
   next version. One is under way at a time, and you can drop it.
-- **Build it.** Hands it to [nomiss](#going-on-with-nomiss), or gives you [a PDF](#exporting-it).
+- **Build it.** Writes the brief first, for whoever builds it: the smallest first version, what is
+  not in it, and how you see that it works. Each line is a guess until you press its petal. Put any
+  of it in your own words, and put into the box what was left out after all. **Build it** there hands
+  it to [nomiss](#going-on-with-nomiss), or gives you [a PDF](#exporting-it).
 
-There is no score and no verdict. What there is instead is counted: how many lines are still a
-guess, who of those you shared it with calls a line right, each asked without knowing what the
-others said, and what your numbers come to. An idea is **Shaping**, **Parked**, **Dropped** or
-**Building** because you say so, and a dropped one is kept too.
+No AI rates your idea. What there is to say about it is counted: [how much of it is
+proven](#how-much-is-proven), who of those you shared it with calls a line right, each asked without
+knowing what the others said, and what your numbers come to. An idea is **Shaping**, **Parked**,
+**Dropped** or **Building** because you say so, and a dropped one is kept too.
 
 ## What counts as known
 
@@ -122,6 +130,21 @@ program that is no browser, some want a login, a PDF is not read, and without `c
 computer no page is. What rests on such a find stays a guess, and so does a line that only
 says something is not known. Open the link, and call it right yourself.
 
+## How much is proven
+
+This stands in the middle of the flower, at every version and beside your other ideas. Each line
+counts, and so does each part of the idea that nothing is said about yet:
+
+| | |
+|---|---|
+| A guess, or nothing said yet | 0 |
+| Your own word | ½ |
+| A web page says it, someone else does, or it came out of what you tried | 1 |
+| It is no guess, and speaks against the idea | −1 |
+
+What that comes to, of as many as there are, is the number. Press it to see it counted. Your own
+word alone gets an idea to 50% at most: for the rest you have to look, ask or try.
+
 ## Versions
 
 Every change is a version that grows out of the one you were at. They branch across the
@@ -140,8 +163,8 @@ since any other version, and how many tokens Claude used for it.
 Press **Share**, then **Copy link**, and send it. Whoever opens it signs with a name and
 sees the version you are at with its guesses, what was found and what is still open. They
 can call a guess right, say what is true instead, or tell you what they think of all of it.
-They do not see what you wrote word for word, its numbers, what you are trying, the other
-versions, your other ideas or what somebody else said.
+They do not see what you wrote word for word, its numbers, its brief, how much of it is proven, what
+you are trying, the other versions, your other ideas or what somebody else said.
 
 What they say waits under your idea, with their name on it, until you press **Work them
 in** or **Let them go**.
@@ -160,9 +183,8 @@ account.
 ## Exporting it
 
 **Save as PDF**, **Download as PNG** or **as SVG**, or **Copy as Markdown**, under your idea's own
-name and with nothing of noguess in it. What was tried goes along, what came of it and the numbers
-too. **More options** has any version, two of them beside
-each other, and the legend.
+name and with nothing of noguess in it. The brief goes along, what was tried and what came of it,
+and the numbers. **More options** has any version, two of them beside each other, and the legend.
 
 A PDF is made by the Chrome, Edge, Brave or Chromium on your computer, without a window, and
 comes down like any file. With none of them there, the print window of your browser opens, and
@@ -179,16 +201,19 @@ decided, from idea to retirement, in the project's own folder.
 
 **Build it**, **With nomiss**, writes the version you are at as such a map, in a new folder
 beside your last project or in one you choose. What is known goes in with where it comes from, and each guess
-becomes a task to confirm it: no step counts as decided. So do its numbers that are guesses, and
-what you tried stands there with what you had set as right and wrong. **Open in nomiss** runs
-`nomiss init` and `nomiss serve` there and shows the map. If nomiss is not on this
-computer, one press installs it from npm first.
+becomes a task to confirm it: no step counts as decided. So do its numbers that are guesses. The
+brief stands with the first version and with what is not in it, and what you tried with what you had
+set as right and wrong. **Open in nomiss** runs `nomiss init` and `nomiss serve` there and shows the
+map. If nomiss is not on this computer, one press installs it from npm first.
 
-Hand a later version over and the map is not written again: each step it changes gets a task
-that says what the idea says now. A new idea **From nomiss** goes the other way and
-makes one of a project's map, to think it over. So does `noguess .` in the project's folder. Bring
-the same project in again and you get the same idea, with a new version if its map says
-something new. **Unlink**, beside the project in **Build it**, lets go of it: nothing in the project
+Hand a later version over, or the same one with another brief, other numbers or a guess or a
+question that is settled, and the map is not written again: each step that changes gets a task that
+says what the idea says now, also where somebody there moved a line to another step. A new idea
+**From nomiss** goes the other way and makes one of a project's map, to think it over. So does
+`noguess .` in the project's folder. Bring the same project in again and you get the same idea, with
+a new version if its map says something new. A question somebody wrote there comes along, and is
+ticked there when you hand the idea over once it is answered; what else people wrote there to do is
+left alone. **Unlink**, beside the project in **Build it**, lets go of it: nothing in the project
 changes, and handing the idea over there again, or bringing the project in, links them anew.
 
 ## What it uses
@@ -204,11 +229,12 @@ is known of it. Measured with 0.1.2 on two short ideas, the tokens as the averag
 | **Directions** | 1,700 | 860 | 5 to 10 s |
 | **Web** | 232,000 | 17,000 | 54 s |
 | What the web said worked in | 3,500 | 1,700 | 11 to 14 s |
-| **Numbers** | 2,000 | 1,100 | 5 to 12 s |
+| **Numbers** | 2,500 | 1,400 | 4 to 17 s |
 | **Look them up** | 75,000 | 5,600 | 17 to 24 s |
 | **Try it** | 1,800 | 1,200 | 8 to 12 s |
 | **Find real places** | 55,000 | 4,000 | 14 to 16 s |
 | **What happened?** | 2,300 | 1,100 | 6 to 11 s |
+| The brief, under **Build it** | 2,100 | 620 | 5 s |
 
 On a Claude plan they count towards what the plan allows; with an API key Anthropic bills them.
 A web search is the large one: Claude is asked for eight searches, ten at the most, and reads

@@ -1,5 +1,5 @@
-//! What an idea is here: versions that grow out of each other. Nothing in it is a score. It is kept as the JSON it is saved as, so what
-//! a newer noguess wrote into one is still there once this one changed it.
+//! What an idea is here: versions that grow out of each other. How much of one is proven is counted, and nobody rates it. It is kept as the
+//! JSON it is saved as, so what a newer noguess wrote into one is still there once this one changed it.
 use crate::helpers::{flat, list, now, push, text, words};
 use serde_json::Value;
 
@@ -31,6 +31,18 @@ pub fn fills(v: &Value) -> Value {
         let own: Vec<_> = points(v).iter().filter(|p| p["part"] == *part).collect();
         if own.is_empty() { Value::Null } else { json!(own.iter().filter(|p| p["basis"] != "guess").count() as f64 / own.len() as f64) }
     }).collect()
+}
+
+/// How much of what a version says is proven, in percent; null where nobody read it yet. A line that a page, someone else or a try shows counts
+/// whole, one the person says themselves half, and a guess nothing. One that is known and speaks against the idea takes away as much as one that
+/// is shown gives. A part nothing is said about is one more line nobody knows.
+pub fn proven(v: &Value) -> Value {
+    if !v["sheet"].is_object() { return Value::Null }
+    let half: i32 = points(v).iter().map(|p| {
+        if p["basis"] == "guess" { 0 } else if p["against"] == true { -2 } else if p["basis"] == "found" || !p["by"].is_null() || p["from"] == "try" { 2 } else { 1 }
+    }).sum();
+    let empty = PARTS.iter().filter(|(part, _)| !points(v).iter().any(|p| p["part"] == *part)).count();
+    json!((50.0 * f64::from(half.max(0)) / (points(v).len() + empty) as f64).round() as u8)
 }
 
 /// What was asked when the answer came out of a project's map.
@@ -77,13 +89,20 @@ pub fn roots<'a>(idea: &'a Value, v: &'a Value) -> Vec<&'a Value> {
     std::iter::successors(Some(v), |at| all.iter().find(|x| x["id"] == at["parent"])).take(all.len() + 1).collect()
 }
 
+fn nearest<'a>(idea: &'a Value, v: &'a Value, what: &str) -> Option<&'a Value> {
+    roots(idea, v).into_iter().map(|x| &x[what]).find(|it| it.is_object() || !list(it).is_empty())
+}
 /// The research a version stands on: its own, or that of the nearest version it grew out of.
 pub fn research<'a>(idea: &'a Value, v: &'a Value) -> Option<&'a Value> {
-    roots(idea, v).into_iter().map(|x| &x["research"]).find(|r| r.is_object())
+    nearest(idea, v, "research")
 }
 /// Its numbers, in the same way.
 pub fn numbers<'a>(idea: &'a Value, v: &'a Value) -> Option<&'a Value> {
-    roots(idea, v).into_iter().map(|x| &x["numbers"]).find(|n| n.is_object())
+    nearest(idea, v, "numbers")
+}
+/// Its brief, line by line.
+pub fn brief<'a>(idea: &'a Value, v: &'a Value) -> &'a [Value] {
+    nearest(idea, v, "brief").map_or(&[], list)
 }
 
 /// What one version says that another does not: what is new in it, what was a guess and is known now, and what is gone.
@@ -170,17 +189,23 @@ pub fn settle(raw: &Value, said: &[Value], found: Option<&Value>) -> Value {
             if words(says) == words(&shown) && !text(&f["quote"]).is_empty() && f["unknown"] != true && !is_unknown(says) { point["basis"] = "found".into() }
         }
         if !p["mark"].is_null() { point["mark"] = p["mark"].clone() }
+        if p["against"] == true { point["against"] = true.into() }
         Some(point)
     }).collect();
     json!({ "points": points, "next": list(&raw["next"]).iter().map(text).filter(|n| !n.is_empty()).take(3).collect::<Vec<_>>() })
 }
 
-/// The numbers of a sum, line by line.
+/// The numbers of a sum, line by line, then those of what is paid once before it begins, and of how many there are.
 pub fn each(sum: &Value) -> impl Iterator<Item = &Value> {
-    list(&sum["lines"]).iter().flat_map(|row| list(&row["of"]))
+    list(&sum["lines"]).iter().flat_map(|row| list(&row["of"])).chain(list(&sum["once"])).chain(list(&sum["people"]))
 }
 pub fn each_mut(sum: &mut Value) -> impl Iterator<Item = &mut Value> {
-    sum["lines"].as_array_mut().into_iter().flatten().filter_map(|row| row["of"].as_array_mut()).flatten()
+    let mut all = vec![];
+    for (key, part) in sum.as_object_mut().into_iter().flatten() {
+        let part = part.as_array_mut().into_iter().flatten();
+        if key == "lines" { all.extend(part.filter_map(|row| row["of"].as_array_mut()).flatten()) } else { all.extend(part) }
+    }
+    all.into_iter()
 }
 
 fn ends(n: &Value) -> Option<(f64, f64)> {
@@ -223,7 +248,7 @@ fn has(quote: &str, n: f64) -> bool {
         let times = match word.to_lowercase().as_str() {
             "k" | "thousand" | "tsd" | "tausend" | "mille" | "mil" | "ألف" | "آلاف" => 1e3,
             "m" | "mn" | "mio" | "million" | "millions" | "millionen" | "millones" | "مليون" | "ملايين" => 1e6,
-            "bn" | "mrd" | "billion" | "billions" | "milliarden" | "milliards" | "مليار" => 1e9,
+            "b" | "bn" | "mrd" | "billion" | "billions" | "milliarden" | "milliards" | "مليار" => 1e9,
             _ => 1.0,
         };
         n > 0.0 && [is, is * times].iter().any(|is| (is - n).abs() <= n * 1e-9)
@@ -246,7 +271,8 @@ pub fn show(n: &mut Value, f: &Value) {
     if is && was { n["basis"] = "found".into() }
 }
 
-/// The idea as a sum: lines of numbers that are multiplied, which come in or go out. What it comes to nobody says here: the page works it out.
+/// The idea as a sum: lines of numbers that are multiplied, which come in or go out, what is paid once before that, which is added up, and how
+/// many there are whom it is for, each a part of the one before. What it comes to nobody says here: the page works it out.
 /// A number is said when the words it gives are the person's and have it in them, and found as `show` has it. One that is known already gives way
 /// to none that is known less, and what a page said of it stays beside it. What they set stays, unless they said another one since. An error
 /// where there is nothing to count, more than one can look over, or what they set is left out.
@@ -277,7 +303,7 @@ pub fn count(raw: &Value, v: &Value, found: Option<&Value>, had: Option<&Value>)
     let sum = || {
         // The same name is the same number, wherever it stands: the one that is known, where one of them is.
         let mut all: Vec<Value> = vec![];
-        for n in each(raw) {
+        for n in list(&raw["lines"]).iter().flat_map(|row| list(&row["of"])) {
             let one = number(n)?;
             match all.iter_mut().find(|had| is(&had["name"], &one["name"])) { None => all.push(one), Some(had) => if sure(&one) > sure(had) { *had = one } }
         }
@@ -289,7 +315,13 @@ pub fn count(raw: &Value, v: &Value, found: Option<&Value>, had: Option<&Value>)
             Some(line)
         }).collect::<Option<_>>()?;
         let title = text(&raw["title"]);
-        (!title.is_empty() && lines.len() <= 4 && lines.iter().any(|row| row["out"].is_null())).then(|| json!({ "title": title, "unit": text(&raw["unit"]), "at": now(), "lines": lines }))
+        if title.is_empty() || lines.len() > 4 || lines.iter().all(|row| row["out"] == true) { return None }
+        let mut once: Vec<Value> = vec![];
+        for one in list(&raw["once"]).iter().filter(|n| n["percent"] != true).filter_map(number) { if (once.len() < 5 || one["own"] == true) && !all.iter().chain(&once).any(|had| is(&had["name"], &one["name"])) { once.push(one) } }
+        let mut people: Vec<Value> = list(&raw["people"]).iter().filter(|n| n["percent"] != true).filter_map(|n| all.iter().find(|had| is(&had["name"], &n["name"])).cloned().or_else(|| number(n))).collect();
+        let off = people.windows(2).any(|two| two[1]["high"].as_f64() > two[0]["high"].as_f64());
+        if people.len() != 3 || off && people.iter().all(|n| n["own"] != true) { people.clear() }
+        Some(json!({ "title": title, "unit": text(&raw["unit"]), "at": now(), "lines": lines, "once": once, "money": text(&raw["money"]), "people": people }))
     };
     let sum = sum().ok_or("There was nothing to count")?;
     match each(&v["numbers"]).find(|set| set["own"] == true && !each(&sum).any(|n| is(&n["name"], &set["name"]))) {
@@ -318,6 +350,46 @@ pub fn say(v: &mut Value, mut sum: Value, name: &str, low: &Value, high: &Value)
     if let Some(all) = v["words"].as_array_mut() { all.retain(|w| w["counted"] != true || w["asked"] != name) }
     push(&mut v["words"], json!({ "asked": name, "said": amount(&json!({ "low": low, "high": high })), "counted": true }));
     v["numbers"] = sum;
+    Ok(())
+}
+
+/// What a brief says, in this order: the smallest first version, what the person put into that one too, what is not in it, and how one sees that
+/// it works. What each is called is what they are asked where they say so themselves, in ui/idea.ts too.
+const BRIEF: [(&str, &str); 4] = [("first", "The first version"), ("in", "In it too"), ("not", "Not in it"), ("works", "It works when")];
+fn place(line: &Value) -> usize {
+    BRIEF.iter().position(|(of, _)| line["of"] == *of).unwrap_or(BRIEF.len())
+}
+pub fn asked(line: &Value) -> &'static str {
+    BRIEF.get(place(line)).map_or("", |(_, name)| name)
+}
+
+/// The brief for whoever builds it. All that Claude writes in it is a guess, and what the person said of the one before stays as it is.
+pub fn briefed(raw: &Value, had: &[Value]) -> Result<Value, String> {
+    let mut all: Vec<Value> = had.iter().filter(|line| line["basis"] == "said").cloned().collect();
+    for (of, most) in [("first", 1), ("not", 4), ("works", 1)] {
+        for says in [text(&raw[of])].into_iter().chain(list(&raw[of]).iter().map(text)).map(flat) {
+            let twice = all.iter().any(|line| words(text(&line["text"])) == words(&says));
+            if !says.is_empty() && !twice && all.iter().filter(|line| line["of"] == of).count() < most { all.push(json!({ "of": of, "text": says, "basis": "guess" })) }
+        }
+    }
+    all.sort_by_key(place);
+    if ["first", "works"].iter().all(|of| all.iter().any(|line| line["of"] == *of)) { Ok(all.into()) } else { Err("There was nothing to build".into()) }
+}
+
+/// The person says that a line of the brief is right, or a guess after all, or how it should be, or puts it into the first version or out of
+/// it: all but the second makes it a word of theirs. What they wrote themselves is no guess any more.
+pub fn rule(v: &mut Value, mut all: Vec<Value>, was: &str, body: &Value) -> Result<(), String> {
+    let at = all.iter().position(|line| line["text"] == was).ok_or("That line changed meanwhile")?;
+    let (says, of) = (flat(text(&body["said"])), text(&body["of"]));
+    if all.iter().any(|line| line["text"] == says && says != was) { return Err("That stands there already".into()) }
+    let line = &mut all[at];
+    if let Some(words) = v["words"].as_array_mut() { words.retain(|w| w["asked"] != asked(line) || w["said"] != was) }
+    if !says.is_empty() { (line["text"], line["own"]) = (says.into(), true.into()) }
+    if ["in", "not"].contains(&of) && ["in", "not"].contains(&text(&line["of"])) { line["of"] = of.into() }
+    line["basis"] = if body["on"] == false && line["own"] != true { "guess" } else { "said" }.into();
+    if line["basis"] == "said" { push(&mut v["words"], json!({ "asked": asked(line), "said": line["text"] })) }
+    all.sort_by_key(place);
+    v["brief"] = all.into();
     Ok(())
 }
 
@@ -357,10 +429,15 @@ pub fn mark(mut sheet: Value, whole: &str) -> Value {
     sheet
 }
 
-/// An earlier noguess called a line found by its link alone. Nobody looked on that page, so it is a guess, and keeps the link.
-pub fn earlier(idea: &mut Value) {
+/// What holds for the lines of any idea, whichever noguess wrote it. An earlier one called a line found by its link alone: nobody looked on that
+/// page, so it is a guess, and keeps the link. And a line that is a find which speaks against the idea does so too.
+pub fn hold(idea: &mut Value) {
+    let against: Vec<Value> = list(&idea["versions"]).iter().flat_map(|v| list(&v["research"]["against"])).cloned().collect();
     let points = idea.get_mut("versions").and_then(Value::as_array_mut).into_iter().flatten().filter_map(|v| v.pointer_mut("/sheet/points")?.as_array_mut()).flatten();
-    for p in points { if p["basis"] == "found" && text(&p["quote"]).is_empty() { p["basis"] = "guess".into() } }
+    for p in points.filter(|p| p["basis"] == "found") {
+        if text(&p["quote"]).is_empty() { p["basis"] = "guess".into() }
+        else if against.iter().any(|f| f["url"] == p["url"] && f["quote"] == p["quote"]) { p["against"] = true.into() }
+    }
 }
 
 /// Adds a version that grew out of `parent`, and goes to it. `made` is its title, change, text, words and sheet.
@@ -492,6 +569,79 @@ mod tests {
     }
 
     #[test]
+    fn what_is_paid_once_and_how_many_there_are_go_by_the_same_rules() {
+        let n = |low: u64, high: u64, name: &str, quote: &str| json!({ "low": low, "high": high, "name": name, "quote": quote, "how": "Ask" });
+        let sum = |once: Value, people: Value| json!({ "title": "A month", "lines": [{ "name": "In", "of": [n(4, 9, "repairs", "")] }], "once": once, "money": "€", "people": people });
+        let made = |once: Value, people: Value| count(&sum(once, people), &json!({ "words": [{ "said": "the van needs 300 euros of tyres" }] }), None, None).unwrap();
+        let names = |of: &Value| list(of).iter().map(|n| format!("{} {}", amount(n), text(&n["basis"]))).collect::<Vec<_>>();
+        let mut share = n(10, 20, "of the rest", "");
+        share["percent"] = true.into();
+        let three = json!([n(9000, 20000, "people in flats", ""), n(4000, 4000, "of them near here", ""), n(50, 200, "after a year", "")]);
+        let all = made(json!([n(300, 300, "euros for tyres", "300 euros of tyres"), n(5, 9, "Repairs", ""), n(1, 2, "euros for TYRES", ""), share, n(0, 0, "for nothing", ""), n(80, 120, "euros for tools", "")]), three.clone());
+        assert_eq!(names(&all["once"]), ["300 euros for tyres said", "80 to 120 euros for tools guess"], "each thing once, and none of the lines again");
+        assert_eq!((names(&all["people"]), &all["money"]), (vec!["9000 to 20000 people in flats guess".into(), "4000 of them near here guess".into(), "50 to 200 after a year guess".into()], &json!("€")));
+        for (what, people) in [("two of them", json!([three[0], three[1]])), ("more within reach than there are", json!([three[1], three[0], three[2]])), ("one that is no number", json!([three[0], three[1], json!({ "name": "x" })]))] { assert_eq!(made(json!([]), people)["people"], json!([]), "{what}") }
+        // What they set stays there however many there are, and where the next one is more than that.
+        let own = |low: u64, name: &str| json!({ "low": low, "high": low, "name": name, "basis": "said", "how": "", "own": true });
+        let set = json!({ "words": [], "numbers": { "lines": [], "once": [own(7, "euros for a sign")], "people": [own(500, "people in flats")] } });
+        let six = json!([n(1, 2, "a", ""), n(1, 2, "b", ""), n(1, 2, "c", ""), n(1, 2, "d", ""), n(1, 2, "e", ""), n(1, 2, "euros for a sign", ""), n(1, 2, "f", "")]);
+        let kept = count(&sum(six, three.clone()), &set, None, Some(&set["numbers"])).unwrap();
+        assert_eq!((names(&kept["once"]).len(), names(&kept["once"])[5].as_str(), names(&kept["people"])[0].as_str()), (6, "7 euros for a sign said", "500 people in flats said"));
+        // They set one there as anywhere, and a sum counted anew keeps it.
+        let mut v = json!({ "words": [] });
+        say(&mut v, all, "euros for tools", &json!(200), &json!(200)).unwrap();
+        let again = |once: Value| count(&sum(once, three.clone()), &v, None, Some(&v["numbers"])).map(|sum| names(&sum["once"]));
+        assert_eq!(again(json!([n(1, 9, "euros for tools", "")])).unwrap(), ["200 euros for tools said"]);
+        assert_eq!(again(json!([])).unwrap_err(), "It left out what you set: 200 euros for tools");
+    }
+
+    #[test]
+    fn a_brief_is_a_guess_until_the_person_says_it_is_right_and_what_they_said_of_it_stays() {
+        let raw = json!({ "first": "One person lends one drill ", "not": ["A map", "Payments", " ", "a  map!", "Ratings", "Chat", "Insurance"], "works": "5 of 10 flats lend something in 4 weeks" });
+        let of = |all: &Value| list(all).iter().map(|it| format!("{} {} {}", text(&it["of"]), text(&it["text"]), text(&it["basis"]))).collect::<Vec<_>>();
+        let mut v = json!({ "words": [{ "said": "lend tools" }], "brief": briefed(&raw, &[]).unwrap() });
+        assert_eq!(of(&v["brief"]), ["first One person lends one drill guess", "not A map guess", "not Payments guess", "not Ratings guess", "not Chat guess", "works 5 of 10 flats lend something in 4 weeks guess"]);
+        for nothing in [Value::Null, json!({ "first": "x" }), json!({ "works": "x", "not": ["y"] })] { assert_eq!(briefed(&nothing, &[]).unwrap_err(), "There was nothing to build") }
+        let mut now = |was: &str, body: Value| { let all = list(&v["brief"]).to_vec(); rule(&mut v, all, was, &body).map(|()| (of(&v["brief"]), v["words"].clone())) };
+        // Right, and a guess after all.
+        assert_eq!(now("Payments", json!({})).unwrap().1, json!([{ "said": "lend tools" }, { "asked": "Not in it", "said": "Payments" }]));
+        assert_eq!(now("Payments", json!({ "on": false })).unwrap().1, json!([{ "said": "lend tools" }]));
+        // In their own words, into the first version and out of it again: what they said before of that line is said no more.
+        assert_eq!(now("One person lends one drill", json!({ "said": " One  drill for one house " })).unwrap().0[0], "first One drill for one house said");
+        let (is, words) = now("Ratings", json!({ "of": "in" })).unwrap();
+        assert_eq!((&is[1], &words[2]), (&"in Ratings said".into(), &json!({ "asked": "In it too", "said": "Ratings" })));
+        let (is, words) = now("Ratings", json!({ "of": "not" })).unwrap();
+        assert_eq!((&is[1], list(&words).len(), &words[2]), (&"not Ratings said".into(), 3, &json!({ "asked": "Not in it", "said": "Ratings" })));
+        assert_eq!(now("One drill for one house", json!({ "of": "not" })).unwrap().0[0], "first One drill for one house said", "there is always a first version");
+        let (is, words) = now("One drill for one house", json!({ "on": false })).unwrap();
+        assert_eq!((is[0].as_str(), &list(&words).last().unwrap()["said"]), ("first One drill for one house said", &json!("One drill for one house")), "words of their own stay theirs");
+        for (was, body, why) in [("Gone", json!({}), "That line changed meanwhile"), ("Chat", json!({ "said": "A map" }), "That stands there already")] { assert_eq!(now(was, body).unwrap_err(), why) }
+        // Written again, what they said of it stays, and nothing stands there twice.
+        let again = briefed(&json!({ "first": "Another one", "not": ["RATINGS", "A shop"], "works": "Ten loans" }), list(&v["brief"])).unwrap();
+        assert_eq!(of(&again), ["first One drill for one house said", "not Ratings said", "not A shop guess", "works Ten loans guess"]);
+        // A version stands on the brief of the one it grew out of.
+        let idea = json!({ "versions": [{ "id": 1, "parent": null, "brief": again }, { "id": 2, "parent": 1, "brief": [] }] });
+        assert_eq!((brief(&idea, &idea["versions"][1]).len(), brief(&json!({}), &json!({})).len()), (4, 0));
+    }
+
+    #[test]
+    fn how_much_is_proven_is_counted_as_the_page_counts_it() {
+        for case in list(&crate::helpers::parse(include_str!("../ui/test/proven.json")).unwrap()) { assert_eq!(proven(&json!({ "sheet": case })), case["proven"], "{}", case["what"]) }
+        assert_eq!(proven(&json!({ "text": "not read yet" })), Value::Null);
+    }
+
+    #[test]
+    fn a_find_that_speaks_against_the_idea_does_so_as_a_line_of_it() {
+        let line = |url: &str, quote: &str, basis: &str| json!({ "part": "risk", "text": "x", "basis": basis, "url": url, "quote": quote });
+        let mut idea = json!({ "versions": [{ "id": 1, "research": { "against": [{ "url": "a", "quote": "nobody pays" }], "support": [{ "url": "b", "quote": "many do" }] } },
+            { "id": 2, "parent": 1, "sheet": { "points": [line("a", "nobody pays", "found"), line("b", "many do", "found"), line("a", "nobody pays", "guess")] } }] });
+        hold(&mut idea);
+        assert_eq!(list(&idea["versions"][1]["sheet"]["points"]).iter().map(|p| p["against"] == true).collect::<Vec<_>>(), [true, false, false]);
+        let told = |more: Value| { let mut p = json!({ "part": "risk", "text": "Two of ten came", "quote": "two of ten came" }); if more == true { p["against"] = more } settle(&json!({ "points": [p] }), &[json!({ "said": "two of ten came", "tried": true })], None)["points"][0].take() };
+        assert_eq!((&told(true.into())["against"], &told(Value::Null)["against"], &told(true.into())["from"]), (&json!(true), &Value::Null, &json!("try")));
+    }
+
+    #[test]
     fn a_sum_is_one_that_can_be_worked_out_or_none() {
         let row = |of: Value| json!({ "name": "In", "of": of });
         let one = json!({ "low": 1, "high": 2, "name": "people" });
@@ -570,10 +720,10 @@ mod tests {
     #[test]
     fn a_line_an_earlier_noguess_called_found_is_a_guess_until_its_page_was_read() {
         let mut idea = json!({ "versions": [{ "id": 1 }, { "id": 2, "sheet": { "points": [{ "text": "a", "basis": "found", "url": "https://a.example/" }, { "text": "b", "basis": "said" }, { "text": "c", "basis": "found", "url": "u", "quote": "as it stands there" }] } }, { "sheet": 3 }] });
-        earlier(&mut idea);
+        hold(&mut idea);
         assert_eq!(idea["versions"][1]["sheet"]["points"][0], json!({ "text": "a", "basis": "guess", "url": "https://a.example/" }));
         assert_eq!((&idea["versions"][1]["sheet"]["points"][1]["basis"], &idea["versions"][1]["sheet"]["points"][2]["basis"]), (&json!("said"), &json!("found")));
-        for broken in [json!([]), json!("x"), json!({ "versions": [7, { "sheet": { "points": [3] } }] })] { earlier(&mut broken.clone()) }
+        for broken in [json!([]), json!("x"), json!({ "versions": [7, { "sheet": { "points": [3] } }] })] { hold(&mut broken.clone()) }
     }
 
     #[test]
@@ -618,5 +768,6 @@ mod tests {
         for (part, name) in PARTS { assert!(page.contains(&format!("{part}: \"{name}\"")), "{part}") }
         for state in STATES { assert!(page.contains(&format!("{state}: \"")), "{state}") }
         assert!(page.contains(RIGHT));
+        for (of, name) in BRIEF { assert!(page.contains(&format!("{of}: \"{name}\"")), "{of}") }
     }
 }

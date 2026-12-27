@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Count, Numbers } from "../src/idea.ts";
-import { comes, comesTo, each, even, having, most, much, range, reach, read } from "../src/sum.ts";
+import { back, comes, comesTo, each, even, having, months, most, much, range, reach, read, starts } from "../src/sum.ts";
 
 const n = (low: number, high: number, name: string, percent?: boolean): Count => ({ low, high, name, percent, basis: low === high ? "said" : "guess", how: "" });
 const of = (...lines: [string, ...Count[]][]): Numbers => ({ title: "", unit: "€", at: "", lines: lines.map(([name, ...of]) => ({ name, out: name.startsWith("-") || undefined, of })) });
@@ -43,6 +43,24 @@ test("a number someone puts right is that everywhere, and known where both of it
   assert.deepEqual(each(van).map((x) => x.name), ["repairs", "Saturdays", "euros each", "euros of parts each", "euros of rent"]);
 });
 
+test("what is paid once comes back in so many months, or nobody can say when", () => {
+  const tester = n(300, 900, "euros for a tester"), cards = n(50, 50, "euros for cards"), all = n(40_000, 90_000, "people");
+  const with_ = (sum: Numbers, ...once: Count[]): Numbers => ({ ...sum, once, money: "€", people: [all] });
+  // It leaves 100 to 700 in a month.
+  const pays = with_(of(["In", n(5, 20, "repairs"), n(40, 40, "euros each")], ["-Rent", n(100, 100, "euros of rent")]), tester, cards);
+  assert.deepEqual([range(pays), starts(pays), months(pays)], [[100, 700], [350, 950], [1, 10]]);
+  assert.deepEqual([months(with_(van, tester)), back(months(with_(van, tester))!)], [[1, Infinity], "1 or more"], "in its worst month nothing is left");
+  assert.equal(months(with_(of(["In", visits], ["-Out", n(90, 99, "euros")]), tester)), undefined, "it never does");
+  assert.equal(months(van), undefined, "nothing is paid before");
+  assert.equal(months({ ...with_(of(["Children", visits]), tester), unit: "children" }), undefined, "no money comes in");
+  assert.deepEqual([back([2, 14]), back([3, 3]), back([2, 121]), back([2, Infinity], undefined, "1 ou plus"), back([2, 14], "1 bis 2")], ["2 to 14", "3", "2 or more", "2 ou plus", "2 bis 14"]);
+  // They are numbers like all others, but the month hangs on none of them.
+  assert.deepEqual(each(pays).map((x) => x.name), ["repairs", "euros each", "euros of rent", "euros for a tester", "euros for cards", "people"]);
+  assert.deepEqual([most(with_(of(["In", days]), tester)), even(pays, tester)], [undefined, undefined]);
+  const now = having(pays, "euros for a tester", [400, 400]);
+  assert.deepEqual([starts(now), now.once![0].basis, now.people, pays.once![0].low], [[450, 450], "said", [all], 300]);
+});
+
 test("its ends can be pulled past where they are, in steps that are as whole as it is", () => {
   assert.deepEqual(reach(visits), { top: 50, step: 1 });
   assert.deepEqual(reach(n(0.5, 1.5, "hours")), { top: 5, step: 0.05 });
@@ -52,6 +70,10 @@ test("its ends can be pulled past where they are, in steps that are as whole as 
 
 test("a number is written as one reads it, and what was worked out no finer than it is known", () => {
   assert.deepEqual([much(visits), much(days), much(n(5, 20, "", true)), much(n(1200, 1200.5, ""))], ["10 to 30", "4", "5 to 20%", "1,200 to 1,200.5"]);
+  assert.deepEqual([much(n(800_000, 3_500_000, "")), much(n(1_234_567, 1_230_000_000, "")), read(much(n(800_000, 3_500_000, "")))], ["800,000 to 3.5M", "1,234,567 to 1.23B", [800_000, 3_500_000]], "in millions where nothing is lost by it");
+  for (const is of [0.004, 0.125, 999_999, 1_000_000, 3_500_000, 12_345_000, 999_990_000, 2_000_000_000, 5_010_000_000, 1_234_500_000, 999_990_000_000, 1_000_000_000_000]) assert.deepEqual(read(much(n(is, is, ""))), [is, is], `${much(n(is, is, ""))} is read as it is shown`);
+  assert.equal(much(n(3, 8_000_000, "")), "3 to 8,000,000", "not 3 to 8M, which is 3 million to most");
+  for (const low of [0, 0.5, 3, 999, 1000, 45_000, 1_000_000]) for (const high of [1_000_000, 8_000_000, 999_990_000, 2_000_000_000]) assert.deepEqual(read(much(n(low, high, ""))), [low, high], much(n(low, high, "")));
   assert.deepEqual([comesTo([-124.4, 2218], "€"), comesTo([9.64, 40.2], "people"), comesTo([0, 0], "€"), comesTo([-1500, 1_234_567], "US$"), comesTo([5, 9], "")], ["\u2212€124 to €2,220", "9.64 to 40 people", "€0", "\u2212US$1,500 to US$1.23M", "5 to 9"]);
   assert.deepEqual([much(visits, "1 bis 2"), much(visits, "eins bis zwei"), much(n(5, 20, "", true), "1 إلى 2"), comesTo([-5, 9], "€", "1 إلى 2")], ["10 bis 30", "10 to 30", "\u20665\u2069 إلى \u206620%\u2069", "\u2066\u2212€5\u2069 إلى \u2066€9\u2069"], "as another language says it");
 });

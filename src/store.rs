@@ -1,7 +1,7 @@
 //! The ideas: a file each, in a folder of the person's own, changed one at a time.
-use crate::handover::{Brought, bare};
+use crate::handover::{Brought, as_told, bare, heard, same, was_asked};
 use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
-use crate::idea::{MAPPED, earlier, fills, grow, mark, points, version};
+use crate::idea::{MAPPED, fills, grow, hold, mark, points, proven, version};
 use serde_json::{Map, Value};
 use std::cmp::Reverse;
 use std::fs::{self, File};
@@ -61,7 +61,7 @@ pub fn get(id: &str) -> Result<Value, String> {
     let broken = |why: &str| wrong(&file, &format!("read: {why}"));
     let said = fs::read_to_string(&file).map_err(|e| if e.kind() == ErrorKind::NotFound { "No such idea".into() } else { broken(&e.to_string()) })?;
     let mut idea = parse(&said).map_err(|e| broken(&e.to_string()))?;
-    earlier(&mut idea);
+    hold(&mut idea);
     if list(&idea["versions"]).iter().any(Value::is_object) { Ok(idea) } else { Err(broken("there is no idea in it")) }
 }
 
@@ -77,7 +77,7 @@ pub fn all() -> Value {
     all.sort_by_cached_key(|idea| Reverse(list(&idea["versions"]).last().map(|v| text(&v["at"]).to_string())));
     all.iter().map(|idea| {
         let now = version(idea, idea["current"].as_i64().unwrap_or(0)).unwrap_or(&Value::Null);
-        json!({ "id": idea["id"], "name": idea["name"], "state": idea["state"], "fills": fills(now) })
+        json!({ "id": idea["id"], "name": idea["name"], "state": idea["state"], "fills": fills(now), "proven": proven(now) })
     }).collect()
 }
 
@@ -110,18 +110,31 @@ fn changed(id: &str, how: &mut dyn FnMut(&mut Value) -> Result<(), String>) -> R
     let _one = held(&ONE);
     let mut idea = get(id)?;
     how(&mut idea)?;
+    hold(&mut idea);
     write(idea)
 }
 
+/// No other idea has a project where this one just made its own: there is one map in a folder, and theirs was thrown away.
+pub fn alone(idea: &Value) {
+    for other in ideas().iter().filter(|other| other["id"] != idea["id"] && other["map"]["folder"] == idea["map"]["folder"]) {
+        let _ = change(text(&other["id"]), |other| { if let Some(other) = other.as_object_mut() { other.shift_remove("map"); } Ok(()) });
+    }
+}
+
+/// The idea that is built in a folder: one that was unlinked from it only where there is no other.
+pub fn built(folder: &str) -> Option<Value> {
+    ideas().into_iter().filter(|idea| idea["map"]["folder"] == folder).min_by_key(|idea| idea["map"]["off"] == true)
+}
+
 /// What a project's map says, as an idea: a new one, or the next version of the one that is built there.
-pub fn receive(Brought { folder, name, text: says, points: all, open, next, research }: Brought) -> Result<Value, String> {
+pub fn receive(Brought { folder, name, text: says, points: all, open, next, research, told }: Brought) -> Result<Value, String> {
     let said = |points: &[Value]| -> Vec<Value> {
         let own: Vec<&str> = points.iter().filter(|p| p["from"] == "map").map(|p| text(&p["text"])).collect();
         if own.is_empty() { vec![] } else { vec![json!({ "asked": MAPPED, "said": own.join("\n") })] }
     };
     let made = |points: Vec<Value>, words: Vec<Value>| json!({ "title": "From its map", "change": "What the map of the project says.", "text": says, "words": words, "sheet": mark(json!({ "points": points, "next": next }), &says) });
-    let Some(had) = ideas().into_iter().find(|idea| idea["map"]["folder"] == folder.as_str()) else {
-        let mut idea = json!({ "id": &secret()[..8], "name": name, "state": "shaping", "current": 1, "open": open, "map": { "folder": folder, "v": 1 }, "versions": [{ "id": 1, "parent": null, "at": now() }] });
+    let Some(had) = built(&folder) else {
+        let mut idea = json!({ "id": &secret()[..8], "name": name, "state": "shaping", "current": 1, "open": open, "map": { "folder": folder, "v": 1, "told": told }, "versions": [{ "id": 1, "parent": null, "at": now() }] });
         let words = said(&all);
         if let (Some(first), Value::Object(made)) = (idea["versions"][0].as_object_mut(), made(all, words)) {
             first.extend(made);
@@ -130,21 +143,33 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
         return write(idea);
     };
     change(text(&had["id"]), |idea| {
-        if let Some(map) = idea["map"].as_object_mut() { map.shift_remove("off"); }
         let from = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?.clone();
-        let known = points(&from);
-        // What the person said here stays their own word where the map still says the same.
-        let is: Vec<Value> = all.into_iter().map(|p| {
-            let mine = known.iter().find(|x| x["part"] == p["part"] && bare(text(&x["text"])) == text(&p["text"]));
-            mine.filter(|mine| (mine["basis"] == "guess") == (p["basis"] == "guess")).cloned().unwrap_or(p)
+        let (known, was) = (points(&from), as_told(idea)?);
+        // What the person said here stays their own word where the map still says the same, or nothing but what it was told before they said it.
+        let is: Vec<Value> = all.iter().cloned().map(|mut p| {
+            // One that somebody put into another part there is the one here whose words its own part has no more.
+            let same = known.iter().zip(points(&was)).filter(|(x, _)| bare(text(&x["text"])) == text(&p["text"]) && (x["part"] == p["part"] || !all.iter().any(|q| q["part"] == x["part"] && q["text"] == p["text"])));
+            let Some((mine, was)) = same.min_by_key(|(x, _)| x["part"] != p["part"]) else { return p };
+            let mut mine = mine.clone();
+            mine["part"] = p["part"].clone();
+            if [&mine, was].iter().any(|x| (x["basis"] == "guess") == (p["basis"] == "guess")) { return mine }
+            // It is all that it was here, but for who knows it.
+            for (key, is) in mine.as_object().into_iter().flatten() { if !["basis", "by", "from"].contains(&key.as_str()) { p[key.as_str()] = is.clone() } }
+            p
         }).collect();
-        if flat(&says) == flat(text(&from["text"])) && is.len() == known.len() && is.iter().all(|p| known.contains(p)) { return Ok(()) }
-        let words = list(&from["words"]).iter().cloned().chain(said(&is)).collect();
-        grow(idea, from["id"].as_i64().unwrap_or(0), made(is, words), &name)?;
-        idea["map"] = json!({ "folder": folder, "v": idea["current"], "told": idea["map"]["told"] });
-        for question in open {
-            if !list(&idea["open"]).iter().any(|o| o["q"] == question["q"]) { push(&mut idea["open"], question) }
+        // One that it was told of, or asked before, and that is not open any more was answered here.
+        let new: Vec<Value> = open.into_iter().filter(|new| !was_asked(idea, text(&new["q"])) && !list(&idea["open"]).iter().any(|had| same(text(&had["q"]), text(&new["q"])))).collect();
+        let still = flat(&says) == flat(text(&from["text"])) && is.len() == known.len() && is.iter().all(|p| known.contains(p));
+        let told = heard(idea, told);
+        for question in new { push(&mut idea["open"], question) }
+        if !still {
+            let words = list(&from["words"]).iter().cloned().chain(said(&is)).collect();
+            grow(idea, from["id"].as_i64().unwrap_or(0), made(is, words), &name)?;
+            idea["map"]["v"] = idea["current"].clone();
         }
+        // An earlier noguess kept nothing of what was done there since, which this does not say either: that is known once it is told again.
+        if !still || idea["map"]["told"].is_object() { idea["map"]["told"] = told }
+        if let Some(map) = idea["map"].as_object_mut() { map.shift_remove("off"); }
         Ok(())
     })
 }

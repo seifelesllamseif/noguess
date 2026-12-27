@@ -1,5 +1,5 @@
-// What an idea is here: versions that grow out of each other. Nothing in it is a score. The engine has the same (src/idea.rs), and all
-// that changes one happens there.
+// What an idea is here: versions that grow out of each other. How much of one is proven is counted, and nobody rates it. The engine has the
+// same (src/idea.rs), and all that changes one happens there.
 
 export const PARTS = {
   problem: "The problem",
@@ -27,6 +27,8 @@ export type Point = {
   from?: "map" | "try"
   /** Said by someone they showed the idea to. */
   by?: string
+  /** It speaks against the idea. */
+  against?: true
 }
 export type Sheet = { points: Point[]; next: string[] }
 
@@ -49,6 +51,8 @@ export type Research = {
   at: string; others: (Find & { name: string })[]; support: Find[]; against: Find[]; gap: string; answers: (Find & { q: string })[]
   /** How many searches the last run made, and how many tokens it took. */
   searches?: number; tokens?: number
+  /** The country it is for, by its two letters, and what people there type into a search engine who have the problem. */
+  land?: string; typed?: string[]
 }
 
 /** One number of a sum, between its two ends: 6 to 14 repairs on one Saturday. */
@@ -65,7 +69,13 @@ export type Count = {
   how: string
 }
 /** The idea as a sum: lines of numbers that are multiplied, which come in or go out. What it comes to is worked out here (sum.ts), never by a model. */
-export type Numbers = { title: string; unit: string; at: string; lines: { name: string; out?: boolean; of: Count[] }[] }
+export type Numbers = {
+  title: string; unit: string; at: string; lines: { name: string; out?: boolean; of: Count[] }[]
+  /** What is paid once before that begins, and the sign of that money. */
+  once?: Count[]; money?: string
+  /** All there are whom it is for, those of them it fits, and those who are there after a year. */
+  people?: Count[]
+}
 /** The smallest real thing to do that shows whether a guess is right. What counts as yes and as no stands there before it begins. */
 export type Try = {
   at: string; part: Part; /** The guess. */ about: string; do: string; days: number; costs: string; say: string; yes: string; no: string
@@ -73,6 +83,10 @@ export type Try = {
   /** When they began: until then it is only proposed. */
   since?: string
 }
+/** What a brief says, in this order. The engine calls it the same. */
+export const BRIEF = { first: "The first version", in: "In it too", not: "Not in it", works: "It works when" } as const
+/** One line of it: a guess until the person says it is right. `own`: in their own words, which stay. */
+export type Plan = { of: keyof typeof BRIEF; text: string; basis: Basis; own?: true }
 
 export type Version = {
   id: number
@@ -87,6 +101,8 @@ export type Version = {
   directions?: Direction[]
   research?: Research
   numbers?: Numbers
+  /** What to build first, for whoever builds it. */
+  brief?: Plan[]
   /** Made from what a search found: its lines do not tell, all of it may be left out. */
   used?: boolean
   /** What all that Claude did for it so far took. */
@@ -119,8 +135,8 @@ export type Idea = {
   told?: Record<string, Record<string, string>>
 }
 
-/** An idea in the sidebar: how much of each part is known, as `fills` says it. */
-export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: (number | null)[] }
+/** An idea in the sidebar: how much of each part is known, as `fills` says it, and how much of all that is said is proven. */
+export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: (number | null)[]; proven: number | null }
 /** What the AI does right now: what it searched for, and what it wrote so far. */
 export type Live = {
   searched: { words: string; pages: { name: string; url: string }[] | null }[]
@@ -135,7 +151,7 @@ export type Live = {
 /** A folder with a nomiss map in it. */
 export type Project = { folder: string; name: string }
 /** Where an idea is built, or would be. */
-export type Spot = { folder: string; there: boolean }
+export type Spot = { folder: string; there: boolean; /** To how many steps of its map the version they are at would add. */ adds?: number | null }
 /** Someone who was let in. */
 export type Person = { name: string; face?: string; answers: boolean; here: boolean }
 export type Around = { people: Person[]; link: { answers: boolean; /** Nobody was given it yet. */ fresh: boolean } | null; /** It leads here. */ open: boolean; /** When it ends by itself, if it does. */ until: number | null; heard: Heard[] }
@@ -153,6 +169,15 @@ export const fills = (sheet?: Sheet) => (Object.keys(PARTS) as Part[]).map((part
   const own = sheet?.points.filter((p) => p.part === part) ?? []
   return own.length ? own.filter((p) => p.basis !== "guess").length / own.length : null
 })
+
+/** What a line counts: one that a page, someone else or a try shows is whole, what the person says themselves half, and a guess nothing, as is a part without a line. What is known and speaks against the idea takes away. */
+export const COUNTS = { shown: 1, said: 0.5, guess: 0, none: 0, against: -1 }
+export const stands = (p: Point): keyof typeof COUNTS => p.basis === "guess" ? "guess" : p.against ? "against" : p.basis === "found" || p.by || p.from === "try" ? "shown" : "said"
+/** What there is to a version, line by line, and how much of it is proven, in percent. */
+export function proven(sheet: Sheet) {
+  const all = [...sheet.points.map(stands), ...fills(sheet).flatMap((f) => f === null ? "none" as const : [])], sum = Math.max(0, all.reduce((sum, is) => sum + COUNTS[is], 0))
+  return { all, sum, percent: Math.round((100 * sum) / all.length) }
+}
 
 export const RIGHT = "Is this right?"
 /** Whether the person said so with a press, which they can take back: words of their own they cannot. */
@@ -182,6 +207,11 @@ export const research = (idea: Idea, v: Version): Research | undefined => roots(
 
 /** Its numbers, in the same way, and the version they were counted for. */
 export const counted = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.numbers)
+
+/** Its brief, in the same way. */
+export const briefed = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.brief?.length)
+/** Whether one is to be written before it is built: in a project that is under way without one, it is not. */
+export const unplanned = (idea: Idea, v: Version) => !briefed(idea, v) && (!idea.map || !!idea.map.off)
 
 /** What a search found that no line of a version stands on, what speaks against the idea first. Before anything was worked in, nothing is left out. */
 export function left(web: Research, v: Version): Find[] {

@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react"
-import { version, type Around, type Idea, type Live, type Part, type Project, type Row, type Spot, type State, type Version, type Visit } from "@/idea"
-import { ASKED, FOUND, SUM, TRY, WORK, answers, finds, isAI, isAsk, isOver, news, todo, type All, type Does, type Given, type Todo } from "@/next"
+import { briefed, unplanned, version, type Around, type Idea, type Live, type Part, type Project, type Row, type Spot, type State, type Version, type Visit } from "@/idea"
+import { ASKED, FOUND, PLAN, SUM, TRY, WORK, answers, finds, isAI, isAsk, isOver, news, todo, type All, type Does, type Given, type Todo } from "@/next"
 import { called, code, missing } from "@/words"
 import { readPrefs, setPref } from "@/prefs"
 import { tell } from "@/alerts"
@@ -26,13 +26,14 @@ const DOING = {
   tried: ["Working in what happened", "A new version is ready"],
   count: ["Counting it through", "The numbers are ready"],
   dig: ["Looking the numbers up", "Looked the numbers up"],
+  brief: ["Writing the brief", "The brief is ready"],
 } as const
 export type Work = keyof typeof DOING
 export const doing = (what: Work) => DOING[what][0]
 /** Those whose result is a version of its own. */
 export const grows = (what?: Work) => what === "say" || what === "answer" || what === "take" || what === "use" || what === "hear" || what === "tried"
 /** What the card shows after a work that has it to itself meanwhile: what came of it. */
-const AFTER: Partial<Record<Work, string>> = { look: FOUND, try: TRY, places: TRY, count: SUM, dig: SUM }
+const AFTER: Partial<Record<Work, string>> = { look: FOUND, try: TRY, places: TRY, count: SUM, dig: SUM, brief: PLAN }
 
 export interface Job { what: Work; since: number; idea: { id: string; name: string }; v: number; /** Which direction. */ n?: number }
 export type Card = "change" | "options"
@@ -213,7 +214,7 @@ const leaving = (e: BeforeUnloadEvent) => e.preventDefault()
 /** Has the AI do something with the version the person is at, one thing at a time. Says whether it worked. */
 export async function run(what: Work, more: { n?: number; answers?: ReturnType<typeof answers> } & Record<string, unknown> = {}, on = now.idea, v = on?.current): Promise<boolean> {
   if (!on || !v || now.job) return false
-  const mine = stopping = new AbortController(), again = () => void run(what, more, on, v), from = now.step === TRY || now.step === SUM ? now.step : null
+  const mine = stopping = new AbortController(), again = () => void run(what, more, on, v), from = [TRY, SUM, PLAN].find((it) => it === now.step) ?? null
   // What they answered goes along with whatever makes a new version: it would stay behind with this one.
   const own = more.answers ?? [], told = grows(what) ? answers(version(on, v), given({ ...now, idea: on }, v)).filter(({ q }) => !own.some((a) => a.q === q)) : []
   was = "", nth = 0
@@ -249,7 +250,7 @@ export function give(more: Record<string, Given | undefined>, v?: number) {
 /** What comes next for the version they are at. */
 export const next = (of = now): Todo | null => { const v = current(of.idea); return of.idea && v ? todo(of.idea, v, (id) => given(of, id), of.step, readPrefs().auto) : null }
 /** The AI is at it, and does one thing at a time. What it makes a new version of takes no more answers. */
-export const waits = ({ does }: Todo, { job, idea } = now) => !!job && (isAI(does) || (does === "build" || grows(job.what)) && job.idea.id === idea?.id)
+export const waits = ({ does }: Todo, { job, idea } = now) => !!job && (isAI(does) || (does === "build" || grows(job.what)) && job.idea.id === idea?.id || does === "build" && unplanned(idea!, current(idea)!))
 /** What opens on the card for them. */
 const OPENS: Partial<Record<Does, string>> = { found: FOUND, shown: TRY, start: TRY, tried: TRY }
 /** On to that: what only they can say opens on the card, all else the AI does. */
@@ -258,10 +259,10 @@ export function forward() {
   if (!idea || !v || !to || waits(to)) return
   // What is open and has no answer they went past.
   if (step && (isAsk(step) || step === TRY && isOver(idea.try)) && !given()[step]) give({ [step]: { how: "skip" } })
+  if (to.does === "build") return void toBuild()
   if (to.does === "use") give({ [FOUND]: { how: "right" } }, news(idea, v, (id) => given(now, id))?.id)
   set({ card: null, part: null, wrong: null, news: null, held: null, step: to.does === "answer" ? to.q! : OPENS[to.does] ?? null })
   if (to.does === "hear") set({ tab: "heard" })
-  if (to.does === "build") void build()
   if (!isAI(to.does)) return
   if (to.does !== "work") return void run(to.does as Work)
   const all = answers(v, given())
@@ -311,7 +312,7 @@ const took = (idea: Idea) => { if (now.idea?.id === idea.id && idea.versions.len
 const anew = (id: string) => call<Idea>("/api/ideas/" + id).then(took, () => {})
 let before: Promise<unknown> = Promise.resolve()
 /** What needs no AI, and can happen while it works. One after the other: what comes back last is how it is then. */
-export function quick(what: "go" | "state" | "confirm" | "close" | "hand" | "hear" | "unhear" | "unlink" | "start" | "drop" | "number", more: Record<string, unknown> = {}, v = now.idea!.current): Promise<void> {
+export function quick(what: "go" | "state" | "confirm" | "close" | "hand" | "hear" | "unhear" | "unlink" | "start" | "drop" | "number" | "line", more: Record<string, unknown> = {}, v = now.idea!.current): Promise<void> {
   const { id } = now.idea!, mine = before.then(() => call<Idea>(`/api/ideas/${id}`, { do: what, v, ...more })).then((idea) => { took(idea); void refresh() })
   before = mine.catch(() => anew(id))
   return mine
@@ -329,6 +330,16 @@ export async function translate(v: number, out: string[], compared?: number, sig
 export const drawn = (html: string) => fetch("/api/pdf", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ html }) }).then((r) => r.ok ? r.blob() : null).catch(() => null)
 export function failed(e: Error) { set({ wrong: { why: e.message } }) }
 
+/** On to building it, by way of its brief: the one there is, or one that is written now. Where none came of that, and in a project that is under way without one, it goes on without. */
+export async function toBuild() {
+  const { idea, step } = now, v = current()
+  if (!idea || !v) return
+  const has = briefed(idea, v)
+  set({ card: null })
+  if (step === PLAN || !has && !unplanned(idea, v)) return build()
+  set({ part: null, wrong: null, news: null, step: has ? PLAN : null })
+  if (!has && !await run("brief") && now.idea?.id === idea.id) return build()
+}
 /** Hands the version the person is at over to nomiss: where to is known before it is asked. */
 export const build = async () => { const on = now.idea; if (on) await call<Spot>("/api/projects?id=" + on.id).then((building) => { if (now.idea?.id === on.id) set({ building }) }, failed) }
 /** The folder they pick in the computer's own window, with where this idea would be in it: an empty one when they close it, null where there is no such window. */

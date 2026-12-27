@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ASKED, FOUND, TRY, answers, asks, dayOf, isOver, marks, says, skips, todo, type All } from "../src/next.ts";
+import { ASKED, FOUND, PLAN, TRY, answers, asks, dayOf, isOver, marks, says, skips, todo, type All } from "../src/next.ts";
 import type { Idea, Part, Point, Try, Version } from "../src/idea.ts";
 
 const point = (part: Part, text: string, basis: Point["basis"] = "guess"): Point => ({ part, text, basis });
@@ -61,6 +61,12 @@ test("the AI asks, searches, and then it is up to the person", () => {
   assert.equal(does(of(asked, looked, again, v(4, 3, { sheet })), used), "try", "it does not ask for ever");
   const known = { ...sheet, points: sheet.points.concat(point("what", "a"), point("instead", "b"), point("why", "c")).map((p) => ({ ...p, basis: "said" as const })) };
   assert.equal(does(of(looked, v(3, 2, { sheet: known })), used), "build", "nothing is left to ask");
+});
+
+test("a brief that is seen is built from, whatever else is open", () => {
+  const one = v(1, null, { sheet, brief: [{ of: "first", text: "One drill for one house", basis: "guess" }] });
+  assert.deepEqual(todo(of(one), one, () => ({}), PLAN), { does: "build" });
+  assert.equal(todo(of(one), one, () => ({})).does, "answer", "and it is no answer to a guess");
 });
 
 test("what is to be looked up is looked for, but not again and again", () => {

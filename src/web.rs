@@ -1,10 +1,10 @@
 //! Opens the pages a search brought back, so that what it said of one can be looked for there. curl asks for them: nothing in here speaks TLS.
 //! A page is a stranger's, and so is where it sends us on: it is asked for only at an address that anyone on the internet has, and what comes
 //! back is text to compare with, never more.
-use crate::helpers::{flat, words};
+use crate::helpers::{cut, flat, list, parse, text, words};
 use crate::run::run;
+use serde_json::Value;
 use std::cmp::Reverse;
-use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, ToSocketAddrs};
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -19,12 +19,20 @@ const PIECE: usize = 500;
 pub struct Page {
     pub says: String,
     pub date: Option<String>,
+    /// Its letters alone. A space stands only between what one person says and the next.
     letters: String,
 }
 
 /// None where a page does not open, has no text, or is not on the open web.
 /// shortcut: a PDF, and what a page writes with JavaScript, has no text here: a reader of its own once that leaves many finds not checked.
 pub fn open(url: &str, gone: &AtomicBool) -> Option<Page> {
+    let (page, kind) = get(url, gone)?;
+    let is_text = ["text/html", "application/xhtml", "text/plain"].iter().any(|text| kind.starts_with(text));
+    Some(read(&page)).filter(|page| is_text && !page.says.is_empty())
+}
+
+/// What there is at an address, and what kind of thing it says that is.
+fn get(url: &str, gone: &AtomicBool) -> Option<(String, String)> {
     let mut url = url.to_string();
     for _ in 0..=HOPS {
         url = url.bytes().map(|b| if b.is_ascii_graphic() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
@@ -38,10 +46,49 @@ pub fn open(url: &str, gone: &AtomicBool) -> Option<Page> {
         let mut end = end.splitn(3, '\t');
         let (code, on, kind) = (end.next()?, end.next()?, end.next()?.to_lowercase());
         if code.starts_with('3') && !on.is_empty() { url = on.into(); continue }
-        let is_text = ["text/html", "application/xhtml", "text/plain"].iter().any(|text| kind.starts_with(text));
-        return Some(read(page)).filter(|page| code.starts_with('2') && is_text && !page.says.is_empty());
+        return code.starts_with('2').then(|| (page.into(), kind));
     }
     None
+}
+
+/// Fewer than this complain about anything, and so many of them are read, as far as this.
+const FEW: usize = 3;
+const MANY: usize = 14;
+const LONG: usize = 400;
+
+/// What people who use an app say against it: the newest of its reviews in the App Store that give it one or two stars, with what it is called
+/// there and where they stand. `app` is its page there, or its name. The store of `land` is asked first. None where it is not clear which app that
+/// is, or hardly anyone complains.
+pub fn complaints(app: &str, land: &str, gone: &AtomicBool) -> Option<(String, String, Page)> {
+    low(app, land, |path| parse(&get(&format!("https://itunes.apple.com/{path}"), gone)?.0).ok())
+}
+
+fn low(app: &str, land: &str, store: impl Fn(&str) -> Option<Value>) -> Option<(String, String, Page)> {
+    // Its name alone, without what it says there that it does. That is another one in every land, and its number is the same.
+    let called = |name: &str| re!(r"\s-\s|[:|(–—•·]|,\s").split(name).map(str::trim).find(|part| !part.is_empty()).map(String::from);
+    // C# is not C++, nor is Canal+ Canal.
+    let plain = |name: &str| words(&name.replace('+', "plus").replace('#', "sharp"));
+    let (number, is) = (re!(r"^https://apps\.apple\.com/\S*/id(\d{1,12})\b").captures(app), plain(app.split(" (").next().unwrap_or("")));
+    let ask = number.as_ref().map_or_else(|| format!("search?entity=software&limit=5&term={}", app.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect::<String>()), |at| format!("lookup?id={}", &at[1]));
+    // One letter is no name to go by.
+    [land, "us"].iter().take(if land == "us" { 1 } else { 2 }).filter(|_| is.len() > 1).find_map(|land| {
+        let found = store(&format!("{ask}&country={land}"))?;
+        // Uber Eats is not Uber: it is the one of just that name, or whose name is that before it says what it does, or begins so. Where two are, it
+        // is none.
+        let far = |app: &Value| { let name = text(&app["trackName"]); if number.is_some() || plain(name) == is { 0 } else if called(name).is_some_and(|name| plain(&name) == is) { 1 } else if plain(name).starts_with(&format!("{is} ")) { 2 } else { 3 } };
+        let near = |n: usize| list(&found["results"]).iter().filter(move |app| far(app) == n);
+        let app = (0..3).map(near).find_map(|mut all| Some((all.next()?, all.next()))).filter(|(_, two)| two.is_none())?.0;
+        let (name, id, stars) = (called(text(&app["trackName"]))?, app["trackId"].as_u64()?, json!((app["averageUserRating"].as_f64()? * 10.0).round() / 10.0));
+        let said = store(&format!("{land}/rss/customerreviews/id={id}/sortBy=mostRecent/json"))?;
+        let (all, of) = (list(&said["feed"]["entry"]), |one: &Value, what: &str| text(&one[what]["label"]).to_string());
+        let low: Vec<&Value> = all.iter().filter(|one| ["1", "2"].contains(&of(one, "im:rating").as_str())).collect();
+        if low.len() < FEW { return None }
+        let said: Vec<String> = low.iter().take(MANY).map(|one| cut(&flat(&format!("{}. {}", of(one, "title"), of(one, "content"))), LONG).to_string()).collect();
+        // Plain text, in which a heart is a <3 and no tag begins.
+        let says = format!("{} has {stars} of 5 stars in the App Store. {} of its {} newest reviews there give it one or two: “{}”", text(&app["trackName"]), low.len(), all.len(), said.join("” “")).replace('<', "‹").replace('>', "›");
+        let date = re!(r"^20\d\d-[01]\d-[0-3]\d").find(&of(low[0], "updated")).map(|day| day.as_str().into());
+        Some((name, format!("https://apps.apple.com/{land}/app/id{id}?see-all=reviews"), Page { letters: said.iter().map(|one| letters(one)).collect::<Vec<_>>().join(" "), says, date }))
+    })
 }
 
 /// Where a page may be asked for, as curl takes it: its name, and those of its addresses that anyone on the internet has. None for what is on
@@ -105,23 +152,22 @@ fn letters(s: &str) -> String {
 }
 
 impl Page {
-    /// Whether words that are said to be on it are there: every piece between two …, in that order.
+    /// Whether words that are said to be on it are there: every piece between two …, in that order, and all from one person.
     pub fn has(&self, quote: &str) -> bool {
         let pieces: Vec<String> = quote.replace("...", "…").split('…').map(letters).filter(|piece| !piece.is_empty()).collect();
-        let mut rest = self.letters.as_str();
-        pieces.iter().any(|piece| piece.chars().count() > 7) && pieces.iter().all(|piece| rest.split_once(piece.as_str()).map(|(_, after)| rest = after).is_some())
+        pieces.iter().any(|piece| piece.chars().count() > 7) && self.letters.split(' ').any(|mut rest| pieces.iter().all(|piece| rest.split_once(piece.as_str()).map(|(_, after)| rest = after).is_some()))
     }
 
     /// As much of it as some lines are checked by: how it begins, and where most of their words are.
     pub fn near(&self, lines: &str) -> String {
         let pieces: Vec<String> = self.says.chars().collect::<Vec<_>>().chunks(PIECE).map(|piece| piece.iter().collect()).collect();
         let said = words(lines);
-        let wanted: HashSet<&str> = said.split(' ').filter(|word| word.chars().count() > 3 || word.bytes().any(|b| b.is_ascii_digit())).collect();
+        let mut wanted: Vec<&str> = vec![];
+        for word in said.split(' ') { if (word.chars().count() > 3 || word.bytes().any(|b| b.is_ascii_digit())) && !wanted.contains(&word) { wanted.push(word) } }
         let mut best: Vec<usize> = (1..pieces.len()).collect();
         best.sort_by_cached_key(|&n| { let piece = words(&pieces[n]); Reverse(wanted.iter().filter(|word| piece.contains(**word)).count()) });
         best.truncate(READ / PIECE - 1);
-        best.sort();
-        best.iter().fold((pieces.first().cloned().unwrap_or_default(), 0), |(all, last), &n| (all + if last + 1 == n { "" } else { " … " } + &pieces[n], n)).0
+        (1..pieces.len()).filter(|n| best.contains(n)).fold((pieces.first().cloned().unwrap_or_default(), 0), |(all, last), n| (all + if last + 1 == n { "" } else { " … " } + &pieces[n], n)).0
     }
 }
 
@@ -164,6 +210,38 @@ mod tests {
         let page = read("<p>Practise a <b>f</b>irst date by voice. It costs $9.99 a month.</p><p>本应用无需注册即可使用</p>");
         for there in ["practise a first date BY VOICE", "Practise a first date … $9.99 a month", "a first date by voice... It costs", "本应用无需注册即可"] { assert!(page.has(there), "{there}") }
         for not in ["", "…", "9.99", "a … b", "Practise a second date by voice", "It costs $9.99 a month … Practise a first date", "a first date by voice … for free"] { assert!(!page.has(not), "{not}") }
+    }
+
+    #[test]
+    fn of_an_app_those_are_heard_who_complain_and_of_none_that_only_sounds_like_it() {
+        let review = |stars: &str, n: usize| json!({ "im:rating": { "label": stars }, "title": { "label": format!("Paywall {n}") }, "content": { "label": "Three a day,\nI <3 it & then pay" }, "updated": { "label": "2026-12-20T09:00:00-07:00" } });
+        let asked = std::cell::RefCell::new(vec![]);
+        let ask = |name: &str, land: &str, there: usize| low(name, land, |path| {
+            asked.borrow_mut().push(path.to_string());
+            if path.starts_with("lookup?id=7&") { return Some(json!({ "results": [{ "trackId": 7, "trackName": "Rise: Schlafen", "averageUserRating": 4 }] })) }
+            if path.starts_with("lookup") { return Some(json!({ "results": [] })) }
+            if path.starts_with("search") {
+                let names = ["Splitly", "Split: Share Bills", "Things 3", "Uber Eats: Food", "Uber Freight", "Rise: Stocks and Funds", "Rise: Science of Sleep", "10,000 Hours: Practice Timer", "C - Programming", "(Not Boring) Weather", "Notepad", "C++ Compiler", "Canal+: Live TV"];
+                return Some(json!({ "results": names.iter().enumerate().map(|(n, name)| json!({ "trackId": n + 1, "trackName": name, "averageUserRating": 4.04 })).collect::<Vec<_>>() }));
+            }
+            Some(json!({ "feed": { "entry": (0..if path.starts_with("de") { there } else { 3 }).map(|n| review("1", n)).chain([review("5", 9)]).collect::<Vec<_>>() } }))
+        });
+        let (name, url, page) = ask("Split (app)", "de", 20).unwrap();
+        assert_eq!((name.as_str(), url.as_str(), page.date.as_deref()), ("Split", "https://apps.apple.com/de/app/id2?see-all=reviews", Some("2026-12-20")));
+        assert!(page.says.starts_with("Split: Share Bills has 4.0 of 5 stars in the App Store. 20 of its 21 newest reviews there give it one or two: “Paywall 0. Three a day, I ‹3 it & then pay”") && page.says.matches('“').count() == MANY, "{}", page.says);
+        assert!(page.has("Paywall 3. Three a day, I <3 it & then pay") && page.has("Paywall 3 … then pay") && page.near("").len() >= page.says.len(), "all of it is read");
+        for nobody in ["Paywall 3 … Paywall 4", "it & then pay. Paywall 4", "of 5 stars in the App Store"] { assert!(!page.has(nobody), "nobody said that: {nobody}") }
+        // Where hardly anyone complains there, those elsewhere are asked.
+        assert_eq!(ask("split", "de", 2).unwrap().1, "https://apps.apple.com/us/app/id2?see-all=reviews");
+        assert_eq!(asked.take().iter().map(|path| &path[..9]).collect::<Vec<_>>(), ["search?en", "de/rss/cu", "search?en", "de/rss/cu", "search?en", "us/rss/cu"]);
+        for (name, is) in [("Things", "Things 3"), ("(Not Boring) Weather", "Not Boring) Weather"), ("Split: Share bills", "Split"), ("CANAL+", "Canal+")] { assert_eq!(ask(name, "us", 0).unwrap().0, is) }
+        for none in ["Spliter", "Share Bills", "Split bills & more", "Split: Wood", "Uber", "Rise", "Rise: Sleep Tracker", "10,000 Steps", "C#", "Notepad++", "C# Compiler", "Canal", "", "…"] { assert!(ask(none, "us", 0).is_none(), "{none}") }
+        assert!(asked.take().iter().any(|path| path == "search?entity=software&limit=5&term=Split%20bills%20%26%20more&country=us"));
+        // Whose page in the App Store is known is that one, whatever it is called in which land.
+        let (name, url, _) = ask("https://apps.apple.com/us/app/rise-sleep-tracker/id7?l=en", "de", 9).unwrap();
+        assert_eq!((name.as_str(), url.as_str(), asked.take().first().unwrap().as_str()), ("Rise", "https://apps.apple.com/de/app/id7?see-all=reviews", "lookup?id=7&country=de"));
+        assert!(ask("https://apps.apple.com/us/app/gone/id8", "de", 9).is_none());
+        for broken in [json!(null), json!({ "results": [{ "trackName": "Split" }] }), json!({ "results": [{ "trackId": 1, "averageUserRating": 4 }] })] { assert!(low("Split", "us", |_| Some(broken.clone())).is_none()) }
     }
 
     #[test]

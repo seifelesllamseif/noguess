@@ -165,8 +165,8 @@
   & [dir="rtl"] :is(h1, h2, strong) { letter-spacing: 0; }
 
   & .cover { position: relative; overflow: hidden; display: flex; flex-direction: column; height: var(--page, 100vh); padding: 22mm 20mm 18mm; background: #0a0a0a; color: #fafafa; break-after: page; }
-  /* A page is a hair longer than it says it is: the rest of it stayed white. */
-  & .cover { outline: 3px solid #0a0a0a; }
+  /* A page is half a pixel longer than it says it is, and that stayed white. More than half is a black line on the next one. */
+  & .cover { outline: .5px solid #0a0a0a; }
   & .cover:last-child { break-after: auto; }
   & .cover > img { position: absolute; top: 20mm; inset-inline-end: 20mm; width: 52mm; }
   & .cover :is(h1, .about) { max-width: 112mm; }
@@ -247,7 +247,7 @@
 .leaving, .leaving * { animation: none !important; }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .tomap *, .option, .tool, .fanned i, .petal-pick .flower, .knob, .verdict .other, .auto > *, .auto path, .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > *, .slip { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
+@media (prefers-reduced-motion: reduce) { .tomap *, .option, .tool, .fanned i, .petal-pick .flower, .sure > .flower, .flaps > i, .knob, .verdict .other, .auto > *, .auto path, .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > *, .slip { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
 
 /* What the AI does, step by step on one rail (timeline.tsx), and a line that is edited where it stands (version.tsx). After Pin UI (THIRD-PARTY.md). */
 .step { position: relative; animation: rises 0.24s var(--ease-soft) both; }
@@ -557,6 +557,30 @@ button:has(> .rays) { position: relative; }
 .strips > i { flex: 1; background: var(--muted); box-shadow: inset 1px 0 0 var(--edge); }
 /* Each day that is over took one along. */
 .strips > [data-gone] { visibility: hidden; }
+
+/* How much of an idea is proven (proven.tsx), where the petals of its flower begin. */
+.middle { position: absolute; left: 50%; top: 35.4%; translate: -50% -50%; display: grid; place-content: center; width: 19%; aspect-ratio: 1; container-type: inline-size; border-radius: 50%; text-align: center; outline: none; pointer-events: auto; transition: background-color 0.2s, box-shadow 0.2s, color 0.2s; }
+.middle > b { position: relative; display: flex; justify-content: center; font-size: min(15px, 36cqw); line-height: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.middle > span { color: var(--muted-foreground); font-size: 11px; line-height: 0.75rem; }
+.middle:hover, .middle[aria-pressed="true"] { background: var(--muted); }
+.flower[data-picked] ~ .middle { color: var(--muted-foreground); }
+.middle:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+
+/* What is built first (brief.tsx): a box that stands open until it goes on its way. What stays out of it lies beside it. */
+.crate { --edge: color-mix(in oklab, var(--foreground) 30%, transparent); margin: 2.75rem 0.875rem 0; border: 2px solid var(--edge); border-top: 0; border-radius: 0 0 0.625rem 0.625rem; background: var(--muted); }
+.crate > h2 { height: 0; translate: 0 -1.625rem; color: var(--muted-foreground); font-size: 13px; line-height: 1.25rem; text-align: center; }
+.flaps { display: flex; direction: ltr; height: 0; }
+.flaps > i { flex: 1; height: 2px; border-radius: 2px; background: var(--edge); transform: rotate(-114deg) scaleX(0.24); transform-origin: 1px 50%; transition: transform 0.36s var(--ease-soft); animation: unpacks 0.6s var(--ease-swing) backwards; }
+.flaps > :last-child { transform: rotate(114deg) scaleX(0.24); transform-origin: calc(100% - 1px) 50%; }
+.crate[data-shut] > .flaps > i { transform: none; }
+@keyframes unpacks { from { transform: none; } }
+.piece { display: flex; align-items: flex-start; gap: 0.25rem; max-width: 100%; border: 1px dashed color-mix(in oklab, var(--foreground) 28%, transparent); border-radius: var(--radius-lg); padding: 0.125rem; line-height: 1.5rem; }
+.crate .piece { border-color: transparent; background: var(--card); }
+.sure { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: var(--radius-md); outline: none; transition: background-color 0.2s, box-shadow 0.2s; }
+.sure > .flower { transition: scale 0.35s var(--ease-swing), rotate 0.35s var(--ease-swing); }
+button.sure:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+button.sure:hover > .flower { scale: 1.2; rotate: -10deg; }
+.sure:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 
 /* Whether a guess is right (version.tsx): the petal leans to the answer a hand is near, and fills with it. The other answer folds away. */
 .verdict { position: relative; isolation: isolate; display: inline-flex; align-items: center; height: 2rem; padding: 0.1875rem; border-radius: 9999px; background: var(--muted); font-size: 13px; font-weight: 500; transition: background-color 0.3s; }

@@ -2,7 +2,7 @@
 # Makes what a release gives people: packaging/build.sh <target> puts the program and the licences of all it holds in
 # target/noguess-<target>.tar.gz. The program is `cargo build --release`, a sixth smaller: Rust's own library is built along
 # with it, for size, and without what names the functions in a crash report, since a stripped program has no names left to give.
-# Cargo still calls those two flags unstable, and RUSTC_BOOTSTRAP makes the released compiler take them.
+# Cargo still calls such flags unstable, and RUSTC_BOOTSTRAP makes the released compiler take them.
 set -eu
 cd "$(dirname "$0")/.."
 rustup target add "$1"
@@ -11,8 +11,10 @@ rustup component add rust-src
 # keeps one of two functions that came out the same. Where a function keeps its frame, the tables for cleaning up after a crash say so once,
 # and not at each step in it: 39 KB of them less.
 case "$1" in *-musl) export RUSTFLAGS="-C linker=rust-lld -C link-arg=--pack-dyn-relocs=relr -C link-arg=--icf=all -C force-frame-pointers=yes" ;; esac
+# In code that is not ours the place a crash would name is left out, which is 33 KB of file names. Ours still says where.
 RUSTC_BOOTSTRAP=1 cargo build --release --locked --target "$1" \
-  -Zbuild-std=std,panic_unwind -Zbuild-std-features=panic-unwind,optimize_for_size
+  -Zbuild-std=std,panic_unwind -Zbuild-std-features=panic-unwind,optimize_for_size \
+  -Zprofile-rustflags --config "profile.release.package.'*'.rustflags=['-Zlocation-detail=none']"
 made="target/noguess-$1"
 mkdir -p "$made"
 cp "target/$1/release/noguess" LICENSE "$made"

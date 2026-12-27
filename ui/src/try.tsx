@@ -4,7 +4,7 @@ import { roots, type Idea, type Try } from "@/idea"
 import { Field } from "@/ask"
 import { CopyIt } from "@/details"
 import { Petal } from "@/flower"
-import { Notice, PencilLine } from "@/icons"
+import { Notice } from "@/icons"
 import { swaps } from "@/motion"
 import { TRY, dayOf, isOver, some } from "@/next"
 import { Button } from "@/parts/button"
@@ -12,7 +12,7 @@ import { play } from "@/sound"
 import { Answers, BIG, Head } from "@/step"
 import { current, failed, give, quick, run, set, useLine, useNow } from "@/store"
 import { Tip } from "@/tip"
-import { InPlace, KEYS, side } from "@/version"
+import { KEYS, Own, side } from "@/version"
 
 /** The smallest thing to do in the real world that shows whether a guess is right: one that is proposed, the one that is under way, and what came of it. */
 export function Trying({ idea }: { idea: Idea }) {
@@ -40,16 +40,12 @@ function Proposed({ it }: { it: Try }) {
   </>
 }
 
-function Counts({ says, sign, text, onChange }: { says: string; sign: React.ReactNode; text: string; onChange: (text: string) => void }) {
-  const [on, setOn] = useState(false)
-  return (
-    <div dir="ltr" className="flex min-h-8 items-start gap-2 py-1 text-[15px] leading-6">
-      <span className="flex h-6 w-22 shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground [&_svg]:size-4">{sign}{says}</span>
-      <div className="min-w-0 flex-1"><InPlace text={text} plain={text} on={on} label={says} busy={false} onSend={async (said) => { onChange(said); setOn(false); return true }} onAway={() => setOn(false)} /></div>
-      {!on && <Button variant="ghost" size="icon-sm" data-hit aria-label={`${says}: change it`} onClick={() => setOn(true)} className="-my-0.5 text-muted-foreground"><PencilLine /></Button>}
-    </div>
-  )
-}
+const Counts = ({ says, sign, text, onChange }: { says: string; sign: React.ReactNode; text: string; onChange: (text: string) => void }) => (
+  <div dir="ltr" className="flex min-h-8 items-start gap-2 py-1 text-[15px] leading-6">
+    <span className="flex h-6 w-22 shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground [&_svg]:size-4">{sign}{says}</span>
+    <Own label={says} text={text} onSay={onChange} />
+  </div>
+)
 
 /** As many strips as a sheet has room for: past that, each is a few days. */
 const STRIPS = 14

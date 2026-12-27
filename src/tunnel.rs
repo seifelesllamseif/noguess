@@ -53,15 +53,15 @@ fn open(program: &mut Command, gone: fn(u32)) -> Result<Way, String> {
     let (mut it, mut leash) = started.map_err(failed)?;
     let (id, held, (send, lines)) = (it.id(), leash.stdin.take(), channel());
     thread::spawn(move || {
-        // To the end, so that the program never waits for room to write.
-        for line in BufReader::new(reader).split(b'\n').map_while(Result::ok) { let _ = send.send(String::from_utf8_lossy(&line).trim().to_string()); }
+        // To the end, so that the program never waits for room to write. It sends what `listen` in run.rs does: one more kind is 4 KB.
+        for line in BufReader::new(reader).split(b'\n').map_while(Result::ok) { let _ = send.send((true, String::from_utf8_lossy(&line).trim().to_string())); }
         drop(send);
         let _ = it.wait();
         gone(id);
         let _ = leash.wait();
     });
     let (since, mut url, mut until, mut last) = (Instant::now(), None, None, "it said nothing".to_string());
-    while let Ok(line) = lines.recv_timeout(PATIENCE.saturating_sub(since.elapsed())) {
+    while let Ok((_, line)) = lines.recv_timeout(PATIENCE.saturating_sub(since.elapsed())) {
         until = until.or_else(|| re!(r"expire in (\d{1,4}) minutes").captures(&line)?[1].parse::<u64>().ok().map(|minutes| now_ms() + minutes * 60_000));
         url = url.or_else(|| address(&line));
         // cloudflared has its address before anything answers there.

@@ -1,7 +1,7 @@
 //! Everything that happens to an idea, as the page asks for it.
 use crate::handover::{beside, hand, spot};
 use crate::helpers::{self, list, push, text};
-use crate::idea::{self, STATES, add, agree, confirm, each_mut, finds, grow, numbers, research, version, version_mut};
+use crate::idea::{self, STATES, add, agree, brief, briefed, confirm, each_mut, finds, grow, numbers, research, version, version_mut};
 use crate::local::{choose, install, nomiss, place, short};
 use crate::run::{On, Seen};
 use crate::think::{self, Made};
@@ -200,6 +200,20 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             let sum = numbers(idea, version(idea, n)?).cloned().ok_or("Nothing is counted yet")?;
             idea::say(version_mut(idea, n)?, sum, body["name"].as_str().unwrap_or(""), &body["low"], &body["high"])
         }),
+        "brief" => {
+            let raw = think::brief(v, found, numbers(&idea, v), brief(&idea, v), &on)?;
+            change(id, |idea| {
+                let made = briefed(&raw, brief(idea, version(idea, n)?))?;
+                let v = version_mut(idea, n)?;
+                v["brief"] = made;
+                paid(v);
+                Ok(())
+            })
+        }
+        "line" => change(id, |idea| {
+            let all = brief(idea, version(idea, n)?).to_vec();
+            idea::rule(version_mut(idea, n)?, all, body["text"].as_str().unwrap_or(""), body)
+        }),
         "confirm" => change(id, |idea| confirm(version_mut(idea, n)?, body["n"].as_u64().unwrap_or(u64::MAX) as usize, body["text"].as_str().unwrap_or(""), body["on"] != false)),
         "go" => change(id, |idea| { idea["current"] = n.into(); Ok(()) }),
         "state" => {
@@ -235,8 +249,12 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
                 (idea["state"], idea["current"], idea["map"]) = ("building".into(), n.into(), map);
                 Ok(())
             });
-            // The idea does not know of the map it just made: the next try would take that for somebody else's.
-            if kept.is_err() && !had { let _ = fs::remove_dir_all(at.join("map")); }
+            match &kept {
+                _ if had => {}
+                Ok(idea) => store::alone(idea),
+                // The idea does not know of the map it just made: the next try would take that for somebody else's.
+                Err(_) => { let _ = fs::remove_dir_all(at.join("map")); }
+            }
             kept
         }
         // The project goes on by itself. Where it is stays known: brought in again, it is still this idea.

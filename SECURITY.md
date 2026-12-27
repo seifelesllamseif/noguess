@@ -66,6 +66,11 @@ It sends no telemetry. It goes online only for these:
   web search gives a search engine the words Claude picks from the idea.
 - After a web search: up to twenty of the pages it found, each opened once. Those sites see your
   internet address, as they do when you press the link, and nothing of you or the idea.
+- After a web search too: Apple's App Store, for up to five apps that do your idea already, each by
+  its name or its number there, and for the newest reviews of those it has. Apple sees which apps
+  and your internet address.
+- **Google Trends**, under **Web**, only when you press it: Google, in your browser, for the one to
+  three searches Claude wrote down as what people type in who have the problem.
 - Sharing: Cloudflare, through your own `cloudflared`, or Pinggy, through `ssh`, from the moment
   you ask for a link. noguess gives them no name of yours, account or key. It asks Cloudflare's
   own name server when the new address is there.

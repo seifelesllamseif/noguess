@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronDown, LoaderCircle } from "lucide-react"
 import { cn } from "cn"
-import { fills, since, version, type Home, type Idea, type Spot, type Version } from "@/idea"
+import { fills, type Idea, type Spot, type Version } from "@/idea"
 import { Typed, Wrong } from "@/ask"
 import { FirstPage, Making } from "@/export"
 import { Become } from "@/film/become"
@@ -12,12 +12,6 @@ import { Button } from "@/parts/button"
 import { Dialog, DialogContent, DialogTitle } from "@/parts/dialog"
 import { choose, current, install, openNomiss, quick, set, useNow } from "@/store"
 import { guesses } from "@/version"
-
-/** How many steps of its project's map a version changes. */
-function changed(idea: Idea, v: Version, { v: had }: Home) {
-  const was = version(idea, had), { fresh, gone } = since(was, v)
-  return new Set([...fresh, ...gone].map((p) => p.part).concat(was.text === v.text ? [] : "what")).size
-}
 
 /** Where the version the person is at goes from here: into a map of nomiss, or out as a document. */
 export function Build({ onPdf }: { onPdf: () => void }) {
@@ -60,7 +54,7 @@ function Ways({ idea, v, spot, onPdf }: { idea: Idea; v: Version; spot: Spot; on
   // The folder window closes with this one.
   useEffect(() => { gone.current = new AbortController(); return () => gone.current.abort() }, [])
   const open = guesses(v), name = folder.split(/[\\/]/).at(-1)!, inside = folder.slice(0, -name.length - 1) || "~"
-  const own = !!was && was.folder === folder, home = own && there, [steps] = useState(() => was ? changed(idea, v, was) : 0), has = at === "done" || home && !steps
+  const own = !!was && was.folder === folder, home = own && there, { adds } = spot, has = at === "done" || home && adds === 0
   const failed = (e: Error) => { if (!gone.current.signal.aborted) { setWhy(e.message); setAt("ask") } }
   const pick = () => {
     setAt("choosing"); setWhy("")
@@ -90,7 +84,7 @@ function Ways({ idea, v, spot, onPdf }: { idea: Idea; v: Version; spot: Spot; on
                 {project}
                 <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors group-hover/row:text-foreground [&_svg]:size-4">{at === "choosing" && <Turning />}<span className="max-[374px]:sr-only">Choose…</span>{at !== "choosing" && <ChevronDown className="min-[375px]:hidden" />}</span>
               </button>}
-            {has ? <Open says={at !== "done" ? "" : was ? "Now a task there" : "Its map is there"} /> : <Last says={own && !there ? unlink : was && steps > 0 && `Adds to ${steps} ${steps === 1 ? "step" : "steps"}`}>
+            {has ? <Open says={at !== "done" ? "" : was ? "Now a task there" : "Its map is there"} /> : <Last says={own && !there ? unlink : was && !!adds && `Adds to ${adds} ${adds === 1 ? "step" : "steps"}`}>
               <Button type="submit" size="lg" disabled={!folder.trim() || at !== "ask" || own && !there} className="px-4">{at === "busy" && <Turning />}Hand over</Button>
             </Last>}
           </form>

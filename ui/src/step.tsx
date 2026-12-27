@@ -3,14 +3,16 @@ import { Check, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
 import { PARTS, fills, research, type Idea, type Version } from "@/idea"
 import { Field, Rolling, Seconds } from "@/ask"
+import { Brief } from "@/brief"
 import { Flower, Petal } from "@/flower"
 import { CircleHelp, Globe, RefreshCw } from "@/icons"
 import { mascot } from "@/mascot"
 import { follows, pops } from "@/motion"
-import { FOUND, SUM, TRY, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
+import { ALL, FOUND, PLAN, SUM, TRY, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
 import { Sum } from "@/numbers"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
+import { Counted } from "@/proven"
 import { Fold } from "@/settings"
 import { play } from "@/sound"
 import { askOthers, doing, failed, forward, give, given, onward, quick, set, useNow, type Job, type Kind } from "@/store"
@@ -33,6 +35,8 @@ export function Step({ idea, v, step, job }: { idea: Idea; v: Version; step: str
   if (step === FOUND) return <Found idea={idea} v={v} />
   if (step === TRY) return <Trying idea={idea} />
   if (step === SUM) return <Sum idea={idea} v={v} />
+  if (step === PLAN) return <Brief idea={idea} v={v} />
+  if (step === ALL) return <Counted sheet={v.sheet!} />
   const all = asks(v, given()), one = all.find(({ q }) => q === step)!
   return <Asked v={v} ask={one} all={all.filter((a) => !a.point === !one.point)} />
 }

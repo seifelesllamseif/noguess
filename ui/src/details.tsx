@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
-import { PARTS, aged, compare, fills, left, research, tokens, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
+import { PARTS, aged, compare, fills, left, proven, research, tokens, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
 import { Field, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { Flower, Logo, Petal } from "@/flower"
 import { Go } from "@/go"
 import { Copy, FileText, Globe, History, ListChecks, PencilLine, RefreshCw, Route, Scale, Speech, UserRound, type Icon } from "@/icons"
 import { fades, grows, swaps } from "@/motion"
-import { Button } from "@/parts/button"
+import { Button, buttonVariants } from "@/parts/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/parts/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/parts/dropdown-menu"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/parts/tabs"
+import { Percent } from "@/proven"
 import { Segmented } from "@/settings"
 import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useLine, useNow, type Kind, type Tab } from "@/store"
 import { Swap } from "@/swap"
@@ -51,7 +52,7 @@ function useTabs(idea: Idea, v: Version) {
         <Go says="Go this way" onGo={() => run("take", { n: i, title: way.title })} room={256} disabled={!!job} className="mt-1 w-fit" />
       </Row>
     )) },
-    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <><Button variant="ghost" disabled={!!job} onClick={() => void run("look")} className="text-muted-foreground"><RefreshCw />Search again</Button><Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button></>}</>, body: () => web && <>
+    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <>{web && <Trends {...web} />}<Button variant="ghost" disabled={!!job} onClick={() => void run("look")} className="text-muted-foreground"><RefreshCw />Search again</Button><Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button></>}</>, body: () => web && <>
       {[true, false].map((not) => KINDS.map(([kind, title]) => { const list = (web[kind] as Find[]).filter((f) => out.includes(f) === not); return list.length > 0 && <Row key={kind + not} kind={kind} title={<span className="flex flex-wrap gap-x-2.5"><span>{title}</span>{not && <span className="text-[13px] font-normal tracking-normal text-muted-foreground">not worked in</span>}</span>}><Finds list={list} /></Row> }))}
       {web.gap && <Row title="What nobody seems to do yet"><p dir={side(web.gap)} className={cn(READ, "max-w-[42rem]")}>{web.gap}</p></Row>}
     </> },
@@ -131,6 +132,11 @@ function LetGo({ heard }: { heard: Heard[] }) {
   return <Button variant="ghost" disabled={!!job} onBlur={not} onMouseLeave={not} onClick={() => sure ? go() : setSure(true)} className="text-muted-foreground max-sm:order-last"><span key={String(sure)} ref={swaps}>{sure ? `Let all ${heard.length} go?` : "Let them go"}</span></Button>
 }
 
+/** How often people type that into Google: only there can one see it. */
+const Trends = ({ land = "", typed = [] }: Research) => typed.length > 0 && (
+  <Tip label={typed.join(", ")} offset={6}><a href={`https://trends.google.com/trends/explore?date=today%205-y&geo=${land.toUpperCase()}&q=${typed.map((words) => encodeURIComponent(words.replaceAll(",", " "))).join(",")}`} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "ghost" }), "text-muted-foreground")}><span className="max-sm:hidden">Google</span>Trends<ArrowUpRight /></a></Tip>
+)
+
 /** Which page it is from, how old that is, and that nobody found it there. */
 export const From = ({ url, date, quote }: Pick<Find, "url" | "date" | "quote">) => (
   <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={url} /><bdi>{[date && aged(date), !quote && "not checked"].filter(Boolean).join(", ")}</bdi></div>
@@ -172,7 +178,7 @@ function Frame({ idea, v, asked }: { idea: Idea; v: Version; asked: Tab }) {
       <div ref={pane} className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/85 px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
           <h2 key={at.label} ref={swaps} className="text-2xl font-semibold tracking-tight">{at.label}</h2>
-          {at.action && <div key={at.tab} ref={swaps} className="flex flex-wrap items-center gap-x-3 gap-y-2">{at.action}</div>}
+          {at.action && <div key={at.tab} ref={swaps} className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:gap-x-1">{at.action}</div>}
         </div>
         <TabsContent key={v.id + at.tab} ref={swaps} value={at.tab} dir={side(v.text)} className="divide-y">{at.body()}</TabsContent>
       </div>
@@ -193,7 +199,7 @@ function Path({ idea, v }: { idea: Idea; v: Version }) {
       <DropdownMenu>
         <DropdownMenuTrigger ref={grows} aria-label={`Version ${v.id}, show another`} aria-current="page" className={cn(CRUMB, "shrink-0")}><span key={v.id} ref={swaps} className="tabular-nums">Version {v.id}</span><ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
         <DropdownMenuContent sideOffset={6} className="max-h-[min(32rem,var(--available-height))] w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-44">
-          {idea.versions.toReversed().map((x) => <DropdownMenuItem key={x.id} aria-current={x === v || undefined} onClick={() => go(x.id)} className="items-start text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground"><Flower fills={fills(x.sheet)} /><span style={{ minWidth: `${idea.versions.at(-1)!.id}`.length + "ch" }} className="text-end text-muted-foreground tabular-nums">{x.id}</span><span dir={side(x.title)} className="along min-w-0 flex-1 pe-4 text-pretty">{x.title}</span>{x === v && <Check className="mt-0.5" />}</DropdownMenuItem>)}
+          {idea.versions.toReversed().map((x) => <DropdownMenuItem key={x.id} aria-current={x === v || undefined} onClick={() => go(x.id)} className="items-start text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground"><Flower fills={fills(x.sheet)} /><span style={{ minWidth: `${idea.versions.at(-1)!.id}`.length + "ch" }} className="text-end text-muted-foreground tabular-nums">{x.id}</span><span dir={side(x.title)} className="along min-w-0 flex-1 pe-4 text-pretty">{x.title}</span>{x.sheet && <Percent n={proven(x.sheet).percent} />}{x === v && <Check className="mt-0.5" />}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="ms-auto flex shrink-0 ps-1">
