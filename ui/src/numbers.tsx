@@ -78,7 +78,9 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
       </Head>
       <h2 dir={dir} className="mt-1 mb-3 text-[15px] leading-6 text-pretty text-muted-foreground wrap-anywhere">{sum.title}</h2>
       {parts.length > 1 && <Segmented label="Which numbers" value={part} onChange={(to) => { setPart(to); setOpen(undefined) }} options={parts} className="flex flex-wrap *:[button]:flex-auto" />}
-      <div className="panes mt-4 text-[13px] leading-5" onPointerUp={() => setTimeout(lets) /* as the knobs do */} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
+      <div className="panes mt-4 text-[13px] leading-5" onPointerUp={() => setTimeout(lets) /* as the knobs do */} onPointerCancel={lets} onKeyUp={lets}
+        // Not as the hand takes one of them: Firefox has pulled it a little by then.
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) lets() }}>
         {parts.map(([is]) => <section key={is} inert={part !== is} className="grid grid-cols-1 content-start gap-3">
           <output className="plain">{plain[is](sum, HERE)}</output>
           {body[is]()}

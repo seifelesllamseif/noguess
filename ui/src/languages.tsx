@@ -23,7 +23,12 @@ export function Languages({ picked, onPick }: { picked: string[]; onPick: (lang:
   const show = (i: number) => { setActive(i); list.current!.children[i]?.scrollIntoView({ block: "nearest" }) }
   // By touch the field waits for a tap, or the keyboard would cover the list.
   const types = matchMedia("(pointer: fine)").matches
-  useEffect(() => { show(active); if (!types) list.current!.focus() }, [])
+  useEffect(() => {
+    const around = list.current!.closest<HTMLElement>("[role=dialog]")
+    show(active); if (!types) list.current!.focus()
+    // Who was in it is in the window still: Safari and Firefox leave them nowhere.
+    return () => { if (document.activeElement === document.body) around?.focus() }
+  }, [])
   const keys = (e: KeyboardEvent) => {
     const across = getComputedStyle(list.current!).gridTemplateColumns.split(" ").length
     const step = { ArrowDown: across, ArrowUp: -across, ...(!text && { ArrowRight: 1, ArrowLeft: -1 }) }[e.key]

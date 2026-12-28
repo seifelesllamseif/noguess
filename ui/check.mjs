@@ -2091,7 +2091,7 @@ async function counting() {
   // Pulled, everything goes along at once, in both lines it stands in. It is kept as the hand lets go, and not before.
   await button(page, /homes in the building/).click(); await still(page);
   const pull = async (from, to, look) => {
-    const end = fees.getByLabel("At most, homes in the building"), { x, y, width, height } = await end.boundingBox(), top = +await end.getAttribute("max"), knob = height * 0.75, middle = y + height / 2, at = (n) => x + knob / 2 + (width - knob) * n / top;
+    const end = fees.getByLabel("At most, homes in the building"), { x, y, width, height } = await end.boundingBox(), top = +await end.getAttribute("max"), knob = height * 14 / 24, middle = y + height / 2, at = (n) => x + knob / 2 + (width - knob) * n / top;
     /** How far from there the knob in the hand is. */
     const off = (n) => fees.getByRole("slider", { name: /homes in the building$/ }).evaluateAll((all, n) => Math.min(...all.map((e) => Math.abs(e.value - n))), n);
     await page.mouse.move(at(from), middle); await page.mouse.down();
