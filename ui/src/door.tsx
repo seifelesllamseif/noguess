@@ -51,7 +51,7 @@ const up = (el: HTMLElement | null) => () => {
 
 const WIDE = 300, PAD = 24
 const SAYS = {
-  key: ["Not the whole link", "Open the one noguess printed"], stopped: ["It is stopped", "Start it again, then reload"],
+  key: ["Not the whole link", "Open the one noguess printed"], stopped: ["It is stopped", "Start it again to go on"],
   over: ["This link is over", "Ask for a new one"], away: ["No answer yet", "Trying again"],
 }
 /** Before the idea: an invitation on a cord. The flower of the idea is on it, and opens with every letter of the name one signs with. */

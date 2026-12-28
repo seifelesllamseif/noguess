@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
+use std::thread;
 
 const PROBLEM: &str = "01-idea/problem.md";
 const WHO: &str = "01-idea/target-audience.md";
@@ -155,6 +156,19 @@ fn a_map_is_the_same_idea_again_only_when_it_is_that_ideas_and_a_new_version_onl
     assert_eq!(v["words"].as_array().unwrap().last().unwrap()["said"], "Tools are dear");
     let other = project(&ours, "other", &[("MAP.md", "---\nstage: 1\n---\n# Other\n\nSomething else.\n")]);
     assert_ne!(bring(&ours, &other).unwrap()["id"], json!(id));
+    // Its folder is called something else now: it is still that idea. A copy beside it is another.
+    let (new, copy) = (ours.at.join("renamed"), ours.at.join("copy"));
+    fs::rename(&at, &new).unwrap();
+    let still = bring(&ours, &new).unwrap();
+    assert_eq!((&still["id"], still["versions"].as_array().unwrap().len(), home(&still)), (&json!(id), 2, json!({ "folder": new, "v": 2, "fresh": true })));
+    for (path, says) in files(&new) { put(&copy.join("map").join(path), &says) }
+    assert_ne!(bring(&ours, &copy).unwrap()["id"], json!(id));
+    assert_eq!(bring(&ours, &new).unwrap()["id"], json!(id));
+    // One that several pages bring in at the same moment is one idea.
+    let new = project(&ours, "new", &[("MAP.md", "---\nstage: 1\n---\n# New\n\nSomething new.\n")]);
+    let before = ours.ask("GET /api/ideas", None).unwrap().as_array().unwrap().len();
+    thread::scope(|scope| for _ in 0..20 { scope.spawn(|| bring(&ours, &new).unwrap()); });
+    assert_eq!(ours.ask("GET /api/ideas", None).unwrap().as_array().unwrap().len(), before + 1);
 }
 
 #[test]
@@ -199,7 +213,10 @@ fn an_unlinked_idea_leaves_its_project_as_it_is_and_is_linked_again_from_either_
     let linked = hand(&ours, &id, 1, &at).unwrap()["map"].take();
     let map = files(&at);
     let unlink = || assert_eq!(ours.act(&id, json!({ "do": "unlink", "v": 1 })).unwrap()["map"]["off"], true);
+    let listed = || ours.ask("GET /api/ideas", None).unwrap()[0]["folder"].take();
+    assert_eq!(listed(), linked["folder"]);
     unlink();
+    assert_eq!(listed(), Value::Null);
     let back = bring(&ours, &at).unwrap();
     assert_eq!((&back["id"], home(&back)), (&json!(id), home(&json!({ "map": linked }))), "from nomiss it is another idea");
     unlink();

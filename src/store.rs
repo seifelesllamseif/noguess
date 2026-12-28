@@ -2,6 +2,7 @@
 use crate::handover::{Brought, bare, heard, same, told_as, was_asked};
 use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
 use crate::idea::{MAPPED, fills, grow, hold, mark, points, proven, version};
+use crate::local::place;
 use serde_json::{Map, Value};
 use std::cmp::Reverse;
 use std::fs::{self, File};
@@ -77,7 +78,7 @@ pub fn all() -> Value {
     all.sort_by_cached_key(|idea| Reverse(list(&idea["versions"]).last().map(|v| text(&v["at"]).to_string())));
     all.iter().map(|idea| {
         let now = version(idea, idea["current"].as_i64().unwrap_or(0)).unwrap_or(&Value::Null);
-        json!({ "id": idea["id"], "name": idea["name"], "state": idea["state"], "fills": fills(now), "proven": proven(now) })
+        json!({ "id": idea["id"], "name": idea["name"], "state": idea["state"], "fills": fills(now), "proven": proven(now), "folder": if idea["map"]["off"] == true { &Value::Null } else { &idea["map"]["folder"] } })
     }).collect()
 }
 
@@ -121,19 +122,25 @@ pub fn alone(idea: &Value) {
     }
 }
 
-/// The idea that is built in a folder: one that was unlinked from it only where there is no other.
-pub fn built(folder: &str) -> Option<Value> {
-    ideas().into_iter().filter(|idea| idea["map"]["folder"] == folder).min_by_key(|idea| idea["map"]["off"] == true)
+/// The idea that is built in a folder: one that was unlinked from it only where there is no other. Where none is, it is the one of that name
+/// whose own project is not there any more: the folder was moved, or is called something else now.
+pub fn built(folder: &str, name: &str) -> Option<Value> {
+    let gone = |idea: &Value| idea["map"]["folder"].as_str().and_then(|was| place(was).ok()).is_some_and(|was| !was.join("map").exists());
+    let all = ideas().into_iter().filter(|idea| idea["map"]["folder"] == folder || idea["name"] == name && gone(idea));
+    all.min_by_key(|idea| (idea["map"]["folder"] != folder, idea["map"]["off"] == true))
 }
 
 /// What a project's map says, as an idea: a new one, or the next version of the one that is built there.
 pub fn receive(Brought { folder, name, text: says, points: all, open, next, research, told }: Brought) -> Result<Value, String> {
+    // Two pages that bring the same one in at once get one idea.
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = held(&ONE);
     let said = |points: &[Value]| -> Vec<Value> {
         let own: Vec<&str> = points.iter().filter(|p| p["from"] == "map").map(|p| text(&p["text"])).collect();
         if own.is_empty() { vec![] } else { vec![json!({ "asked": MAPPED, "said": own.join("\n") })] }
     };
     let made = |points: Vec<Value>, words: Vec<Value>| json!({ "title": "From its map", "change": "What the map of the project says.", "text": says, "words": words, "sheet": mark(json!({ "points": points, "next": next }), &says) });
-    let Some(had) = built(&folder) else {
+    let Some(had) = built(&folder, &name) else {
         let mut idea = json!({ "id": &secret()[..8], "name": name, "state": "shaping", "current": 1, "open": open, "map": { "folder": folder, "v": 1, "told": told }, "versions": [{ "id": 1, "parent": null, "at": now() }] });
         let words = said(&all);
         if let (Some(first), Value::Object(made)) = (idea["versions"][0].as_object_mut(), made(all, words)) {
@@ -176,6 +183,7 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
         }
         // An earlier noguess kept nothing of what was done there since, which this does not say either: that is known once it is told again.
         if !still || idea["map"]["told"].is_object() { idea["map"]["told"] = told }
+        idea["map"]["folder"] = folder.into();
         if let Some(map) = idea["map"].as_object_mut() { map.shift_remove("off"); }
         Ok(())
     })

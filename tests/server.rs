@@ -58,8 +58,17 @@ fn the_folder_of_a_project_goes_along_in_the_link() {
     let link = format!("noguess is open already: http://127.0.0.1:{}/#k={}&from=~/Mia%20%26%20Co/caf%C3%A9", ours.port, ours.key);
     let at = ours.home("Mia & Co/café");
     put(&at.join("map/MAP.md"), "---\nstage: 1\n---\n# Café\n\nCoffee that is brought to a desk.\n");
-    let there = |args: &[&str]| { let out = noguess(&ours.at, args).current_dir(&at).output().unwrap(); String::from_utf8([out.stdout, out.stderr].concat()).unwrap().trim().to_string() };
+    let from = |inside: &str, args: &[&str]| { let out = noguess(&ours.at, args).current_dir(at.join(inside)).output().unwrap(); String::from_utf8([out.stdout, out.stderr].concat()).unwrap().trim().to_string() };
+    let there = |args: &[&str]| from("", args);
     for args in [["."], ["map"], [at.to_str().unwrap()]] { assert_eq!(there(&args), link, "{args:?}") }
+    // Whoever is in a project comes for that one, but not from another repository inside it, nor where its map says nothing yet.
+    let (inside, alone) = ("src/menu", link.split("&from=").next().unwrap());
+    fs::create_dir_all(at.join(inside)).unwrap();
+    assert_eq!([from("", &[]), from(inside, &[])], [link.as_str(), &link]);
+    fs::create_dir(at.join("src/.git")).unwrap();
+    assert_eq!(from(inside, &[]), alone);
+    put(&at.join("src/map/MAP.md"), "---\nstage: 1\n---\n# Menu\n");
+    assert_eq!(from(inside, &[]), alone);
     // What cannot be brought in is said where they wrote it, and nothing is started for it.
     assert_eq!(says(&ours.at, &[ours.home("").to_str().unwrap()]), (1, "noguess: No nomiss map in ~".into()));
     assert!(there(&[".", "map"]).starts_with("noguess: Unknown option 'map'"));

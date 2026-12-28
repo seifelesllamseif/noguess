@@ -311,14 +311,15 @@ fn asks(open: &mut Vec<Value>, tasks: &[String]) {
 }
 
 /// What the nomiss map in a project's folder says of the idea behind it, which `built` gives where there is one here. It reads, and asks no AI.
-pub fn bring(folder: &str, built: &dyn Fn(&str) -> Option<Value>) -> Result<Brought, String> {
+pub fn bring(folder: &str, built: &dyn Fn(&str, &str) -> Option<Value>) -> Result<Brought, String> {
     let mut at = place(folder)?;
     if at.ends_with("map") && at.join("MAP.md").exists() { at.pop(); }
     let main = parse(&own(&at, "MAP.md")?.ok_or(format!("No nomiss map in {}", short(&at)))?);
     let product = main.has("product");
     if !product.is_empty() { return Err(format!("Bring in {}, which has its main map", short(&place(&at.join(product).to_string_lossy())?))) }
 
-    let (idea, mut steps, mut all, mut open, mut told) = (built(&short(&at)).unwrap_or_default(), vec![], vec![], vec![], json!({}));
+    let name = Some(main.title()).filter(|title| !title.is_empty()).unwrap_or_else(|| at.file_name().unwrap_or_default().to_string_lossy().into_owned());
+    let (idea, mut steps, mut all, mut open, mut told) = (built(&short(&at), &name).unwrap_or_default(), vec![], vec![], vec![], json!({}));
     let about: Vec<String> = statements(&main.rows, 0..main.before()).into_iter().map(|s| s.text).filter(|s| *s != bare(ONLY) && s != "What this project is, in two or three sentences.").collect();
     let mut says = about.join("\n\n");
     for (part, path, _) in STEPS { if let Some(raw) = own(&at, &format!("{path}.md"))? { steps.push((part, path, parse(&raw))) } }
@@ -387,7 +388,6 @@ pub fn bring(folder: &str, built: &dyn Fn(&str) -> Option<Value>) -> Result<Brou
     }
     told[UNKNOWN] = unknowns(&asked, &next).into();
     next.truncate(3);
-    let name = Some(main.title()).filter(|title| !title.is_empty()).unwrap_or_else(|| at.file_name().unwrap_or_default().to_string_lossy().into_owned());
     Ok(Brought { folder: short(&at), name, text: says, points: all, open, next, told, research: seen(&parse(&own(&at, &format!("{MARKET}.md"))?.unwrap_or_default())) })
 }
 
@@ -505,7 +505,7 @@ fn adds(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Resul
     let why = if why.is_empty() { "It went back to an earlier version.".into() } else { why.into_iter().rev().collect::<Vec<_>>().join(" ") };
     let other = line(text(&was["text"])) != line(text(&v["text"]));
     // A question may stand in any of its steps.
-    let has = bring(&at.to_string_lossy(), &|_| Some(idea.clone()))?;
+    let has = bring(&at.to_string_lossy(), &|_, _| Some(idea.clone()))?;
     let stands = |step: &str, p: &Value| matches!(own(at, &format!("{step}.md")), Ok(Some(raw)) if parse(&raw).says("Decision").iter().any(|s| s.text == bare(text(&p["text"]))));
     // Whether what is to be said of a line is said in a step: in its own, or, once it is gone from there, wherever somebody put it.
     let is_in = |p: &Value, at: &str| {

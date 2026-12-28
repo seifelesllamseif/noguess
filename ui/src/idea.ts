@@ -146,7 +146,7 @@ export type Idea = {
 }
 
 /** An idea in the sidebar: how much of each part is known, as `fills` says it, and how much of all that is said is proven. */
-export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: (number | null)[]; proven: number | null }
+export type Row = Pick<Idea, "id" | "name" | "state"> & { fills: (number | null)[]; proven: number | null; folder: string | null }
 /** What the AI does right now: what it searched for, and what it wrote so far. */
 export type Live = {
   searched: { words: string; pages: { name: string; url: string }[] | null }[]

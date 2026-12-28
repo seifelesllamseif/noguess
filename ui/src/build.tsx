@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronDown, LoaderCircle } from "lucide-react"
 import { cn } from "@/cn"
 import { fills, type Idea, type Spot, type Version } from "@/idea"
-import { Typed, Wrong } from "@/ask"
+import { Typed, Wrong, called } from "@/ask"
 import { FirstPage, Making } from "@/export"
 import { Become } from "@/film/become"
 import { Nomiss, Petal } from "@/flower"
@@ -53,7 +53,7 @@ function Ways({ idea, v, spot, onPdf }: { idea: Idea; v: Version; spot: Spot; on
   const [at, setAt] = useState<"ask" | "choosing" | "busy" | "done">("ask"), [why, setWhy] = useState(""), gone = useRef(new AbortController())
   // The folder window closes with this one.
   useEffect(() => { gone.current = new AbortController(); return () => gone.current.abort() }, [])
-  const open = guesses(v), name = folder.split(/[\\/]/).at(-1)!, inside = folder.slice(0, -name.length - 1) || "~"
+  const open = guesses(v), name = called(folder), inside = folder.slice(0, -name.length - 1) || "~"
   const own = !!was && was.folder === folder, home = own && there, { adds } = spot, has = at === "done" || home && adds === 0
   const failed = (e: Error) => { if (!gone.current.signal.aborted) { setWhy(e.message); setAt("ask") } }
   const pick = () => {

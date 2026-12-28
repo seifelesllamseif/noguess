@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
+## 0.1.4
+
+- **Stop it where you see it.** A button at the top right ends noguess, as in nomiss, and the AI with it. It was only in the search. Start noguess again and the page goes on where it was, and in a terminal it says how to stop it there.
+- **It starts where you are.** Type `noguess` inside a project with a nomiss map, and it opens the idea behind that project. Anywhere else it starts with the list of your ideas. Until now it opened the last one you had looked at, wherever you were.
+- **The folder stands under the name.** An app is often called something else than its folder. You see both, on the card and in the list, and the search finds either. Move the project or rename its folder, and it stays the same idea instead of becoming a second one.
+- **Two bars do not meet.** In a window half as wide as the screen a long name ran under the buttons at the top right.
+
 ## 0.1.3 (2026-12-28)
 
 - **Why now.** It searches the web for what is new about your idea in the last year: a law, a price, a new tool, somebody who asks for just this. Each find falls into a small sea at its own day, and lifts your idea or lets it down. Press one to read it, with its page and how old it is. What could not be checked is a guess, and only floats there until you say it is right. **Follow what is new** shows three ways your idea could go along with it.

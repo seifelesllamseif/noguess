@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/cn"
+import { Home } from "@/ask"
 import { STATES, fills } from "@/idea"
 import { Flower, Logo } from "@/flower"
 import { Help } from "@/help"
@@ -22,16 +23,16 @@ const LIST = "flex min-h-0 flex-col gap-0.5 py-2", HEAD = "flex h-8 shrink-0 ite
 const arrives = (el: HTMLElement | null) => { const gone = grows(el); comes(el); return gone }
 
 export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min: boolean; onToggle: () => void; onSearch: () => void; settings: boolean; onSettings: () => void }) {
-  const { idea, fresh } = useNow(), label = min ? "Show the sidebar" : "Hide the sidebar", name = min && idea ? idea.name : "noguess"
+  const { idea, fresh, rows } = useNow(), label = min ? "Show the sidebar" : "Hide the sidebar", many = !idea && rows?.length, name = min && idea ? idea.name : min && many ? `${many} ${many > 1 ? "ideas" : "idea"}` : "noguess"
   // On a phone it covers the map, which is what one wants to see next.
   const then = (go: () => void) => () => { go(); if (isPhone()) onToggle() }
   return (
-    <aside ref={smooth} data-floor aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72 max-md:z-20 max-sm:right-3 max-sm:w-auto")}>
+    <aside ref={smooth} data-floor aria-label="Ideas" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 sm:max-w-[min(20rem,calc(100vw-27rem))]" : "bottom-3 w-72 max-md:z-20 max-sm:right-3 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
         <Tip label={label} keys={[MOD, "B"]} side="bottom"><Button variant="ghost" size="icon" aria-label={label} aria-expanded={!min} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button></Tip>
-        {/* Open, its list says which idea this is. */}
-        <Button variant="ghost" disabled={!min || !idea} onClick={() => set({ tab: "idea" })} aria-label={min && idea ? `${name}, read it` : name} className="min-w-0 shrink justify-start gap-2 px-2 font-semibold disabled:cursor-default disabled:opacity-100"><Logo />{/* On a phone the card below says it. */}<bdi key={name} ref={swaps} className={cn("truncate", min && idea && "max-sm:hidden")}>{name}</bdi></Button>
+        {/* Open, its list says which idea this is, or which there are. */}
+        <Button variant="ghost" disabled={!min || !idea && !many} onClick={idea ? () => set({ tab: "idea" }) : onToggle} aria-label={min && idea ? `${name}, read it` : min && many ? `${name}, show them` : name} className="min-w-0 shrink justify-start gap-2 px-2 font-semibold disabled:cursor-default disabled:opacity-100"><Logo />{/* On a phone the card below says it. */}<bdi key={name} ref={swaps} className={cn("truncate", min && idea && "max-sm:hidden")}>{name}</bdi></Button>
         {!min && <span ref={fades} className="ms-auto flex items-center gap-1">
           <Tip label="Search" keys={[MOD, "K"]} side="bottom"><Button variant="ghost" size="icon" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button></Tip>
           <Tip label="New idea" side="bottom"><Button variant="ghost" size="icon" aria-label="New idea" disabled={!idea} onClick={then(() => void show(null))} className="text-muted-foreground"><Plus /></Button></Tip>
@@ -69,11 +70,11 @@ function Ideas({ then }: { then: (go: () => void) => () => void }) {
   // Another one was opened: that is all one wanted from the list.
   useEffect(() => setAll(false), [idea?.id])
   const list = (
-    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills, proven }) => {
+    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills, proven, folder }) => {
       const Sign = OF_STATE[state]
       return (
         <button key={id} ref={had.has(id) ? grows : arrives} type="button" onClick={then(() => void show(id))} className={ROW}>
-          <Flower fills={fills} /><bdi key={name} ref={swaps} className={NAME}>{name}</bdi><Percent n={proven} /><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
+          <Flower fills={fills} /><span className={NAME}><bdi key={name} ref={swaps} className="block">{name}</bdi><Home folder={folder} className="text-xs" /></span><Percent n={proven} /><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
         </button>
       )
     })}</div>
@@ -85,7 +86,7 @@ function Ideas({ then }: { then: (go: () => void) => () => void }) {
     <nav key="one" ref={fades} aria-label="Ideas" className="shrink-0 pt-2">
       <div className="px-2 pb-2">
         <button type="button" aria-expanded={all} disabled={!others.length} onClick={() => setAll(!all)} className={cn(ROW, "font-medium enabled:aria-expanded:bg-sidebar-accent disabled:hover:bg-transparent")}>
-          <Flower fills={fills(idea.versions.find((v) => v.id === idea.current)?.sheet)} /><bdi key={idea.name} ref={swaps} className={NAME}>{idea.name}</bdi>
+          <Flower fills={fills(idea.versions.find((v) => v.id === idea.current)?.sheet)} /><span className={NAME}><bdi key={idea.name} ref={swaps} className="block">{idea.name}</bdi><Home folder={!idea.map?.off && idea.map?.folder} className="text-xs" /></span>
           {others.length > 0 && <><span className="sr-only">, the other ideas</span><ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-spring motion-reduce:transition-none", all && "rotate-180")} /></>}
         </button>
       </div>

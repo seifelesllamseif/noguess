@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { CornerDownLeft } from "lucide-react"
 import { cn } from "@/cn"
 import { STATES, fills } from "@/idea"
+import { Home, called } from "@/ask"
 import { Flower } from "@/flower"
 import { OF_STATE, Search, type Icon } from "@/icons"
 import { Dialog, DialogContent, DialogTitle } from "@/parts/dialog"
@@ -10,7 +11,7 @@ import { go, show, useNow } from "@/store"
 
 export interface Action { label: string; icon: Icon; keys?: string; shortcut?: string[]; run: () => void }
 type Group = "Do" | "Versions" | "Ideas" | "Actions"
-interface Row extends Partial<Omit<Action, "label" | "run">> { label: string; group: Group; lead?: ReactNode; hint?: ReactNode; score?: number; run: () => void }
+interface Row extends Partial<Omit<Action, "label" | "run">> { label: string; group: Group; lead?: ReactNode; folder?: string | null; hint?: ReactNode; score?: number; run: () => void }
 
 const COLS = 3, HOME = 5
 
@@ -43,7 +44,7 @@ export function Palette({ open, onClose, tiles, actions }: { open: boolean; onCl
       ["Versions", (idea?.versions.length ?? 0) < 2 ? [] : idea!.versions.map((v): Row => ({ group: "Versions", label: v.title, keys: `${v.id} ${v.change}`, hint: v.id, lead: <Flower fills={fills(v.sheet)} />, run: () => go(v.id) })).reverse()],
       ["Ideas", (ideas ?? []).filter((r) => r.id !== idea?.id).map((r): Row => {
         const Sign = OF_STATE[r.state]
-        return { group: "Ideas", label: r.name, keys: STATES[r.state], hint: <><Sign className="size-4" />{STATES[r.state]}</>, lead: <Flower fills={r.fills} />, run: () => void show(r.id) }
+        return { group: "Ideas", label: r.name, keys: `${STATES[r.state]} ${called(r.folder ?? "")}`, folder: r.folder, hint: <><Sign className="size-4" />{STATES[r.state]}</>, lead: <Flower fills={r.fills} />, run: () => void show(r.id) }
       })],
       ["Actions", actions.map((a) => ({ ...a, group: "Actions" }))],
     ]
@@ -94,7 +95,7 @@ export function Palette({ open, onClose, tiles, actions }: { open: boolean; onCl
               ) : items.map(({ row, idx }) => (
                 <button key={idx} {...option(idx)} onClick={() => run(row)} className={cn("flex min-h-9 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-start transition-colors", idx === active ? "bg-accent" : "text-foreground/85")}>
                   <span className={cn("grid size-6 shrink-0 place-items-center", row.icon && idx !== active && "text-muted-foreground")}>{row.lead ?? (row.icon && <row.icon className="size-4.5" />)}</span>
-                  <bdi className="min-w-0 flex-1 text-left text-pretty">{row.label}</bdi>
+                  <span className="min-w-0 flex-1 text-left text-pretty"><bdi>{row.label}</bdi><Home folder={row.folder} className="text-xs" /></span>
                   {row.hint !== undefined && <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">{row.hint}</span>}
                   {row.shortcut && <KbdGroup>{row.shortcut.map((k) => <Kbd key={k}>{k}</Kbd>)}</KbdGroup>}
                   <CornerDownLeft aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground max-sm:hidden", idx !== active && "invisible")} />

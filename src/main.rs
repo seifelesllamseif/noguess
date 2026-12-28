@@ -17,7 +17,7 @@ mod update;
 mod web;
 
 use std::fs::{File, TryLockError};
-use std::io::{self, ErrorKind, Read, Seek, Write, stdout};
+use std::io::{self, ErrorKind, IsTerminal, Read, Seek, Write, stdout};
 use std::net::TcpListener;
 use std::process::ExitCode;
 use std::thread::sleep;
@@ -34,7 +34,7 @@ fn help() -> String {
 Usage: noguess [folder] [options]
 
 It gives you a link to open in your browser, and runs until you press Ctrl-C.
-With the folder of a project it opens the idea behind it, as its nomiss map says it.
+In a project with a nomiss map, or with the folder of one, it opens the idea behind it.
 Your ideas are files in {}.
 
 Options:
@@ -46,20 +46,24 @@ Options:
 fn begin() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1).map(|arg| arg.to_string_lossy().into_owned());
     let mut port = std::env::var("NOGUESS_PORT").ok().filter(|port| !port.is_empty()).unwrap_or("6410".into());
-    let mut from = String::new();
+    let mut folder = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => return say(&help()),
             "-V" | "--version" => return say(concat!("noguess ", env!("CARGO_PKG_VERSION"))),
             "--port" => port = args.next().ok_or("--port needs a number")?,
-            // The page brings it in: one noguess alone writes to the ideas.
-            folder if from.is_empty() && !folder.starts_with('-') => {
-                let at = std::path::absolute(folder).map_err(|e| format!("{folder}: {e}"))?;
-                from = handover::bring(&at.to_string_lossy(), &|_| None)?.folder;
-            }
+            other if folder.is_none() && !other.starts_with('-') => folder = Some(other.to_string()),
             other => port = other.strip_prefix("--port=").ok_or(format!("Unknown option '{other}': noguess --help has them all"))?.into(),
         }
     }
+    // The project they name, or else the one they are in, wherever that is. The page brings it in: one noguess alone writes to the ideas.
+    let mut at = std::path::absolute(folder.as_deref().unwrap_or(".")).unwrap_or_default();
+    while folder.is_none() && !at.join("map/MAP.md").exists() && !at.join(".git").exists() && at.pop() {}
+    let from = match handover::bring(&at.to_string_lossy(), &|_, _| None) {
+        Ok(its) => its.folder,
+        Err(why) if folder.is_some() => return Err(why),
+        Err(_) => String::new(),
+    };
     let first: u16 = port.parse().map_err(|_| format!("{port} is no port"))?;
     let failed = |e: io::Error| format!("{}: {e}", store::dir().display());
     store::make().map_err(failed)?;
@@ -84,6 +88,8 @@ fn begin() -> Result<(), String> {
                 let port = listener.local_addr().map_err(failed)?.port(); // of 0 it is any that is free
                 running.write_all(port.to_string().as_bytes()).map_err(failed)?;
                 say(&format!("noguess: {}", server::link(port, &key, &from)))?;
+                // Whoever looks at a terminal; an agent that started it reads the link alone.
+                if stdout().is_terminal() { say("Press Ctrl-C to stop it")? }
                 server::serve(listener, key)
             }
             Err(e) if e.kind() == ErrorKind::AddrInUse => say(&format!("port {port} is in use, trying the next one"))?,

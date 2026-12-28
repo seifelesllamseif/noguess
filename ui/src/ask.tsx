@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 import { Button } from "@/parts/button"
 import { cn } from "@/cn"
+import { Folder } from "@/icons"
 import { EASE, rolls, smooth, still, swaps } from "@/motion"
 import { Tip } from "@/tip"
 
@@ -43,6 +44,13 @@ export function Card({ label, icon, title, more, escape, onClose, children }: {
     </section>
   )
 }
+
+export const called = (folder: string) => folder.split(/[\\/]/).at(-1)!
+
+/** The folder an idea is built in, which often has another name than the idea. */
+export const Home = ({ folder, className }: { folder?: string | false | null; className?: string }) => folder && (
+  <span className={cn("flex min-w-0 items-center gap-1 font-normal text-muted-foreground", className)}><Folder className="size-3.5 shrink-0" /><span className="sr-only">in the folder</span><bdi className="truncate">{called(folder)}</bdi></span>
+)
 
 /** Where on this computer a project is, typed: only where there is no window to choose it in. */
 export const Typed = ({ value, onChange, focus }: { value: string; onChange: (value: string) => void; focus?: boolean }) => (

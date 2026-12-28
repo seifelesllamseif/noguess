@@ -9,14 +9,16 @@ what it uses. Back to the [README](../README.md).
 noguess
 ```
 
-It prints a link to open in your browser, and runs until you press Ctrl-C. The key at the
-end of the link lets the page in. Your browser keeps it, so the address without it works
-from then on, and it stays the same when you start noguess again. **Stop noguess**, in the
-search (`⌘K`), ends it from the page.
+It prints a link to open in your browser, and runs until you press Ctrl-C, or the stop button
+at the top right of the page. The page begins with your ideas: open one, or write a new one.
+Start it inside a project with a [nomiss](#going-on-with-nomiss) map, and it opens the idea
+behind that project.
+The key at the end of the link lets the page in. Your browser keeps it, so the address without
+it works from then on, and it stays the same when you start noguess again.
 
 | Option | What it does |
 |---|---|
-| `<folder>` | The folder of a project with a [nomiss](#going-on-with-nomiss) map: the page opens on the idea behind it |
+| `<folder>` | The folder of another project: the page opens on the idea behind that one |
 | `--port <n>` | The port to try first, else 6410. If it is in use, noguess takes the next free one |
 | `-V`, `--version` | Prints the version |
 | `-h`, `--help` | Prints the options |
@@ -230,8 +232,9 @@ Hand a later version over, or the same one with another brief, other numbers or 
 question that is settled, and the map is not written again: each step that changes gets a task that
 says what the idea says now, also where somebody there moved a line to another step. A new idea
 **From nomiss** goes the other way and makes one of a project's map, to think it over. So does
-`noguess .` in the project's folder. Bring the same project in again and you get the same idea, with
-a new version if its map says something new. A question somebody wrote there comes along, and is
+`noguess`, started inside the project. Bring the same project in again and you get the same idea,
+also when its folder has another name since, with a new version if its map says something new. The
+name of the folder stands under the name of the idea. A question somebody wrote there comes along, and is
 ticked there when you hand the idea over once it is answered; what else people wrote there to do is
 left alone. **Unlink**, beside the project in **Build it**, lets go of it: nothing in the project
 changes, and handing the idea over there again, or bringing the project in, links them anew.

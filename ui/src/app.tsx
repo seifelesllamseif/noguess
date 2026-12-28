@@ -22,6 +22,7 @@ import { SIZE, type Option } from "@/options"
 import { Palette, type Action } from "@/palette"
 import { Button } from "@/parts/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/parts/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { Separator } from "@/parts/separator"
 import { TooltipProvider } from "@/parts/tooltip"
 import { usePrefs } from "@/prefs"
@@ -133,7 +134,7 @@ function Page() {
     return () => removeEventListener("keydown", key)
   }, [])
 
-  const gone = !idea && "pointer-events-none opacity-0", leaves = cn("transition-[opacity,translate] duration-300 ease-spring motion-reduce:transition-none", gone, !idea && "motion-safe:translate-y-3")
+  const leaves = cn("transition-[opacity,translate] duration-300 ease-spring motion-reduce:transition-none", !idea && "pointer-events-none opacity-0 motion-safe:translate-y-3")
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
       <Canvas inert={under} onBackground={() => { if (card || part) set({ card: null, part: null }) }}><h1 className="sr-only">{idea?.name ?? "noguess"}</h1><World key={scene} room={roomFor(room, idea || from ? 0 : high)} tools={roomy ? tools : undefined} wide={wide} /></Canvas>
@@ -141,24 +142,28 @@ function Page() {
       <Sidebar min={min} onToggle={toggle} onSearch={() => setFinding(true)} settings={settings} onSettings={() => setSettings((s) => !s)} />
       <SettingsPanel open={settings && !min} onClose={() => setSettings(false)} />
 
-      <header data-floor inert={!idea || under} className={cn("absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar px-2 text-sidebar-foreground shadow-md transition-[opacity,translate] duration-300 ease-spring", gone, !idea && "motion-safe:-translate-y-3")}>
-        <States state={idea?.state ?? "shaping"} busy={busy} />
-        <Zoom />
-        {idea && v && <DropdownMenu>
-          <Tip label={copied ? "Copied" : "Export"} side="bottom"><DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Making icon={<Swap on={copied} from={<Download />} to={<Check />} />} /></DropdownMenuTrigger></Tip>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="flex gap-1"><span className="shrink-0 tabular-nums">Version {v.id},</span><bdi className="truncate">{v.title}</bdi></DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => send("pdf")}><FileDown />{AS.pdf}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => send("png")}><ImageDown />{AS.png}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => send("svg")}><ImageDown />{AS.svg}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => send("md")}><Copy />{AS.md}</DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>}
-        {idea && <Share open={sharing} onOpen={setSharing} />}
+      {/* Without an idea there is only what ends noguess. */}
+      <header data-floor inert={under} className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar px-2 text-sidebar-foreground shadow-md">
+        <Slide on={!!idea}><span className="flex items-center gap-1">
+          <States state={idea?.state ?? "shaping"} busy={busy} />
+          <Zoom />
+          <DropdownMenu>
+            <Tip label={copied ? "Copied" : "Export"} side="bottom"><DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Making icon={<Swap on={copied} from={<Download />} to={<Check />} />} /></DropdownMenuTrigger></Tip>
+            {v && <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="flex gap-1"><span className="shrink-0 tabular-nums">Version {v.id},</span><bdi className="truncate">{v.title}</bdi></DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => send("pdf")}><FileDown />{AS.pdf}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => send("png")}><ImageDown />{AS.png}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => send("svg")}><ImageDown />{AS.svg}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => send("md")}><Copy />{AS.md}</DropdownMenuItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
+            </DropdownMenuContent>}
+          </DropdownMenu>
+        </span></Slide>
+        <Quit />
+        <Slide on={!!idea}><span className="flex items-center gap-1"><Share open={sharing && !!idea} onOpen={setSharing} /></span></Slide>
       </header>
 
       {/* Centred in the room that is left, so that the bars never overlap; what is above it has that room too, and stays where there is no idea to do anything with. In a narrow window they do: a card lies over the sidebar, the bar alone under it. */}
@@ -186,6 +191,24 @@ function Page() {
       <ExportDialog idea={idea} v={v} open={exporting} onClose={() => setExporting(false)} onReady={(kind) => { setExporting(false); setTimeout(() => send(kind), 200) }} />
       <Palette open={finding} onClose={() => setFinding(false)} tiles={tiles} actions={actions} />
     </div>
+  )
+}
+
+/** Ends noguess itself, from where nomiss has that too. */
+function Quit() {
+  const { job, share } = useNow(), [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tip label="Stop noguess" side="bottom"><PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Stop noguess" className="text-muted-foreground" />}><Power /></PopoverTrigger></Tip>
+      <PopoverContent side="bottom" align="end" sideOffset={8} anchor={() => document.querySelector("main ~ header")} aria-label="Stop noguess" className="w-60 gap-3 rounded-xl p-4">
+        <p className="font-medium">Stop noguess?</p>
+        <div className="text-muted-foreground">{job && <p>The AI stops too.</p>}{share?.open && <p>The link you shared ends.</p>}<p>Your ideas stay.</p></div>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="secondary" size="sm" onClick={() => void end()} className="bg-destructive/10 text-destructive hover:bg-destructive/15">Stop</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 

@@ -267,6 +267,8 @@ async function fits(page, screen, part, own = "") {
 }
 
 const DIALOG = "[role=dialog]", WRONG = "p[role=alert]", TOOLS = "section[aria-label=Tools]"; // the map behind them is looked at on its own, and is partly covered here
+/** For this page it is stopped once it is told to be, and does not answer until `page.unroute(address)`. */
+const stops = (page) => page.route("**/api/stop", async (route) => { await page.route(address, (route) => route.abort()); await route.fulfill({ body: '{"data":null}' }); });
 /** The answer of a computer that has no window to choose a folder in, or no nomiss. */
 const without = (page, what) => page.route("**/api/projects", (route) => route.request().postData()?.includes(`"${what}"`) ? route.fulfill({ contentType: "application/x-ndjson", body: '{"data":null}\n' }) : route.continue());
 /** All that is in the ideas, and all that the stand-in for Claude says. */
@@ -305,7 +307,7 @@ async function screens(name, options, which) {
     await press("Build it"); await page.getByRole("group", { name: "The brief", exact: true }).waitFor(); await look("the brief");
     if (phone) { await page.mouse.move(160, 350); await page.mouse.wheel(0, 300); await sleep(200); } // what lies under the bar is brought up first
     await press("That’s right: Ratings"); await press("Put it in: Ratings"); await press("It works when: change it"); await page.keyboard.type(" Or five."); await look("a brief put right"); await page.keyboard.press("Enter"); await sleep(300);
-    await press(/^Build it/, page.getByRole("group", { name: "The brief", exact: true })); await look("build it", DIALOG); await press(/Choose…$/); await page.getByText("picked-").waitFor(); await look("in another folder", DIALOG);
+    await press(/^Build it/, page.getByRole("group", { name: "The brief", exact: true })); await look("build it", DIALOG); await press(/Choose…$/); await page.locator(DIALOG).getByText("picked-").waitFor(); await look("in another folder", DIALOG);
     await press("Hand over"); await page.getByText("Its map is there").waitFor(); await look("handed over", DIALOG);
     await without(page, "open"); await press("Open in nomiss"); await page.getByText("Not installed yet").waitFor(); await look("no nomiss yet", DIALOG); await away();
     await side(); await press("New idea"); await look("a new idea"); await page.getByLabel("Your idea").fill(said.repeat(3)); await look("a new idea in words"); await page.getByLabel("Your idea").fill("");
@@ -338,7 +340,7 @@ async function screens(name, options, which) {
     await sara.route("**/data*", (route) => route.abort()); await sara.reload(); await sara.getByText("No answer yet").waitFor(); await look("nobody answers", undefined, sara);
     const bare = await fresh("without the key", more); await bare.goto(address); await bare.getByText("Not the whole link").waitFor(); await sleep(400); await look("without the key", undefined, bare);
     // The program goes on here, for the others.
-    await page.route("**/api/stop", (route) => route.fulfill({ body: '{"data":null}' })); await page.keyboard.press("ControlOrMeta+k"); await page.getByRole("combobox").fill("Stop noguess"); await page.keyboard.press("Enter"); await page.getByText("It is stopped").waitFor(); await sleep(400); await look("stopped");
+    await stops(page); assert.ok((await page.locator("main ~ header").evaluate((e) => [...e.querySelectorAll("button, img, .lands")].filter((b) => b.checkVisibility({ visibilityProperty: true })).every((b) => { const { top, bottom } = b.getBoundingClientRect(), bar = e.getBoundingClientRect(); return Math.abs(top + bottom - bar.top - bar.bottom) < 3; }))), "something in the bar at the top is not on its line"); await press("Stop noguess"); await look("stop it?", DIALOG); await press("Stop"); await page.getByText("It is stopped").waitFor(); await sleep(400); await look("stopped");
   };
   const read = async ({ page, look, press }) => {
     await press("Open");
@@ -1193,8 +1195,8 @@ async function beginning() {
   const long = await bar();
   assert.ok(long.height > empty.height + 20 && long.bottom === empty.bottom, `it does not grow upwards: ${JSON.stringify([empty, long])}`);
   await page.reload();
+  await page.locator("aside").waitFor();
   await still(page);
-  await button(page, "New idea").click();
   assert.match(await field.inputValue(), /^Neighbours/, "what one began to write is gone");
   await field.fill("");
   await still(page);
@@ -1674,6 +1676,14 @@ async function folder() {
     await here.getByText("Bread on the corner").waitFor();
     assert.deepEqual([(await mine()).length, page.url().includes("from")], [1, false]);
   }
+  // An idea is often called something else than its folder: both stand there, and either one finds it.
+  await page.getByRole("group", { name: "Version 1, From its map" }).getByText("folder & project").waitFor();
+  await here.getByText("folder & project").waitFor();
+  await button(page, "New idea").click();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox").fill("folder & pro");
+  await page.getByRole("option", { name: /Bread on the corner.*folder & project/ }).click();
+  await here.getByText("Bread on the corner").waitFor();
   // It is gone since: the page says so and goes on.
   rmSync(at, { recursive: true });
   await to(given + from);
@@ -1695,7 +1705,7 @@ async function opening() {
     await dialog.waitFor({ state: "detached" });
   };
   await toBuild(page);
-  await dialog.getByText("New folder in ~").waitFor();
+  await dialog.getByText(/^New folder in /).waitFor(); // beside the project another check has at that moment, if one has
   await dialog.getByText("lending-in-one-building", { exact: true }).waitFor();
   assert.equal(await dialog.locator("input").count(), 0, "a folder has to be typed");
   await button(page, /Choose…$/).click();
@@ -2422,11 +2432,36 @@ async function starting() {
   }
 }
 
+/** It begins with the ideas there are and opens none of them by itself, and a button ends it where it is seen: once it runs again, the page goes on. */
+async function stopping() {
+  for (const id of ["stopping", "stopping-2"]) idea(id, id === "stopping" ? "A shelf in the hall" : "Neighbours who lend each other tools and ladders in one building");
+  const page = await fresh("a start", { reducedMotion: "reduce" }), aside = page.locator("aside"), title = () => page.locator("h1").innerText(), top = page.locator("main ~ header");
+  await page.goto(given); await aside.waitFor(); await still(page);
+  assert.deepEqual([await title(), new URL(page.url()).hash, await button(page, "Close").count(), await top.locator("button:visible").count()], ["noguess", "", 0, 1], "an idea is open that nobody picked");
+  const pick = async (name) => { await aside.getByRole("button", { name: new RegExp(`^${name}`) }).click(); await page.waitForFunction((name) => document.querySelector("h1").innerText.startsWith(name), name); await still(page); };
+  await pick("A shelf"); await page.reload(); await aside.waitFor(); assert.equal(await title(), "A shelf in the hall", "it is not where they were");
+  // A new one closes back to the one they were at, whichever is first in the list.
+  await button(page, "New idea").click(); await button(page, "Close").click(); await page.waitForFunction(() => document.querySelector("h1").innerText.startsWith("A shelf"));
+  // In a small window a press shows which there are, and the longest name leaves the other bar its room.
+  await page.setViewportSize({ width: 640, height: 700 }); await button(page, "New idea").click(); await button(page, "Hide the sidebar").click(); await still(page);
+  await button(page, /^\d+ ideas, show them$/).click(); await pick("Neighbours who"); await button(page, "Hide the sidebar").click(); await still(page);
+  assert.ok(await page.evaluate(() => document.querySelector("aside").getBoundingClientRect().right < document.querySelector("main ~ header").getBoundingClientRect().left), "the two bars lie over each other");
+  // What the AI is at ends with it, and does not begin again by itself.
+  await page.setViewportSize({ width: 1440, height: 900 }); await slowly(page, "stopping-2"); await stops(page);
+  await page.getByRole("switch", { name: "Auto" }).click(); await button(page, "Ask me").click(); await button(page, "Stop").waitFor();
+  const panel = page.getByRole("dialog", { name: "Stop noguess" }), quit = button(page, "Stop noguess");
+  await quit.click(); await panel.getByRole("button", { name: "Cancel" }).click(); await panel.waitFor({ state: "detached" }); assert.equal(await button(page, "Stop").count(), 1, "it ends without a yes");
+  await quit.click(); await panel.getByText("The AI stops too").waitFor(); await panel.getByRole("button", { name: "Stop" }).click();
+  await page.getByText("It is stopped").waitFor(); await sleep(1500); assert.ok(await page.getByText("It is stopped").isVisible(), "it goes on with nothing there");
+  await page.unroute(address); await aside.waitFor(); await still(page); await sleep(300);
+  assert.deepEqual([await title(), await button(page, "Stop").count(), await page.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")], ["Neighbours who lend each other tools and ladders in one building", 0, "false"]);
+}
+
 const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "real", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, timing, planning, scoring, trying, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, timing, planning, scoring, trying, starting, stopping,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

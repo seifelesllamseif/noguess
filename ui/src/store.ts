@@ -82,6 +82,8 @@ interface Now {
   fresh: number | null
   /** A PDF is being made, or was a moment ago. */
   pdf: "making" | "made" | null
+  /** The idea they were at before they began a new one, which closes back to it. */
+  last: string | null
   /** Another one for each idea that is opened; one that is started goes on in the card it was written in. */
   scene: number
 }
@@ -90,7 +92,7 @@ const kept = (where: "localStorage" | "sessionStorage", key: string) => { try { 
 const keep = (where: "localStorage" | "sessionStorage", key: string, value: string | null) => { try { if (value === null) window[where].removeItem(key); else window[where].setItem(key, value) } catch { /* it is there until the page goes */ } }
 const GIVEN = "noguess-given"
 
-let now: Now = { rows: null, idea: null, job: null, card: null, wrong: null, news: null, part: null, step: null, given: JSON.parse(kept("sessionStorage", GIVEN) ?? "{}") as Record<string, All>, held: null, tab: null, kind: null, building: null, from: null, share: null, me: null, door: null, called: "", ahead: [], fresh: null, pdf: null, scene: 0 }
+let now: Now = { rows: null, idea: null, job: null, card: null, wrong: null, news: null, part: null, step: null, given: JSON.parse(kept("sessionStorage", GIVEN) ?? "{}") as Record<string, All>, held: null, tab: null, kind: null, building: null, from: null, share: null, me: null, door: null, called: "", ahead: [], fresh: null, pdf: null, last: null, scene: 0 }
 const listeners = new Set<() => void>()
 export const set = (next: Partial<Now>) => { now = { ...now, ...next }; listeners.forEach((l) => l()) }
 export const useNow = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => now)
@@ -158,14 +160,12 @@ const refresh = () => call<Row[]>("/api/ideas").then((rows) => {
   set({ rows: rows.toSorted((a, b) => at(a) - at(b)) })
 }, () => {})
 
-const LAST = "noguess-last"
 const CLEAN = { card: null, wrong: null, part: null, step: null, held: null, tab: null, kind: null, building: null, from: null, share: null, ahead: [], fresh: null }
 /** On an older version nothing goes on by itself: they are there to look, and the AI would take them away again. */
 const holds = (idea: Idea | null, v = idea?.current) => idea && v !== idea.versions.at(-1)?.id ? at(v, idea) : null
 function open(idea: Idea | null, scene = now.scene + 1) {
-  set({ idea, scene, ...CLEAN, held: holds(idea), news: now.news?.id === idea?.id ? null : now.news })
+  set({ idea, scene, last: (idea ?? now.idea)?.id ?? now.last, ...CLEAN, held: holds(idea), news: now.news?.id === idea?.id ? null : now.news })
   history.replaceState(null, "", idea ? "#" + idea.id : location.pathname)
-  if (idea) localStorage.setItem(LAST, idea.id)
   void look()
 }
 export const show = (id: string | null) => id ? call<Idea>("/api/ideas/" + id).then((idea) => open(idea), (e: Error) => set({ wrong: { why: e.message } })) : open(null)
@@ -176,9 +176,9 @@ export async function load() {
   await refresh()
   // Anyone can make a link with a folder in it: only one with the key to this page brings it in.
   if (from && now.rows && key === brought) return take(decodeURIComponent(from)).catch(failed)
-  const has = (id: string | null) => now.rows?.find((r) => r.id === id)?.id
-  const id = has(location.hash.slice(1)) ?? has(localStorage.getItem(LAST)) ?? now.rows?.[0]?.id
-  if (id) await show(id)
+  // Which one is up to them, so without an idea in the address none is open.
+  const id = location.hash.slice(1)
+  if (now.rows?.some((r) => r.id === id)) await show(id)
 }
 addEventListener("hashchange", () => { if (GUEST || location.hash.startsWith("#k=")) return location.reload(); const id = location.hash.slice(1); if (id && id !== now.idea?.id) void show(id) })
 
@@ -197,8 +197,10 @@ export async function take(folder: string) {
   void refresh()
 }
 
-/** Ends noguess itself: someone else may have started it, where no terminal shows it. */
-export const end = () => call("/api/stop", {}).then(() => set({ door: "stopped" }), failed)
+/** Ends noguess itself, with what the AI is at: someone else may have started it, where no terminal shows it. */
+export const end = () => { if (now.job) stop(); return call("/api/stop", {}).then(() => { set({ door: "stopped" }); wakes() }, failed) }
+/** Once it runs again the page goes on where it was. It is not gone at once: a PDF comes to its end first. */
+const wakes = (gone = false) => void setTimeout(() => fetch("/").then(() => gone ? location.reload() : wakes(), () => wakes(true)), 1000)
 
 export type Release = { version: string; date: string | null; says: string }
 /** The latest version there is, what each one changed, and why no press can bring it here, where that is so. */

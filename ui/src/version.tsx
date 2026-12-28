@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { ArrowUpRight, Check, ChevronDown, LoaderCircle, Minus, X } from "lucide-react"
 import { cn } from "@/cn"
 import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, looked, research, there, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
-import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
+import { Field, Home, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { From } from "@/details"
 import { RING } from "@/film/flower.ts"
@@ -61,8 +61,8 @@ interface Pointing { pointed: number | null; onPoint: (i: number | null) => void
 
 /** The version the person is at: what is known of it, and what it says, or the one thing they are at. */
 export function Opened({ v, room, spot, step, job, ...points }: { v: Version; room: Room; spot: ReturnType<typeof SPOT>; step: string | null; job: Job | null } & Pointing) {
-  const { idea, part, rows, from } = useNow()
-  const close = part ? () => set({ part: null }) : step ? leaveStep : !idea && rows?.length ? () => show(rows[0].id) : null, label = close ? "Close" : "Open"
+  const { idea, part, last, from } = useNow()
+  const close = part ? () => set({ part: null }) : step ? leaveStep : !idea && last ? () => show(last) : null, label = close ? "Close" : "Open"
   return (
     <div data-size={`open${v.id}`} ref={face} style={{ width: room.w, minHeight: room.stacked ? undefined : LEAST }}
       className={cn("pointer-events-none absolute top-0 left-0 animate-in fill-mode-backwards animation-delay-100 animation-duration-300 fade-in-0 *:pointer-events-auto", !room.stacked && "flex")}>
@@ -135,7 +135,7 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
   )
   return <>
     <h2 key={idea!.name} ref={swaps} dir={side(idea!.name)} className={cn(NAME, "along")}>{idea!.name}</h2>
-    <p className="mt-1 text-sm text-pretty text-muted-foreground"><span className="tabular-nums">{v.id}</span> <bdi>{v.title}</bdi></p>
+    <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-pretty text-muted-foreground"><span><span className="tabular-nums">{v.id}</span> <bdi>{v.title}</bdi></span><Home folder={!idea!.map?.off && idea!.map?.folder} /></p>
     <div ref={text} data-cut={long || undefined} className="cut mt-4"><Said v={v} pieces={pieces} {...points} className="text-[15px] leading-6.5 text-pretty whitespace-pre-line wrap-anywhere" /></div>
     {long && <Button variant="outline" size="sm" data-hit onClick={() => set({ tab: "idea" })} className="relative mx-auto -mt-6 flex rounded-full bg-card dark:bg-card"><FileText />Read all</Button>}
     <div className="relative mt-5 min-h-7">
