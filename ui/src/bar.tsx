@@ -1,7 +1,6 @@
-import { ChevronDown } from "lucide-react"
 import { cn } from "@/cn"
 import { fitAll, goHere, useHere, useZoom, viewport, zoomAt } from "@/canvas"
-import { Target } from "@/icons"
+import { ChevronDown, Target } from "@/icons"
 import { Button } from "@/parts/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/parts/dropdown-menu"
 import { SHIFT, Tip } from "@/tip"

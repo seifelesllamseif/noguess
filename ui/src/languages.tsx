@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
-import { Check } from "lucide-react"
 import { cn } from "@/cn"
-import { Search } from "@/icons"
+import { Check, Search } from "@/icons"
 
 /** The words of it as someone types them: without capitals and accents. */
 const words = (said: string) => said.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[\s()]+/).filter(Boolean)

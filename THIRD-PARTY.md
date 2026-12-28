@@ -24,6 +24,8 @@ In the page:
 - Tailwind CSS: Copyright (c) Tailwind Labs, Inc.
 - tw-animate-css: Copyright (c) 2025 Wombosvideo
 - shadcn/ui, the components in `ui/src/parts`: Copyright (c) 2023 shadcn
+- Feather (https://feathericons.com), which most of the small signs in `ui/src/icons.tsx` come from by way of Lucide:
+  Copyright (c) 2013-present Cole Bemis
 - Pin UI (https://www.pinui.xyz): by Rachit Thakur. Written again for this page after its components:
   Thinking Timeline and Code Stream in `ui/src/timeline.tsx`, Prompt Composer in `ui/src/ask.tsx` and
   `ui/src/version.tsx`, Edit Prompt in `ui/src/version.tsx`, Chat Reactions in `ui/src/version.tsx` and
@@ -49,6 +51,24 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## Under the ISC licence
+
+- Lucide (https://lucide.dev), the small signs in `ui/src/icons.tsx`: Copyright (c) 2026 Lucide Icons and Contributors
+
+```text
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ## Under the zlib licence

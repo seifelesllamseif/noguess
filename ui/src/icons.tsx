@@ -118,6 +118,25 @@ export const Clock = drawn(<><Ring r={9} n={2} gap={1.5} at={-2.5} /><Solid m="t
 /** What is built first: something that goes into its box, which stands open. */
 export const Crate = drawn(<><Path d="M4.2 10v10.5h15.6V10M4.2 10 1.8 5.4M19.8 10l2.4-4.6" /><Solid m="drop" d="M8.7 7.6h6.6v6.6H8.7z" /></>)
 
+/** The small signs, as Lucide draws them (THIRD-PARTY.md). */
+const sign = (parts: React.ReactNode) => ({ className, ...props }: Props) => (
+  <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props} className={cn("lucide", className)}>{parts}</svg>
+)
+export const ArrowDown = sign(<path d="M12 5v14m7-7-7 7-7-7" />)
+export const ArrowRight = sign(<path d="M5 12h14m-7-7 7 7-7 7" />)
+export const ArrowUp = sign(<path d="m5 12 7-7 7 7m-7 7V5" />)
+export const ArrowUpRight = sign(<path d="M7 7h10v10M7 17 17 7" />)
+export const Check = sign(<path d="M20 6 9 17l-5-5" />)
+export const ChevronDown = sign(<path d="m6 9 6 6 6-6" />)
+export const ChevronLeft = sign(<path d="m15 18-6-6 6-6" />)
+export const ChevronRight = sign(<path d="m9 18 6-6-6-6" />)
+export const CornerDownLeft = sign(<path d="M20 4v7a4 4 0 0 1-4 4H4m5-5-5 5 5 5" />)
+export const Ellipsis = sign(<path d="M13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" />)
+export const LoaderCircle = sign(<path d="M21 12a9 9 0 1 1-6.219-8.56" />)
+export const Minus = sign(<path d="M5 12h14" />)
+export const Square = sign(<rect width="18" height="18" x="3" y="3" rx="2" />)
+export const X = sign(<path d="M18 6 6 18M6 6l12 12" />)
+
 export const OF_STATE: Record<State, Icon> = { shaping: Sprout, parked: Pause, dropped: Dropped, building: Hammer }
 
 const MOVES: Record<string, Keyframe[]> = {

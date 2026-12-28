@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowUp, X } from "lucide-react"
 import { Button } from "@/parts/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { cn } from "@/cn"
-import { Folder, type Icon } from "@/icons"
+import { ArrowUp, Folder, X, type Icon } from "@/icons"
 import { EASE, rolls, smooth, still, swaps } from "@/motion"
 import { Tip } from "@/tip"
 

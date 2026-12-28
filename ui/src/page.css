@@ -755,7 +755,6 @@ button.sure:hover > .flower { scale: 1.2; rotate: -10deg; }
 .drawn [data-m] { transform-box: fill-box; transform-origin: center }
 .drawn :is([data-m="turn"], [data-m="half"], [data-m="back"]) { transform-box: view-box }
 .drawn:not([class*="size-"]) { width: 1.125rem; height: 1.125rem }
-.lucide { stroke-width: 2 }
 /* Sharp or round, the boxes and the icons are always the same: one drawing with two kinds of ends. */
 [data-corners="sharp"] {
   --radius: 0.1875rem;
