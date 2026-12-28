@@ -24,14 +24,15 @@ pub struct Page {
     letters: String,
 }
 
-/// None where a page does not open, has no text, or is not on the open web.
+/// None where a page does not open, has no text, or is not on the open web. One that is not there any more says nothing.
 /// shortcut: a PDF, and what a page writes with JavaScript, has no text here: a reader of its own once that leaves many finds not checked.
 pub fn open(url: &str, gone: &AtomicBool) -> Option<Page> {
     let (page, kind) = get(url, gone)?;
     let is_text = ["text/html", "application/xhtml", "text/plain"].iter().any(|text| kind.starts_with(text));
-    Some(read(&page)).filter(|page| is_text && !page.says.is_empty())
+    Some(read(&page)).filter(|page| kind == DEAD || is_text && !page.says.is_empty())
 }
 
+const DEAD: &str = "dead";
 /// What there is at an address, and what kind of thing it says that is.
 fn get(url: &str, gone: &AtomicBool) -> Option<(String, String)> {
     let mut url = url.to_string();
@@ -47,6 +48,7 @@ fn get(url: &str, gone: &AtomicBool) -> Option<(String, String)> {
         let mut end = end.splitn(3, '\t');
         let (code, on, kind) = (end.next()?, end.next()?, end.next()?.to_lowercase());
         if code.starts_with('3') && !on.is_empty() { url = on.into(); continue }
+        if ["404", "410"].contains(&code) { return Some((String::new(), DEAD.into())) }
         return code.starts_with('2').then(|| (page.into(), kind));
     }
     None

@@ -137,9 +137,9 @@ export const Trends = ({ land = "", typed = [], size }: Pick<Research, "land" | 
   <Tip label={typed.join(", ")} offset={6}><a href={`https://trends.google.com/trends/explore?date=today%205-y&geo=${land.toUpperCase()}&q=${typed.map((words) => encodeURIComponent(words.replaceAll(",", " "))).join(",")}`} target="_blank" rel="noreferrer" className={cn(buttonLook({ variant: "ghost", size }), "text-muted-foreground")}><span className={size ? "sr-only" : "max-sm:hidden"}>Google</span>Trends<ArrowUpRight /></a></Tip>
 )
 
-/** Which page it is from, how old that is, and that nobody found it there. */
-export const From = ({ url, date, quote }: Pick<Find, "url" | "date" | "quote">) => (
-  <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={url} /><bdi>{[date && aged(date), !quote && "not checked"].filter(Boolean).join(", ")}</bdi></div>
+/** Which page it is from, and how old that is. */
+export const From = ({ url, date, quote, check = !quote }: Pick<Find, "url" | "date" | "quote"> & { check?: boolean }) => (
+  <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground"><Source url={url} quote={quote} check={check} />{date && <bdi>{aged(date)}</bdi>}</div>
 )
 
 /** What pages show, each with its own words for it and how old it is. */

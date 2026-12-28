@@ -401,6 +401,9 @@ fn check(all: &mut Finds, idea: &str, land: &str, on: &On) {
         let all: Vec<_> = all_of.into_iter().map(|(what, app)| scope.spawn(move || if app { web::complaints(&what, land, gone) } else { let page = web::open(&what, gone)?; Some((String::new(), what, page)) })).collect();
         all.into_iter().filter_map(|one| one.join().ok()?).partition(|(name, ..)| !name.is_empty())
     });
+    // A page that is not there any more shows nobody anything.
+    all.retain(|(_, f)| !pages.iter().any(|(_, url, page)| page.says.is_empty() && f["url"] == *url));
+    pages.retain(|(.., page)| !page.says.is_empty());
     for one in told.into_iter().take(3) {
         if pages.iter().any(|(_, url, _)| *url == one.1) { continue }
         all.push(("support", json!({ "name": one.0, "text": COMPLAIN, "url": one.1 })));

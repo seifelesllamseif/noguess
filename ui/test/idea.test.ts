@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { aged, briefed, compare, confirmed, copied, fills, lanes, left, looked, proven, research, signs, stands, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
+import { aged, briefed, compare, confirmed, copied, fills, lanes, left, looked, proven, research, signs, stands, there, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -29,6 +29,16 @@ test("what is new is so for a year, in what grew out of that version too", () =>
   assert.deepEqual([signs(v(1, null)), sheet.points[0].text], [[], "spring"], "the lines stay in their order");
   const now = { at: "2026-12-27T09:00:00.000Z" }, idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null, { now }), v(2, 1, { at: "2026-12-28T09:00:00.000Z" }), v(3, 1, { at: "2026-12-26T09:00:00.000Z" }), v(4, null)] };
   assert.deepEqual(idea.versions.map((x) => looked(idea, x)?.id), [1, 1, undefined, undefined], "but not in one that grew before that");
+});
+
+test("a link opens its page at the words that show it", () => {
+  const url = "https://a.example/b", opens = (quote?: string, from = url) => there(from, quote).replace(url, "").replace(/#(.*?):~:text=/, "$1|");
+  for (const none of [undefined, "", " "]) assert.equal(opens(none), "", "nobody saw it there");
+  assert.equal(opens("“now 800-members, & more.”"), "|now%20800%2Dmembers%2C%20%26%20more", "what means something else in an address does not there");
+  assert.equal(opens("one two three four five, six seven eight nine ten eleven."), "|one%20two%20three%20four%20five,seven%20eight%20nine%20ten%20eleven", "of many only how they begin and end");
+  assert.equal(opens("In … the city pays for tools ... and more"), "|the%20city%20pays%20for%20tools", "of pieces the longest");
+  assert.equal(opens("نصب انستاباي"), `|${encodeURIComponent("نصب انستاباي")}`);
+  assert.equal(opens("as it is", url + "#part"), "part|as%20it%20is", "a place it leads to already stays");
 });
 
 test("how much is proven is counted as the engine counts it, line by line", () => {

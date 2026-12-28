@@ -241,6 +241,12 @@ export function left(web: Research, v: Version): Find[] {
 
 /** How old a page is, as short as it can be said: Feb 2020. */
 export const aged = (date: string) => new Date(date).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" })
+/** The address of a page at the words of it: a browser goes to them and marks them. Where it does not find them the page just opens. */
+export function there(url: string, quote = "") {
+  const words = quote.split(/…|\.{3}/).sort((a, b) => b.length - a.length)[0].split(/\s+/).filter(Boolean)
+  const says = (from: number, to?: number) => encodeURIComponent(words.slice(from, to).join(" ").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).replaceAll("-", "%2D")
+  return words.length ? `${url}${url.includes("#") ? "" : "#"}:~:text=${words.length > 10 ? `${says(0, 5)},${says(-5)}` : says(0)}` : url
+}
 /** 940, 184k or 1.2M tokens. */
 export const tokens = (n: number) => `${n < 1e3 ? n : n < 999_500 ? `${Math.round(n / 1e3)}k` : `${(n / 1e6).toFixed(1)}M`} tokens`
 

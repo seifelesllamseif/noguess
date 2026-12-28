@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Check, ChevronDown, LoaderCircle, Minus, X } from "lucide-react"
+import { ArrowUpRight, Check, ChevronDown, LoaderCircle, Minus, X } from "lucide-react"
 import { cn } from "@/cn"
-import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, looked, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
+import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, looked, research, there, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
 import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { From } from "@/details"
@@ -162,8 +162,9 @@ export function Points({ v, part, more, asks }: { v: Version; part: Part; /** Th
 
 const MARK = "flex min-h-7 items-center gap-1.5 text-[13px] text-muted-foreground"
 export const site = (url: string) => { try { return new URL(url).host.replace(/^www\./, "") } catch { return url } }
-export const Source = ({ url }: { url: string }) => (
-  <a href={url} target="_blank" rel="noreferrer" data-hit className={cn(MARK, "w-fit rounded-md underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50")}><Globe className="size-3.5" />{site(url)}</a>
+/** The page it is from, which opens at the words that show it. With `check` nobody saw it there yet, and that is for the person to do. */
+export const Source = ({ url, quote, check }: { url: string; quote?: string; check?: boolean }) => (
+  <a href={there(url, quote)} target="_blank" rel="noreferrer" data-hit className={cn(MARK, "w-fit rounded-md underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50", check && "text-foreground")}><Globe className="size-3.5" />{check && "Check it on "}{site(url)}<ArrowUpRight className="-ms-1 size-3.5" /></a>
 )
 
 const LINE = "text-[15px] leading-6 text-pretty wrap-anywhere"
@@ -190,7 +191,7 @@ export function Line({ v, point, n, opens }: { v: Version; point: Point; n: numb
   const rest = <>
       {!writing && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {point.now ? <From {...point} url={point.url!} /> : point.basis === "found" && <Source url={point.url!} />}
+            {point.url && <From url={point.url} quote={point.quote} date={point.now && point.date} check={guess} />}
             {point.basis === "found" ? null : may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
               : <span className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>}
             {!guess && point.against && <span className={MARK}><Minus className="size-3.5" />Speaks against it</span>}

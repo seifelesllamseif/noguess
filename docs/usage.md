@@ -72,8 +72,9 @@ window it is under the three dots of the bar.
 - **Directions.** Three other ways it could go, one of them bold, each with what it would
   cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
 - **Web.** What does this already, what speaks for the idea, what speaks against it and
-  what nobody seems to do yet. noguess then opens the pages itself: each find has its link,
-  the words of that page which show it and how old the page is, or says **not checked**. The apps
+  what nobody seems to do yet. noguess then opens the pages itself: each find has the words of its
+  page which show it, how old that is, and a link that opens the page at those words, marked. Where
+  noguess could not see them there it says **Check it on**, and that is for you to do. The apps
   that do this already are looked up in Apple's App Store as well, and what people who use them
   complain about there is among the finds.
   **Work it in** puts right what the search shows to be wrong. It takes back nothing you
@@ -84,8 +85,8 @@ window it is under the three dots of the bar.
   say these days that they have this problem, and what says that it is too late. Each find falls into
   a small sea at its own day, and lifts your idea or lets it down. Press one to read it, with its link
   and how old it is. The page or its address has to say when it was written. Where neither does, or the
-  page does not open, it says **not checked** and is a guess, which only floats there until you call
-  it right. The finds are lines of your idea like all others, and after a year they leave the sea.
+  page does not open, it says **Check it on** and is a guess, which only floats there until you have
+  looked and call it right. The finds are lines of your idea like all others, and after a year they leave the sea.
   **Follow what is new** shows three ways your idea could go along with them, and the two arrows look
   again. It never looks by itself.
 - **Copycat.** Somebody copies your idea in one night, with one prompt to an AI. You see what they
@@ -140,10 +141,11 @@ A line keeps the words it stands on, yours or those of the page. The check is th
 really there. Whether they say what the line says, and whether the page is right, is for you
 to read.
 
-A find is **not checked** when noguess could not see it on its page. Some sites refuse every
-program that is no browser, some want a login, a PDF is not read, and without `curl` on your
-computer no page is. What rests on such a find stays a guess, and so does a line that only
-says something is not known. Open the link, and call it right yourself.
+A find says **Check it on**, and **not checked** in what you export, when noguess could not see
+it on its page. Some sites refuse every program that is no browser, some want a login, a PDF is
+not read, and without `curl` on your computer no page is. What rests on such a find stays a
+guess, and so does a line that only says something is not known. Open the link, and call it
+right yourself. One whose page is no longer there is left out.
 
 ## How much is proven
 

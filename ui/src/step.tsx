@@ -114,7 +114,7 @@ function Asked({ v, ask: { q, options, point, n }, all }: { v: Version; ask: Ask
         <span dir="ltr" className="flex shrink-0 tabular-nums"><Rolling n={at + 1} />&nbsp;of {all.length}</span>
       </Head>
       <h2 className={BIG}>{point?.text ?? q}</h2>
-      {point?.url && <div className="-mt-1 mb-3"><Source url={point.url} /></div>}
+      {point?.url && <div className="-mt-1 mb-3"><Source url={point.url} quote={point.quote} check /></div>}
       <Answers yes={!!point} all={point ? [{ says: "That’s right", on: mine?.how === "right", does: yes }, writing, unsure, skip]
         : [...options.map((said): Answer => ({ says: said, on: mine?.said === said, does: () => { play("pick", options.indexOf(said)); answer({ said, how: "pick" }) } })), writing, unsure, skip]} />
     </div>

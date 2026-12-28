@@ -1006,14 +1006,19 @@ async function quiet() {
   await auto.hover(); await none();
 }
 
-/** What was found stands beside its page's own words and age, or says that nobody checked it. What the idea leaves out comes first, and first of that what speaks against it. */
+/** What was found stands beside its page's own words and age, and its link opens that page at them, or asks the person to look. What the idea leaves out comes first, and first of that what speaks against it. */
 async function proving() {
   const page = await open("proving"), dialog = page.getByRole("dialog"), web = async () => { await button(page, "Open").click(); await dialog.getByRole("tab", { name: /^Web/ }).click(); await still(page); };
   const rows = () => dialog.locator("[role=tabpanel] h3").evaluateAll((all) => all.map((h3) => h3.innerText.replace(/\s+/g, " ").trim())), finds = () => dialog.locator("[role=tabpanel] li").evaluateAll((all) => all.map((li) => [...li.children].map((e) => e.innerText.replace(/\s+/g, " ").trim())));
   await web();
   assert.deepEqual(await rows(), ["Speaks against it not worked in", "What there is already not worked in", "Speaks for it not worked in", "Speaks for it", "What nobody seems to do yet"]);
   assert.deepEqual(await finds(), [["Few come back clean.", "few of them come back clean", "one.example Sep 2024"], ["Lendly", "Lends tools between neighbours.", "lends tools between neighbours", "one.example"],
-    ["Most drills run for minutes.", "one.example not checked"], ["They ask in the chat of the building.", "we just ask in the group, every week", "one.example Feb 2020"]]);
+    ["Most drills run for minutes.", "Check it on one.example"], ["They ask in the chat of the building.", "we just ask in the group, every week", "one.example Feb 2020"]]);
+  const links = dialog.locator("[role=tabpanel] li a"), at = "https://one.example/a#:~:text=";
+  assert.deepEqual(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href"))), [`${at}few%20of%20them%20come%20back%20clean`, `${at}lends%20tools%20between%20neighbours`, "https://one.example/a", `${at}we%20just%20ask%20in%20the%20group%2C%20every%20week`]);
+  await page.context().route("https://one.example/**", (route) => route.fulfill({ contentType: "text/html", body: '<p style="margin: 300vh 0">We lent it all. Few of them come back clean, and some never.</p>' }));
+  const [there] = await Promise.all([page.context().waitForEvent("page"), links.first().click()]);
+  await there.waitForFunction(() => scrollY > innerHeight); await there.close();
   await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, 12 searches, 24k tokens$/).waitFor();
   await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+, 31k tokens$/).waitFor();
   // How often people type that is seen where they do: by a press, and nothing is asked there before.
@@ -1023,7 +1028,7 @@ async function proving() {
   await rewrite(page, "proving", (v) => { delete v.tokens; for (const p of v.sheet.points) { delete p.quote; delete p.date; } if (v.research) { for (const key of ["searches", "tokens", "land", "typed"]) delete v.research[key]; for (const f of ["others", "support", "against"].flatMap((kind) => v.research[kind])) { delete f.quote; delete f.date; } } });
   await web();
   assert.deepEqual(await rows(), ["Speaks against it", "What there is already", "Speaks for it", "What nobody seems to do yet"]);
-  assert.deepEqual((await finds()).map((find) => find.at(-1)), Array(4).fill("one.example not checked"));
+  assert.deepEqual((await finds()).map((find) => find.at(-1)), Array(4).fill("Check it on one.example"));
   assert.deepEqual([await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+$/).count(), await trends.count()], [2, 0]);
 }
 
@@ -2225,6 +2230,7 @@ async function timing() {
   const lie = await seeds.evaluateAll((all) => all.map((e) => ({ is: e.ariaLabel, on: e.ariaPressed, x: e.getBoundingClientRect().left, wide: e.offsetWidth })));
   assert.deepEqual([lie.map((e) => [e.is, e.on]), await read()], [[[CITY, "false"], [CELLARS, "false"], [SHOP, "true"]], [SHOP]]); assert.ok(lie.every((e, i) => e.wide >= 24 && (!i || e.x - lie[i - 1].x > e.wide - 1)), `they lie on each other: ${JSON.stringify(lie)}`);
   assert.equal(await card.getByRole("link", { name: /Trends$/ }).getAttribute("href"), "https://trends.google.com/trends/explore?date=today%205-y&geo=GB&q=borrow%20a%20drill,tool%20library");
+  const link = async () => (await card.locator("ul:not([inert])").getByRole("link").innerText()).replace(/\d/g, ""); assert.equal(await link(), "Check it on --.example");
   // A press reads another. What they call right lifts the idea, and what speaks against it lets it down again.
   await seeds.first().click(); await still(page); assert.deepEqual([await read(), await seeds.evaluateAll((all) => all.map((e) => e.ariaPressed))], [[CITY], ["true", "false", "false"]]);
   await card.locator("ul:not([inert])").getByRole("button", { name: "That’s right" }).click(); const up = await says("1 new thing for it"); assert.ok(up < calm - 5, `it does not lift it: ${[calm, up]}`); assert.equal(signs()[0], `${CITY} said`);
@@ -2233,7 +2239,7 @@ async function timing() {
   const high = await tile.evaluate(async (e) => { e.click(); while (!document.querySelector(".sea > button")) await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); return [...document.querySelectorAll(".sea > *")].map((e) => parseFloat(e.style.getPropertyValue("--y"))); });
   assert.ok(Math.abs(high[0] - calm) < 1 && high[3] < 0, `all of it is there at once: ${high}`); await until(async () => Math.abs(await deep() - up) < 0.5, "it does not come up"); await page.emulateMedia({ reducedMotion: "reduce" });
   await rewrite(page, "timing", (v) => { const shop = v.sheet.points.find((p) => p.text === "A big shop lends drills for a euro."); if (shop) Object.assign(shop, { basis: "found", quote: "a drill for a euro" }); });
-  assert.match(await tile.innerText(), /1 for, 1 against$/); await tile.click(); const down = await says("1 new thing for it, 1 against"); assert.ok(Math.abs(down - calm) < 1, `it does not let it down: ${[calm, up, down]}`); assert.equal(await card.locator("ul:not([inert])").getByRole("button", { name: "That’s right" }).count(), 0, "what a page says is theirs to call right");
+  assert.match(await tile.innerText(), /1 for, 1 against$/); await tile.click(); const down = await says("1 new thing for it, 1 against"); assert.ok(Math.abs(down - calm) < 1, `it does not let it down: ${[calm, up, down]}`); assert.deepEqual([await link(), await card.locator("ul:not([inert])").getByRole("button", { name: "That’s right" }).count()], ["--.example", 0], "what a page says is theirs to call right");
   // Another look puts nothing there twice, and what they said stays.
   await button(page, "Look again").click(); await until(() => sent.filter((it) => it.do === "now").length === 2, "it does not look again"); await says("1 new thing for it, 1 against"); assert.deepEqual(signs(), [`${CITY} said`, `${SHOP} found`, `${CELLARS} guess`]);
   // It leads to ways that go along with that.
