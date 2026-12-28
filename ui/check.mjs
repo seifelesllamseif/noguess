@@ -293,7 +293,7 @@ async function screens(name, options, which) {
     await away();
     await press("Change it"); await look("change it", TOOLS); await away(); await away();
     await press(/^Check 1 guess/); await look("a guess to check"); await press("Not quite"); await page.keyboard.type("It is free"); await look("what it is then"); await press("Close");
-    await more(page, "Ask me"); await sleep(250); await look("a question"); await press("The landlord"); await titled(page, "What may it cost?").waitFor(); await press("Something else"); await look("own words");
+    await more(page, "Ask me"); await sleep(250); await look("a question"); await press("The landlord"); await titled(page, "What may it cost?").waitFor(); await sleep(300); await press("Something else"); await page.locator(".node textarea:not(.leaving *)").waitFor(); await look("own words");
     await press("The one before"); await titled(page, "Who holds the list?").waitFor(); await look("answered already"); await press("Close");
     if (phone) await press("More"), await look("what one can do", TOOLS);
   };
