@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
-## 0.1.3
+## 0.1.3 (2026-12-28)
 
 - **Why now.** It searches the web for what is new about your idea in the last year: a law, a price, a new tool, somebody who asks for just this. Each find falls into a small sea at its own day, and lifts your idea or lets it down. Press one to read it, with its page and how old it is. What could not be checked is a guess, and only floats there until you say it is right. **Follow what is new** shows three ways your idea could go along with it.
 - **See it for yourself.** The link of a find opens its page at the very sentence that shows it, and your browser marks it there. Where noguess could not read the page, the link says **Check it on** and the name of the site: look there, then press **That's right** or **Not quite**. A guess that comes from a page has that link everywhere now, and a find whose page is gone is left out.
