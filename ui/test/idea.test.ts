@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { aged, briefed, compare, confirmed, fills, lanes, left, proven, research, stands, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
+import { aged, briefed, compare, confirmed, copied, fills, lanes, left, proven, research, stands, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -16,6 +16,10 @@ test("research counts for what grew out of its version, not for a branch beside 
 test("a brief stands for what grew out of its version, until one is written there", () => {
   const plan = (text: string): Plan[] => [{ of: "first", text, basis: "guess" }], idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null, { brief: plan("a") }), v(2, 1, { brief: [] }), v(3, 2, { brief: plan("b") }), v(4, null)] };
   assert.deepEqual(idea.versions.map((x) => briefed(idea, x)?.id), [1, 1, 3, undefined]);
+  const night = { at: "", prompt: "Build it", morning: ["All of it"], lacks: [] }, tried: Idea = { ...idea, versions: [v(1, null, { copy: night }), v(2, 1), v(3, 2, { copy: night }), v(4, null)] };
+  assert.deepEqual(tried.versions.map((x) => copied(tried, x)?.id), [1, 1, 3, undefined], "and so does the night in which somebody copied it");
+  tried.versions[0].copy = { ...night, at: "2026-12-27T09:00:00.000Z" }; tried.versions[1].at = "2026-12-27T08:00:00.000Z";
+  assert.deepEqual(tried.versions.map((x) => copied(tried, x)?.id), [1, undefined, 3, undefined], "but not one that ended after it grew out of that version");
 });
 
 test("how much is proven is counted as the engine counts it, line by line", () => {
@@ -23,7 +27,7 @@ test("how much is proven is counted as the engine counts it, line by line", () =
   const line = (more: Partial<Point>): Point => ({ part: "risk", text: "", basis: "said", ...more });
   assert.deepEqual([line({}), line({ from: "map" }), line({ from: "try" }), line({ by: "Lena" }), line({ basis: "found" }), line({ basis: "guess", against: true }), line({ against: true })].map(stands), ["said", "said", "shown", "shown", "shown", "guess", "against"]);
   const { all, sum, percent } = proven({ next: [], points: [line({}), line({ basis: "found", against: true })] });
-  assert.deepEqual([all.filter((is) => is === "none").length, sum, percent], [5, 0, 0], "each part nothing is said about is one more, and it is never less than nothing");
+  assert.deepEqual([all.filter((is) => is === "none").length, sum, percent], [6, 0, 0], "each part nothing is said about is one more, and it is never less than nothing");
 });
 
 test("what was found and is not in the idea is listed, what speaks against it first", () => {
@@ -71,6 +75,6 @@ test("a second way out of a version starts its own line", () => {
 
 test("what is a guess is seen, and what was said to be right with a press can be taken back", () => {
   const one = v(1, null, { words: [{ said: "for students" }, { asked: "Is this right?", said: "In exam weeks" }], sheet: { points: [{ part: "who", text: "Students", basis: "said" }, { part: "who", text: "In exam weeks", basis: "said" }, { part: "why", text: "It is near", basis: "guess" }], next: [] } });
-  assert.deepEqual(fills(one.sheet), [null, 1, null, null, 0, null]);
+  assert.deepEqual(fills(one.sheet), [null, 1, null, null, 0, null, null]);
   assert.deepEqual(one.sheet!.points.map((p) => confirmed(one, p)), [false, true, false]);
 });

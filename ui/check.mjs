@@ -30,6 +30,7 @@ const raw = into ? { lang: into, lines: Object.fromEntries(Object.entries(lines)
   : shape.includes('"days"') ? { n: said.includes("DO NOT WANT") ? 5 : 4, do: said.includes("DO NOT WANT") ? "Put a list on the door of the building, and see who writes on it." : "Ask five neighbours what they last borrowed, and from whom.", days: 7, costs: "under 5 euros", who: [{ name: "The chat of the building", why: "They ask each other there already" }, { name: "The caretaker", why: "Knows who borrows what" }], say: "Hello, I live on the third floor. When did you last need a tool you do not own, and what did you do?", yes: "Three of five borrowed one this year.", no: "Nobody did, or they bought one." }
   : shape.includes("WHAT THEY TRY") ? { who: [{ name: "Tool Library Kent", why: "They have lent for years", url }] }
   : shape.includes('"works"') ? { first: "One neighbour asks for a drill, and one who has it answers.", not: ["Payments between neighbours", "A map of who has what", "Ratings"], works: "Ten things are lent in four weeks." }
+  : shape.includes('"morning"') ? { prompt: "An app where the people of one building lend each other tools.", morning: ["The app", "A name and a logo"], lacks: said.includes("NOTHING OF OURS") ? [] : [["Forty flats that trust the list", "a year", "Ask the caretaker to sign it"], ["The word of the landlord", "months", "Write to the landlord"]].map(([text, takes, first]) => ({ text, takes, first })) }
   : shape.includes('"others"') ? { others: [{ name: "Lendly", text: "Lends tools between neighbours.", url }], support: [], against: [], gap: "", answers: [], land: "gb", typed: ["borrow a drill", "tool library"] }
   : shape.includes('"title"') ? { title: "Only tools", change: "It starts with tools only.", name, text: "Neighbours in one building lend each other tools, and nothing else.", ...sheet } : { name, ...sheet };
 const slowly = said.includes("SLOWLY"), text = JSON.stringify(raw), out = (...all) => console.log(all.map((e) => JSON.stringify(e)).join("\\n")), event = (event) => ({ type: "stream_event", event });
@@ -130,7 +131,7 @@ const titled = (page, name) => page.locator(".node [role=group]:not(.leaving *)"
 /** Waits until `is` holds: only a busy computer needs long. */
 const until = async (is, what) => { for (const since = Date.now(); !await (async () => is())().catch(() => false); await sleep(50)) assert.ok(Date.now() - since < 30000, what); };
 /** One of the things to do with the idea: on its wire at the card, or behind the dots of the toolbar in a small window. */
-const CAN = ["Change it", "Ask me", "Directions", "Web", "Numbers", "Try it", "Build it"];
+const CAN = ["Change it", "Ask me", "Directions", "Web", "Copycat", "Numbers", "Try it", "Build it"];
 const more = async (page, what) => { if (await button(page, "More").count()) await button(page, "More").click(); await button(page, what).click(); };
 /** On to the window where it is built, by way of what is built first. */
 const toBuild = async (page) => { const brief = page.getByRole("group", { name: /^The brief/ }); if (!await brief.count()) await more(page, "Build it"); await brief.getByRole("button", { name: /^Build it/ }).click(); await page.getByRole("dialog").waitFor(); };
@@ -314,6 +315,7 @@ async function screens(name, options, which) {
     if (!phone) { await press("The problem"); await look("at something else meanwhile"); await press(/show how far it is$/); await button(page, "2 more").waitFor(); }
     await press("Stop");
     await more(page, "Directions"); await page.getByText(/^Ask, never/).or(page.getByText("A cupboard for all")).first().waitFor(); await look("looking for directions"); await press("Stop");
+    await more(page, "Copycat"); await page.getByText("A name and a logo").waitFor(); await look("a night at work"); await press("Stop");
   };
   const share = async ({ id, page, look, press, away }) => {
     await page.evaluate(() => { navigator.clipboard.writeText = async () => {}; });
@@ -376,7 +378,9 @@ async function screens(name, options, which) {
     await press(/^\d+% proven$/); await page.getByRole("group", { name: "How much is proven" }).waitFor(); await look("how much is proven"); await away();
     await press("Numbers"); await page.getByText("A month of lending").waitFor(); await look("the numbers");
     await press(/homes in the building/); await look("another number"); await page.getByRole("group", { name: "Fees" }).getByLabel("How much, homes in the building").fill("48"); await page.keyboard.press("Enter"); await sleep(600); await look("a number that is known");
-    await press("Look them up"); await press(/a page says something of it/); await page.getByText("In a tool library").waitFor(); await look("a number from the web"); await press("Close");
+    await press("Look them up"); await press(/a page says something of it/); await page.getByText("In a tool library").waitFor(); await look("a number from the web");
+    for (const part of ["To start", "The market"]) { await page.getByRole("radio", { name: part }).click(); await look(`the numbers, ${part}`); } await press("Close");
+    await press("Copycat"); await page.getByRole("heading", { name: "A copy lacks two things" }).waitFor(); await sleep(400); await look("a copy of one night"); await press("Forty flats that trust the list"); await look("what a copy lacks"); await press("That night"); await look("that night again"); await press("Close");
     await press("Try it"); await page.getByText("I’ll try it", { exact: true }).first().waitFor(); await look("what to try");
     await press("Right if: change it"); await page.keyboard.type(" Or two."); await look("what counts as yes"); await page.keyboard.press("Enter"); await press(/^(1 )?I’ll try it/); await page.getByText("Day 1 of 7").first().waitFor(); await sleep(300); await look("a try under way");
     await press(/Find real places$/); await page.getByRole("link", { name: "Tool Library Kent" }).waitFor(); await look("who to go to");
@@ -403,7 +407,7 @@ async function keyboard() {
     seen.add(at.name);
     ({ on } = at);
   }
-  for (const name of ["Change it Any part of it", "Ask me 2 to answer", "Three others", "Web 4 found", "Build it nomiss or a PDF", "Check 1 guess Space", "Auto", "Export", "Share", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools 36% proven", "36% proven", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
+  for (const name of ["Change it Any part of it", "Ask me 2 to answer", "Three others", "Web 4 found", "Copycat Can it be copied?", "Build it nomiss or a PDF", "Check 1 guess Space", "Auto", "Export", "Share", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools 31% proven", "31% proven", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
   await page.route(/api\/projects\?id=/, async (route) => { await sleep(300); await route.continue(); }); // where it can be built is not always known at once
   for (const name of ["Open", "Share", "Search", "Settings", "Help", "Compare"]) {
     await button(page, name).focus();
@@ -456,16 +460,16 @@ async function keyboard() {
 }
 
 /** The old and the new just after `el` was pressed: how much one sees of each. All goes fifty times slower, or a slow computer sees only the end. */
-async function between(page, cdp, el, next) {
+async function between(page, cdp, el, next, gone = "[data-slot=tabs-content][hidden]") {
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
-  const seen = await el.evaluate(async (el, next) => {
+  const seen = await el.evaluate(async (el, [next, gone]) => {
     el.click();
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     const light = (e) => { if (!e?.checkVisibility()) return 0; let l = 1; for (; e; e = e.parentElement) l *= getComputedStyle(e).opacity; return l; };
     const old = [...document.querySelectorAll(".leaving")];
-    return [old.length ? Math.min(...old.map(light)) : light(document.querySelector("[data-slot=tabs-content][hidden]")), light([...document.querySelectorAll(next)].find((e) => !e.closest(".leaving")))];
-  }, next);
+    return [old.length ? Math.min(...old.map(light)) : Math.max(...[...document.querySelectorAll(gone)].map(light)), light([...document.querySelectorAll(next)].find((e) => !e.closest(".leaving")))];
+  }, [next, gone]);
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   // They have been seen. On a slow computer one that began at the other speed may not come to its end by itself.
   await page.evaluate(() => document.getAnimations().forEach((a) => a.timeline !== document.timeline || a.effect.getComputedTiming().endTime === Infinity || a.finish()));
@@ -477,7 +481,7 @@ async function between(page, cdp, el, next) {
 async function fading() {
   const page = await open("fading"), cdp = await page.context().newCDPSession(page);
   await cdp.send("Animation.enable");
-  const fades = async (what, el, next) => { const [was, is] = await between(page, cdp, el, next); assert.ok(was > 0 && is < 1, `${what}: the old at ${was}, the new at ${is}`); };
+  const fades = async (what, el, next, gone) => { const [was, is] = await between(page, cdp, el, next, gone); assert.ok(was > 0 && is < 1, `${what}: the old at ${was}, the new at ${is}`); };
   const tabs = async (where) => {
     const all = page.getByRole("tab"), many = await all.count();
     assert.ok(many > 1, where);
@@ -495,6 +499,9 @@ async function fading() {
   await tabs("an idea");
   await fades("the next version", button(page, "Newer version"), "[role=dialog] [data-slot=tabs-content]");
   await page.keyboard.press("Escape");
+  await rewrite(page, "fading", (v) => { v.numbers = NUMBERS; });
+  await more(page, "Numbers"); await still(page);
+  for (const part of ["The market", "To start", "The sum"]) await fades(`the numbers, ${part}`, page.getByRole("radio", { name: part }), ".panes > section:not([inert])", ".panes > section[inert]");
 }
 
 /** What someone wrote is theirs until it was used: it lives through a failure, a stop and a new page. */
@@ -796,12 +803,12 @@ async function pinching() {
   await page.getByRole("heading", { name: "The problem" }).waitFor();
 }
 
-/** The petals go from what was known to what is known now, where one can see it. */
+/** The petals and the stem go from what was known to what is known now, where one can see it. */
 async function filling() {
   const page = await open("filling"), cdp = await page.context().newCDPSession(page);
   await cdp.send("Animation.enable");
   const full = (id) => page.locator(`[id='n:${id}'] .bloom .petal .full`).evaluateAll((all) => all.map((e) => +new DOMMatrix(getComputedStyle(e).transform).a.toFixed(2)));
-  const had = [1, 0, 1, 1, 0.5, 0, 0.58];
+  const had = [1, 0, 1, 1, 0.5, 0, 0];
   assert.deepEqual(await full(1), had);
   await button(page, "Why they would switch").click();
   await still(page);
@@ -811,14 +818,14 @@ async function filling() {
   assert.deepEqual(await full(1), had, "it is full at once");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   await still(page);
-  assert.deepEqual(await full(1), [1, 0, 1, 1, 1, 0, 0.67]);
+  assert.deepEqual(await full(1), [1, 0, 1, 1, 1, 0, 0]);
   // What was just made still has the petals of the one it grew out of while it opens.
   await button(page, "Change it").click();
   await page.getByLabel("In your own words").fill("Only tools");
   await page.evaluate(() => { new MutationObserver(() => { if (document.querySelector("[id='n:5'][role=group]")) for (const a of document.getAnimations()) a.pause(); }).observe(document.body, { childList: true, subtree: true, attributes: true }); });
   await page.keyboard.press("Enter");
   await page.locator("[id='n:5'][role=group]").waitFor({ state: "attached" }); // it stands still at whatever size it had by then
-  assert.deepEqual(await full(5), [1, 0, 1, 1, 1, 0, 0.67]);
+  assert.deepEqual(await full(5), [1, 0, 1, 1, 1, 0, 0]);
   const waits = await page.evaluate(() => document.getAnimations().filter((a) => a.effect.target.matches("[id='n:5'] .bloom .full")).map((a) => a.effect.getTiming().delay));
   assert.ok(waits.length && Math.min(...waits) > 400, `its petals fill before it is open: ${waits}`);
 }
@@ -879,9 +886,9 @@ async function wiring() {
       apart: on.every(([o, c]) => o === e || Math.max(c.left - b.right, b.left - c.right, c.top - b.bottom, b.top - c.bottom) > 5) && past.every((p) => off(p, b) > 1),
     }));
   });
-  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Numbers", "Try it", "Build it"].map((name) => says(name, "right"));
+  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Copycat", "Numbers", "Try it", "Build it"].map((name) => says(name, "right"));
   assert.deepEqual(new Set((await look()).map((o) => JSON.stringify(o))), new Set([...beside, says("Three others", "below")].map((o) => JSON.stringify(o))));
-  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 7, "they do not come back"); };
+  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 8, "they do not come back"); };
   // One thing at a time: the card has all the room, and gives it back.
   const middle = async () => { const { x, width } = await card.boundingBox(), t = await page.locator(TOOLS).boundingBox(); return Math.abs(x + width / 2 - t.x - t.width / 2); };
   await page.keyboard.press("Space");
@@ -1018,7 +1025,7 @@ async function proving() {
   assert.deepEqual([await dialog.getByText(/^\d\d [A-Z][a-z]{2} \d+$/).count(), await trends.count()], [2, 0]);
 }
 
-const SIX = ["The problem", "Who it is for", "What it is", "What they use today", "Why they would switch", "What must be true"];
+const PARTS = ["The problem", "Who it is for", "What it is", "What they use today", "Why they would switch", "What must be true", "What is hard to copy"];
 /** The ways out of a page: each gives what came of it. No browser is here to draw a PDF, so that the page prints it itself. */
 async function ways(page) {
   await page.route("**/api/pdf", (route) => route.fulfill({ status: 400, contentType: "application/json", body: '{"error":"No browser is here that can do it"}' }));
@@ -1030,10 +1037,13 @@ async function ways(page) {
     await page.emulateMedia({ media: "print" });
     const got = await page.evaluate(() => {
       const all = document.getElementById("paper"), got = { title: window.printed, text: all.innerText, dir: getComputedStyle(all.querySelector(".cover, .paper")).direction, page: document.querySelector("main").checkVisibility(), wide: [...all.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth || getComputedStyle(e, "::before").content !== "none").map((e) => e.outerHTML.slice(0, 120)) };
-      // From how much to how much stands in the order it is read in.
+      // From how much to how much stands in the order it is read in, and how much before what it is.
       const walk = document.createTreeWalker(all, NodeFilter.SHOW_TEXT), left = (node, at) => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + 1); return r.getBoundingClientRect().left; };
       got.mixed = []; got.many = 0;
-      for (let node; (node = walk.nextNode());) for (const m of node.data.matchAll(/(\d[\d,.]*)\P{L}*(to|إلى)\P{L}*?(\d)/gu)) { got.many++; if (left(node, m.index) < left(node, m.index + m[0].length - 1) !== (m[2] === "to")) got.mixed.push(node.data); }
+      for (let node; (node = walk.nextNode());) {
+        for (const m of node.data.matchAll(/(\d[\d,.]*)M?\P{L}*(to|إلى)\P{L}*?(\d)/gu)) { got.many++; if (left(node, m.index) < left(node, m.index + m[0].length - 1) !== (m[2] === "to")) got.mixed.push(node.data); }
+        if (got.text.includes("إلى")) for (const m of node.data.matchAll(/\dM?\P{L}*\p{Script=Arabic}/gu)) if (left(node, m.index) < left(node, m.index + m[0].length - 1)) got.mixed.push(node.data);
+      }
       window.printed = null; dispatchEvent(new Event("afterprint"));
       return { ...got, after: document.title, left: !!document.getElementById("paper") };
     });
@@ -1055,12 +1065,12 @@ async function exporting() {
   await pick("Save as PDF");
   const { title, text, dir } = await paper();
   assert.deepEqual([title, dir], [name, "ltr"], "an idea in English is not asked about");
-  for (const part of ["Lending in one building", said, ...SIX, "Partly known", "Nothing said yet", "1 / 5", "Who pays when it breaks?", "Lendly", "September 28, 2024", "not checked", "one.example", "A cupboard for the building"]) assert.ok(text.includes(part), `not on the paper: ${part}`);
+  for (const part of ["Lending in one building", said, ...PARTS, "Partly known", "Nothing said yet", "1 / 5", "Who pays when it breaks?", "Lendly", "September 28, 2024", "not checked", "one.example", "A cupboard for the building"]) assert.ok(text.includes(part), `not on the paper: ${part}`);
   assert.doesNotMatch(text, OURS);
   assert.doesNotMatch(text, FOREIGN);
   const svg = await file(() => pick("Download as SVG")), { words } = drawn(svg.data.toString());
   assert.equal(svg.name, `${name}.svg`);
-  for (const part of ["Lending in one building", said, ...SIX, "Asking is quicker, and less awkward.", "Found on the web"]) assert.ok(words.includes(part), `not in the picture: ${part}`);
+  for (const part of ["Lending in one building", said, ...PARTS, "Asking is quicker, and less awkward.", "Found on the web"]) assert.ok(words.includes(part), `not in the picture: ${part}`);
   assert.doesNotMatch(words, OURS);
   const png = await file(() => pick("Download as PNG"));
   assert.deepEqual([png.name, png.data.toString("latin1", 1, 4), png.data.readUInt32BE(16)], [`${name}.png`, "PNG", 2 * +/width="(\d+)"/.exec(svg.data)[1]]);
@@ -1094,9 +1104,9 @@ async function exporting() {
   await has(page, "exporting", { try: { ...trial(1), do: "Put a list on the door." } });
   const more = await ways(page);
   await more.pick("Save as PDF");
-  const sum = await more.paper(), all = ["What was tried", TRIES.do, "Four of five did.", `Right if: ${TRIES.yes}`, `Wrong if: ${TRIES.no}`, "The numbers", NUMBERS.title, "Fees", "€12 to €60", "× 20 to 50% of them borrow something", "− €15 to €60", "To start", "€120 to €300", "+ 40 to 100 euros for a cupboard", "Months to earn it back", "4 or more", "The market", "4,000 to 9,000 of them with a chat of the building", "The brief", "The first version", "In it too", "Not in it", "It works when", ...PLAN.map((it) => it.text), "Put a list on the door."];
+  const sum = await more.paper(), all = ["What was tried", TRIES.do, "Four of five did.", `Right if: ${TRIES.yes}`, `Wrong if: ${TRIES.no}`, "The numbers", NUMBERS.title, "Fees", "€12 to €60", "× 20 to 50% of them borrow something", "− €15 to €60", "Something is left 4 of 10 times", "50 ways it can go, all as likely", "To start", "€120 to €300", "+ 40 to 100 euros for a cupboard", "Earned back in a year 1 of 10 times", "The market", "4,000 to 9,000 of them with a chat of the building", "1 in 385 of them is yours after a year", "The brief", "The first version", "In it too", "Not in it", "It works when", ...PLAN.map((it) => it.text), "Put a list on the door."];
   for (const part of all) assert.ok(sum.text.replaceAll("\u2212", "−").includes(part), `not on the paper: ${part}`);
-  assert.equal(sum.many, 14);
+  assert.equal(sum.many, 12);
   await more.pick("Copy as Markdown");
   const written = await (await page.waitForFunction(async () => /^# [^]*What was tried[^]*/.exec(await navigator.clipboard.readText())?.[0])).jsonValue();
   for (const part of ["\n### Fees: €12 to €60\n\n- 30 to 60 homes in the building (A guess)\n- × 20 to 50% of them borrow something (A guess)\n- × 2 euros from each home\n", `\n- **${TRIES.do}** Four of five did.\n  - Right if: ${TRIES.yes}\n  - Wrong if: ${TRIES.no}\n`, "\n**What is left: ", "\n### To start: €120 to €300\n\n- 80 to 200 euros for twenty tools (A guess)\n- + 40 to 100 euros for a cupboard (A guess)\n\n**Months to earn it back: 4 or more**\n\n### The market\n\n- 40,000 to 60,000 people", `\n## The brief\n\n- **The first version**: ${PLAN[0].text}\n- **In it too**: Names on the doors\n- **Not in it**: Payments between neighbours (A guess)\n- **It works when**: ${PLAN[3].text} (A guess)\n`, "\n- Put a list on the door.\n"]) assert.ok(written.includes(part), `not in the copy: ${part}`);
@@ -1106,7 +1116,7 @@ async function exporting() {
 async function speaking() {
   const page = await open("speaking");
   await arabic(page, "speaking");
-  await rewrite(page, "speaking", (v) => { v.numbers = { ...NUMBERS, title: "شهر في عمارة واحدة", unit: "جنيه", lines: [{ name: "الدخل", of: [count("بيت في العمارة", 30, 60), count("جنيه من كل بيت", 10, 20)] }, { name: "الصيانة", out: true, of: [count("جنيه في الشهر", 100, 400)] }], money: "جنيه", once: [count("جنيه ثمن الأدوات", 800, 2000)], people: [count("شخص في المدينة", 40000, 60000), count("منهم في عمارات", 4000, 9000), count("بعد سنة", 60, 200)] }; v.brief = [{ of: "first", text: "جار يطلب مثقابا ومن عنده واحد يرد", basis: "said" }, { of: "not", text: "الدفع بين الجيران", basis: "guess" }, { of: "works", text: "عشرة أشياء تعار في أربعة أسابيع", basis: "guess" }]; });
+  await rewrite(page, "speaking", (v) => { v.numbers = { ...NUMBERS, title: "شهر في عمارة واحدة", unit: "جنيه", lines: [{ name: "الدخل", of: [count("بيت في العمارة", 30, 60), count("جنيه من كل بيت", 10, 20)] }, { name: "الصيانة", out: true, of: [count("جنيه في الشهر", 100, 400)] }], money: "جنيه", once: [count("جنيه ثمن الأدوات", 800, 2000)], people: [count("شخص في المدينة", 3e6, 5e6), count("منهم في عمارات", 800000, 2e6), count("بعد سنة", 60, 200)] }; v.brief = [{ of: "first", text: "جار يطلب مثقابا ومن عنده واحد يرد", basis: "said" }, { of: "not", text: "الدفع بين الجيران", basis: "guess" }, { of: "works", text: "عشرة أشياء تعار في أربعة أسابيع", basis: "guess" }]; });
   const { pick, paper, file, drawn, shown, asked } = await ways(page), dialog = page.getByRole("dialog"), choose = (one) => dialog.getByRole("radio", { name: one, exact: true }).click(), done = () => dialog.getByText("Translating").waitFor({ state: "detached" });
   await pick("Save as PDF");
   await dialog.getByText("Which language do you want?").waitFor();
@@ -1115,9 +1125,9 @@ async function speaking() {
   await choose("Arabic");
   const own = await paper();
   await dialog.waitFor({ state: "detached" });
-  assert.deepEqual([own.dir, own.title, own.many], ["rtl", "Lending in one building، النسخة 1", 12]);
-  for (const label of ["المشكلة", "لمن هي", "ما يجب أن يكون صحيحًا", "تخمين", "ما يقوله الويب", "الموجز", "النسخة الأولى", "ليس فيها", "تنجح عندما", "تكلفة البداية", "أشهر حتى تعود تكلفتها", "1 أو أكثر", "السوق"]) assert.ok(own.text.includes(label), `not in Arabic: ${label}`);
-  for (const label of [...SIX, "A guess", "The brief", "To start", "or more"]) assert.ok(!own.text.includes(label), `still in English: ${label}`);
+  assert.deepEqual([own.dir, own.title, own.many], ["rtl", "Lending in one building، النسخة 1", 10]);
+  for (const label of ["المشكلة", "لمن هي", "ما يجب أن يكون صحيحًا", "تخمين", "ما يقوله الويب", "الموجز", "النسخة الأولى", "ليس فيها", "تنجح عندما", "تكلفة البداية", "تعود التكلفة خلال سنة", "من كل 10 مرات", "50 احتمالًا، كلها متساوية", "السوق", "منهم معك بعد سنة"]) assert.ok(own.text.includes(label), `not in Arabic: ${label}`);
+  for (const label of [...PARTS, "A guess", "The brief", "To start", "of 10 times", "as likely", "yours after"]) assert.ok(!own.text.includes(label), `still in English: ${label}`);
   const svg = await file(() => pick("Download as SVG"));
   assert.equal(svg.name, "Lending in one building، النسخة 1.svg", "they are asked again");
   assert.ok(drawn(svg.data.toString()).words.includes("المشكلة"));
@@ -1152,7 +1162,7 @@ async function speaking() {
   await dialog.locator(".paper[dir=rtl]:not(.two)").getByText("The problem", { exact: true }).first().waitFor();
   assert.deepEqual(saved("speaking").out, []);
   await dialog.getByRole("button", { name: "Save as PDF" }).click();
-  assert.equal((await paper()).many, 12); // ours around it, theirs in it
+  assert.equal((await paper()).many, 10); // ours around it, theirs in it
 }
 
 /** A new idea begins in one slim bar: the other ways to begin stand behind it, and duck into it as one writes. */
@@ -1248,8 +1258,8 @@ async function showing() {
       return at;
     };
     // Whoever has more than one idea has been here before: this one is new.
-    await page.evaluate(() => localStorage.setItem("noguess-known", "")); await page.reload(); await still(page);
-    await sleep(10000);
+    await page.evaluate(() => localStorage.setItem("noguess-known", "")); await page.reload();
+    await page.waitForFunction(() => performance.now() > 10000);
     assert.notEqual(await page.locator(".mascot").getAttribute("data-does"), "points", "he does not let one read");
     const { x, y } = await points(button(page, /^Check 1 guess/), options.hasTouch ? "NodOn from here" : "NodPress Space");
     await picture("shows-next");
@@ -1269,7 +1279,7 @@ async function withNod(id) {
   const page = await fresh(id);
   await page.addInitScript((key) => {
     Math.random = () => 0.9; localStorage.setItem("mascot", "met"); sessionStorage.setItem("mascot", "met"); localStorage.setItem("noguess-key", key);
-    new MutationObserver(() => { window.greeted ||= !!document.querySelector("[data-does=hello]"); }).observe(document, { attributes: true, childList: true, subtree: true }); // it is over soon
+    new MutationObserver(() => { window.greeted ||= !!document.querySelector("[data-does=hello]"); window.fell ||= !!document.querySelector("[data-does=falls]"); }).observe(document, { attributes: true, childList: true, subtree: true }); // both are over soon
   }, key);
   idea(id);
   await page.goto(`${address}#${id}`);
@@ -1310,11 +1320,11 @@ async function living() {
   assert.equal(await map(), stood);
   // Where the hand is he is, in each frame: quick, resting and trembling.
   await page.evaluate(() => {
-    const whole = document.querySelector(".mascot [data-whole]"), at = [NaN, NaN];
+    const whole = document.querySelector(".mascot [data-whole]"), at = [NaN, NaN]; let drawn = at;
     addEventListener("pointermove", (e) => { at[0] = e.clientX; at[1] = e.clientY; }, true);
     window.off = [];
-    // The hand of a frame, and where he is once that frame is drawn.
-    (function each() { requestAnimationFrame(() => { const [x, y] = at; setTimeout(() => { const neck = new DOMPoint(0, -0.9).matrixTransform(whole.getScreenCTM()); if (x) window.off.push(Math.hypot(neck.x - x, neck.y - y)); }); each(); }); })();
+    // The hand of the last frame, and where he is once that is drawn: a timer may come only after the next one.
+    (function each() { requestAnimationFrame(() => { drawn = [...at]; setTimeout(() => { const [x, y] = drawn, neck = new DOMPoint(0, -0.9).matrixTransform(whole.getScreenCTM()); if (x) window.off.push(Math.hypot(neck.x - x, neck.y - y)); }); each(); }); })();
   });
   for (let i = 0; i < 50; i++) { await page.mouse.move(800 + 250 * Math.sin(i / 5), 400 + 60 * Math.sin(i / 3)); await sleep(8); }
   for (let i = 0; i < 30; i++) { await page.mouse.move(800 + i % 2, 400); await sleep(8); }
@@ -1322,17 +1332,16 @@ async function living() {
   const off = await page.evaluate(() => window.off);
   assert.ok(off.length > 30 && Math.max(...off) < 1.5, `he does not keep still in the hand, ${Math.max(...off)} px off it: ${off.map((n) => n.toFixed(1))}`);
   // Put down anywhere, he soon goes home.
-  await page.mouse.up();
-  const back = () => page.locator(".flower .mascot").waitFor();
-  await is("falls"); await back();
+  const lets = async () => { await page.evaluate(() => { window.fell = false; }); await page.mouse.up(); await page.waitForFunction(() => window.fell); }, back = () => page.locator(".flower .mascot").waitFor();
+  await lets(); await back();
   /** Carried there, then thrown, this far in each of so many moves. */
   const throws = async (x, y, dx, dy, many) => {
     await hand(0, 0); await page.mouse.down(); await page.mouse.move(x, y, { steps: 5 }); await is("held");
     for (let i = 1; i <= many; i++) { await sleep(12); await page.mouse.move(x + i * dx, y + i * dy); }
-    await page.mouse.up(); await is("falls");
+    await lets();
   };
-  // Against the side of the window he is a ball, bounces off it, and none of him is ever far outside. Where the computer is slow the hand may have stopped before it lets go: that is no throw.
-  let flight = [0]; const bounced = () => Math.max(...flight) > 1380 && Math.max(...flight) - flight.at(-1) > 20;
+  // Against the side of the window he is a ball, bounces off it, and none of him is ever far outside. Where the computer is slow the hand may have stopped before it lets go: that is no throw. The moment he touches it may lie between two pictures.
+  let flight = [0]; const bounced = () => Math.max(...flight) > 1340 && Math.max(...flight) - flight.at(-1) > 20;
   for (let i = 0; i < 5 && !bounced(); i++) {
     await back(); await throws(700, 500, 70, 0, 9);
     flight = await page.evaluate(() => new Promise((ok) => { const at = [], step = () => { const b = document.querySelector(".mascot [data-whole]").getBoundingClientRect(); at.push(b.x + b.width / 2); at.length < 60 ? requestAnimationFrame(step) : ok(at); }; step(); }));
@@ -1475,7 +1484,7 @@ async function updating() {
   await hold.click();
   await hold.hover(); await page.mouse.down(); await sleep(600); await page.mouse.up(); await sleep(900);
   assert.equal(posts.length, 0, "a press alone replaces the program");
-  const holds = async () => { await hold.hover(); await page.mouse.down(); await sleep(1500); await page.mouse.up(); };
+  const holds = async () => { const had = posts.length; await hold.hover(); await page.mouse.down(); await until(() => posts.length > had, "held for long, it still does not begin"); await page.mouse.up(); };
   await holds();
   await panel.getByRole("alert").getByText("EACCES").waitFor();
   assert.equal(posts.length, 1);
@@ -1561,7 +1570,7 @@ async function stepping() {
 
 /** With Auto on the AI goes on by itself, and waits where only the person knows. It comes to an end, and never hands over by itself. */
 async function going_on() {
-  const page = await open("alone"), next = page.locator(TOOLS).getByRole("button").nth(1), guess = page.locator(".node [role=group][aria-label^='A ']");
+  const page = await open("alone"), next = page.locator(TOOLS).getByRole("button").nth(1), guess = page.locator(".node [role=group][aria-label^='A ']:not(.leaving *)");
   await rewrite(page, "alone", (v) => { delete v.questions; delete v.directions; delete v.research; });
   await page.getByRole("switch", { name: "Auto" }).click();
   await guess.waitFor();
@@ -1571,7 +1580,7 @@ async function going_on() {
   await sleep(2500);
   assert.equal(await guess.count(), 0, "what was closed comes back by itself");
   await page.keyboard.press("Space");
-  for (const end = Date.now() + 50000; Date.now() < end && !/^Build it/.test(await next.innerText());) { if (await guess.count()) { await sleep(300); await page.keyboard.press("1"); } await sleep(300); }
+  for (const end = Date.now() + 90000; Date.now() < end && !/^Build it/.test(await next.innerText());) { if (await guess.count()) { await sleep(300); await page.keyboard.press("1"); } await sleep(300); }
   assert.match(await next.innerText(), /^Build it/, "it does not come to an end");
   await sleep(2000);
   assert.equal(await page.getByRole("dialog").count(), 0, "it hands over by itself");
@@ -2049,44 +2058,50 @@ async function panels() {
 
 /** The numbers: what they come to is worked out from what one sees, as one pulls them, and what someone knows is theirs and stays. */
 async function counting() {
-  const page = await open("counting"), sent = [], fees = page.getByRole("group", { name: "Fees" }), row = (name) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name }) }), out = page.locator("output").first(), now = () => saved("counting").versions[0], number = (name) => now().numbers.lines.flatMap((l) => l.of).filter((n) => n.name === name);
+  const page = await open("counting", { viewport: { width: 1920, height: 1200 } }), sent = [], fees = page.getByRole("group", { name: "Fees" }), row = (name) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name }) }), pane = page.locator(".panes > section:not([inert])"), out = pane.locator("output"), now = () => saved("counting").versions[0], number = (name) => now().numbers.lines.flatMap((l) => l.of).filter((n) => n.name === name);
   await rewrite(page, "counting", (v) => { if (v.id === 1) v.numbers = NUMBERS; });
   page.on("request", (r) => { if (r.method() === "POST") sent.push(JSON.parse(r.postData())); });
   await more(page, "Numbers");
   await out.waitFor(); await still(page);
   assert.deepEqual(sent, [], "what is counted is counted again");
-  /** What it comes to at every corner, worked out here once more, against what the page says. */
+  /** What each line comes to, from its least to its most, and how often something is left and has paid for the start by the end of a year: worked out here once more, in thousands of ways picked at random, against what the page says in words and in its seeds. */
   const right = async (what) => {
-    const all = [...new Map(now().numbers.lines.flatMap((l) => l.of).map((n) => [n.name, n])).values()], ends = Array.from({ length: 2 ** all.length }, (_, bits) => now().numbers.lines.reduce((sum, l) => sum + (l.out ? -1 : 1) * l.of.reduce((x, { name, percent }) => { const i = all.findIndex((n) => n.name === name); return x * all[i][bits >> i & 1 ? "high" : "low"] / (percent ? 100 : 1); }, 1), 0));
-    const says = async () => (await out.innerText()).replaceAll("\u2212", "-").replace(/[€,]/g, "").split(" to ").map(Number), is = [Math.min(...ends), Math.max(...ends)];
-    await until(async () => { const said = await says(); return is.every((n, i) => Math.abs((said[i] ?? said[0]) - n) <= Math.max(0.5, Math.abs(n) / 200)); }, `${what}: it does not say ${is}`);
-    // And in how many months that has paid for the start.
-    const { once } = now().numbers, of = (end, left) => left > 0 ? Math.max(1, Math.ceil(once.reduce((all, n) => all + n[end], 0) / left)) : Infinity, [best, worst] = [of("low", is[1]), of("high", is[0])];
-    assert.equal((await page.locator("output").nth(1).innerText()).replaceAll(",", ""), worst > 120 ? `${best} or more` : best === worst ? `${best}` : `${best} to ${worst}`, `${what}: the months to earn it back`);
+    const { lines, once } = now().numbers, all = [...lines.flatMap((l) => l.of), ...once], times = (l, as) => l.of.reduce((x, n) => x * as(n) / (n.percent ? 100 : 1), 1);
+    const ways = Array.from({ length: 5000 }, () => { const at = Object.fromEntries(all.map((n) => [n.name, n.low + Math.random() * (n.high - n.low)])), as = (n) => at[n.name], left = lines.reduce((sum, l) => sum + (l.out ? -1 : 1) * times(l, as), 0); return [left > 0, left > 0 && once.reduce((sum, n) => sum + as(n), 0) / left <= 12]; });
+    const is = { lines: lines.map((l) => [times(l, (n) => n.low), times(l, (n) => n.high)]), often: [0, 1].map((i) => ways.filter((way) => way[i]).length / ways.length) }, near = (a, b, by) => Math.abs(a - b) <= by;
+    const says = () => page.locator(".panes").evaluate((e) => { const [sum, start] = e.children; return { lines: [...sum.querySelectorAll("[role=group] > button bdi")].map((ends) => ends.textContent.replaceAll(",", "").match(/[\d.]+/g).map(Number)), often: [sum, start].map((part) => [+/ (\d) of 10 times$/.exec(part.querySelector("output").textContent)?.[1] / 10, part.querySelectorAll(".seeds > circle:not(.not)").length / 50]) }; });
+    await until(async () => { const said = await says(); return is.lines.every((ends, l) => ends.every((n, i) => near(said.lines[l][i] ?? said.lines[l][0], n, Math.max(0.5, n / 200)))) && is.often.every((n, i) => near(said.often[i][0], Math.min(0.9, Math.max(0.1, n)), 0.09) && near(said.often[i][1], n, 0.05)); }, `${what}: it does not say ${JSON.stringify(is)}`);
   };
   await right("at first");
-  // What matters most is open. It says from how much on it is worth it.
-  await page.getByRole("listitem").filter({ has: page.getByRole("button", { expanded: true }) }).getByText(/^Worth it from about/).waitFor();
-  // One line of the sum is open at a time, and what each comes to stands at the same end, in a language read from the right too.
-  const folded = () => page.locator(".slip > [role=group]").evaluateAll((all) => all.map((line) => line.lastElementChild.inert));
-  assert.deepEqual(await folded(), [false, true, true, true]);
-  await button(page, /^Repairs/).click(); assert.deepEqual(await folded(), [true, false, true, true]);
-  await button(page, /^The market/).click(); assert.deepEqual(await folded(), [true, true, true, false]); await still(page);
-  assert.deepEqual(await page.getByRole("group", { name: "The market" }).getByRole("listitem").evaluateAll((all) => all.map((li) => li.querySelector("button").textContent.replace(/\s+/g, " "))), ["A guess: 40,000 to 60,000 people in shared houses in the city TAM", "A guess: 4,000 to 9,000 of them with a chat of the building SAM", "A guess: 60 to 200 who lend after a year SOM"]);
-  // What one starts with and how many there are is theirs to know, as the rest is.
-  const known = async (row, name, words) => { await button(page, row).click(); await still(page); await button(page, new RegExp(name)).click(); await page.getByLabel(`How much, ${name}`).fill(words); await page.keyboard.press("Enter"); const all = () => ["once", "people"].flatMap((of) => now().numbers[of]).find((n) => n.name === name); await until(() => all().basis === "said" && all().high === +words, `not kept: ${name}`); };
-  await button(page, /^The market/).click(); await known(/^The market/, "who lend after a year", "100"); await known(/^To start/, "euros for a cupboard", "60"); await right("with a start that is known"); sent.length = 0;
-  await button(page, /^Fees/).click(); assert.deepEqual(await folded(), [false, true, true, true]); await still(page);
+  // Of the lines of the sum the one with what matters most is open, and one at a time. That number says from how much on it is worth it.
+  const folded = () => pane.locator("[role=group]").evaluateAll((all) => all.map((line) => line.lastElementChild.inert));
+  assert.deepEqual(await folded(), [false, true]); assert.equal(await fees.getByText("Matters most").count(), 1);
+  await button(page, /of them borrow something Matters most$/).click(); await fees.getByText("Worth it from about 38%").waitFor();
+  await button(page, /^Repairs/).click(); assert.deepEqual(await folded(), [true, false]);
+  // The three parts of it are there one at a time, each with its line in plain words. What one starts with and how many there are is theirs to know, as the rest is.
+  const go = async (part) => { await page.getByRole("radio", { name: part }).click(); await still(page); };
+  const known = async (part, name, words) => { await go(part); await button(page, new RegExp(name)).click(); await page.getByLabel(`How much, ${name}`).fill(words); await page.keyboard.press("Enter"); const all = () => ["once", "people"].flatMap((of) => now().numbers[of]).find((n) => n.name === name); await until(() => all().basis === "said" && all().high === +words, `not kept: ${name}`); };
+  await go("The market"); assert.equal(await out.innerText(), "1 in 385 of them is yours after a year");
+  assert.deepEqual(await pane.getByRole("listitem").evaluateAll((all) => all.map((li) => li.querySelector("button").innerText.replace(/\s+/g, " "))), ["A guess: 40,000 to 60,000 people in shared houses in the city TAM", "A guess: 4,000 to 9,000 of them with a chat of the building SAM", "A guess: 60 to 200 who lend after a year SOM"]);
+  assert.deepEqual(await pane.locator("figure circle").evaluateAll((all) => ["yours", "near", "all"].map((as) => all.filter((e) => e.matches(`.${as}`)).length)), [1, 12, 83], "they are not as many as the numbers say");
+  assert.equal(new Set(await pane.getByRole("listitem").evaluateAll((all) => all.map((li) => Math.round(li.querySelector("button > span:last-of-type > span:last-of-type").getBoundingClientRect().right)))).size, 1, "TAM, SAM and SOM do not stand under each other");
+  await known("The market", "who lend after a year", "100"); await until(async () => await out.innerText() === "1 in 500 of them is yours after a year", "it does not go along");
+  await known("To start", "euros for a cupboard", "60"); assert.match(await out.innerText(), /^Earned back in a year \d of 10 times$/); await right("with a start that is known"); sent.length = 0;
+  await go("The sum"); await button(page, /^Fees/).click(); assert.deepEqual(await folded(), [false, true]); await still(page);
   // Pulled, everything goes along at once, in both lines it stands in. It is kept as the hand lets go, and not before.
   await button(page, /homes in the building/).click(); await still(page);
   const pull = async (from, to, look) => {
     const end = fees.getByLabel("At most, homes in the building"), { x, y, width, height } = await end.boundingBox(), top = +await end.getAttribute("max"), knob = height * 0.75, middle = y + height / 2, at = (n) => x + knob / 2 + (width - knob) * n / top;
-    await page.mouse.move(at(from), middle); await page.mouse.down(); await page.mouse.move(at((from + to) / 2), middle, { steps: 4 }); await page.mouse.move(at(to), middle, { steps: 4 });
+    /** How far from there the knob in the hand is. */
+    const off = (n) => fees.getByRole("slider", { name: /homes in the building$/ }).evaluateAll((all, n) => Math.min(...all.map((e) => Math.abs(e.value - n))), n);
+    await page.mouse.move(at(from), middle); await page.mouse.down();
+    for (let i = 1; i < 12; i++) { const n = from + (to - from) * i / 12; await page.mouse.move(at(n), middle); await sleep(30); await until(async () => await off(n) < 1.6, `the knob is not at the hand: ${n}`); }
+    // A step is hardly wider than a pixel, and one too far takes the other end along.
+    for (let short = 2; short > -3 && await off(to); short -= 0.5) { await page.mouse.move(at(to) - Math.sign(to - from) * short, middle); await sleep(40); }
     await look?.(); await page.mouse.up();
   };
-  const before = await out.innerText();
   await pull(60, 80, async () => {
-    assert.notEqual(await out.innerText(), before, "what it comes to does not go along");
+    assert.match(await button(page, /^Fees/).innerText(), /^Fees\s€12 to €80$/, "what it comes to does not go along");
     assert.equal(await page.getByRole("button", { name: /30 to 80 homes in the building/ }).count(), 2, "the same number is another one in the other line");
     assert.deepEqual(sent, [], "it is kept while one pulls it still");
   });
@@ -2131,12 +2146,65 @@ async function counting() {
   await until(() => number("homes in the building").every((n) => n.low === 45 && n.high === 45 && n.basis === "said"), "what they know is gone");
   assert.deepEqual([now().numbers.people.at(-1).high, now().numbers.once.map((n) => [n.name, n.basis])], [100, [["euros for twenty tools", "guess"], ["euros for a cupboard", "said"]]], "what they know is gone");
   await right("counted again");
+  // Whatever they come to, no word of a name is broken beside it, and nothing is wider than its card.
+  for (const by of [1, 20, 900]) {
+    await rewrite(page, "counting", (v) => { if (v.numbers) { v.numbers.unit = "conversations"; v.numbers.lines[1].name = "Replacements"; v.numbers.lines[1].of[1].high = by; } }); await more(page, "Numbers"); await still(page);
+    assert.deepEqual(await pane.locator("[role=group] > button").evaluateAll((all) => all.filter((row) => row.firstElementChild.offsetHeight > 1.5 * parseFloat(getComputedStyle(row).lineHeight) || row.lastElementChild.getBoundingClientRect().right > row.closest(".numbers").getBoundingClientRect().right + 1).map((row) => row.innerText)), [], "it does not fit");
+    // Under the seeds nothing runs into what stands beside it, and the zero is under its line or not there at all.
+    assert.deepEqual(await pane.locator("figure").first().evaluate((e) => {
+      const at = e.querySelectorAll("path")[1]?.getBoundingClientRect().left, all = [...e.querySelectorAll("figcaption > *")].map((of) => [of.getBoundingClientRect(), of.matches(".absolute")]).filter(([box]) => box.width).sort(([a], [b]) => a.left - b.left);
+      return all.filter(([box, zero], i) => i && box.left < all[i - 1][0].right || zero && Math.abs((box.left + box.right) / 2 - at) > 2).length;
+    }), 0, `the numbers under the seeds are not in their places: ${await pane.locator("figcaption").first().innerText()}`);
+  }
   // Text twice as large keeps its small words whole.
   await page.addStyleTag({ content: "html { font-size: 32px !important }" }); await still(page);
   assert.ok(await page.getByText("Matters most").first().evaluate((e) => e.offsetHeight < 1.8 * parseFloat(getComputedStyle(e).lineHeight)), "Matters most stands on two lines");
   await rewrite(page, "counting", (v) => { if (v.numbers) v.numbers.title = "شهر في عمارة واحدة"; }); await more(page, "Numbers"); await still(page);
-  const [first, second, all] = await page.locator(".slip bdi[dir=ltr]").evaluateAll((all) => all.filter((e) => !e.closest("li")).map((e) => Math.round(e.getBoundingClientRect().left)));
-  assert.ok(Math.abs(first - all) < 2 && Math.abs(second - all) < 2, `they do not end where the sum does: ${[first, second, all]}`);
+  const [first, second] = await pane.locator("[role=group] > button bdi").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().left)));
+  assert.ok(Math.abs(first - second) < 2, `what they come to does not stand under each other: ${[first, second]}`);
+}
+
+/** Somebody copies the idea in one night. One sees them type and what they have by the morning, and then what they lack, which is a guess for the person to settle. Another night keeps what was settled, and to lack nothing is an answer too. */
+async function copying() {
+  const page = await open("copying", { permissions: ["clipboard-read", "clipboard-write"] }), cdp = await page.context().newCDPSession(page), sent = [], now = () => saved("copying").versions[0], card = page.getByRole("group", { name: "Copycat" });
+  const hard = () => now().sheet.points.filter((p) => p.part === "hard").map((p) => `${p.text}: ${p.basis}`), lacks = async (what) => { await card.getByRole("heading", { name: `A copy lacks ${what}`, exact: true }).waitFor(); await still(page); };
+  const typed = card.locator(".typed"), high = () => typed.evaluate((e) => [e.offsetHeight, e.firstElementChild.offsetHeight, e.inert]), moon = button(page, "That night"), tile = page.getByRole("navigation", { name: "What you can do with it" }).getByRole("button", { name: /^Copycat/ });
+  page.on("request", (r) => { if (r.method() === "POST") sent.push(JSON.parse(r.postData())); });
+  await cdp.send("Animation.enable");
+  assert.match(await tile.innerText(), /^Copycat\s+Can it be copied\?$/);
+  // What there is of it so far shows as it comes, and is gone once it is stopped.
+  await rewrite(page, "copying", (v) => { v.text += " SLOWLY"; }); await tile.click();
+  for (const what of ["An app where the people of one building lend each other tools.", "The app", "A name and a logo"]) await typed.getByText(what, { exact: true }).waitFor();
+  assert.ok(await moon.isDisabled(), "one looks back at a night that is not over");
+  await button(page, "Stop").click(); await card.waitFor({ state: "detached" }); assert.equal(now().copy, undefined);
+  // In the morning one sees what they lack, line by line, and none of it open: the night is folded away.
+  await rewrite(page, "copying", (v) => { v.text = v.text.replace(" SLOWLY", ""); }); sent.length = 0; await tile.click(); await lacks("two things");
+  assert.deepEqual([sent, hard()], [[{ do: "copy", v: 1 }], ["Forty flats that trust the list: guess", "The word of the landlord: guess"]]);
+  assert.deepEqual([await card.locator("li [aria-expanded=true]").count(), (await high())[0], (await high())[2]], [0, 0, true], "more of it is open than one asked for");
+  // One of them is open at a time, with how long it takes and what to do first.
+  const line = (name) => card.getByRole("button", { name, exact: true }), open_ = () => card.locator("li:has([aria-expanded=true])").evaluateAll((all) => all.map((li) => [...li.querySelectorAll("dd")].map((e) => e.innerText)));
+  await line("Forty flats that trust the list").click(); await still(page); assert.deepEqual(await open_(), [["a year", "Ask the caretaker to sign it"]]);
+  await line("The word of the landlord").click(); await still(page); assert.deepEqual(await open_(), [["months", "Write to the landlord"]]);
+  await card.locator("li:has([aria-expanded=true])").getByRole("button", { name: "That’s right" }).click(); await until(() => hard()[1] === "The word of the landlord: said", "what they say is right is a guess still");
+  // The moon brings the night back, and takes it away again: it opens before one's eyes, and what was typed can be had.
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.02 }); await moon.click();
+  const [soon, all] = await high(); assert.ok(soon < all / 2, `the night is there at once: ${[soon, all]}`);
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 }); await page.evaluate(() => document.getAnimations().forEach((a) => a.effect.getComputedTiming().endTime === Infinity || a.finish())); await still(page);
+  { const [now, words, folded] = await high(); assert.ok(now >= words && !folded, "it does not come back whole"); } assert.equal(await moon.getAttribute("aria-expanded"), "true");
+  await typed.getByRole("button", { name: "Copy" }).click(); await until(async () => await page.evaluate(() => navigator.clipboard.readText()) === now().copy.prompt, "it is not what they typed");
+  await moon.click(); await still(page); assert.deepEqual([(await high())[0], await moon.getAttribute("aria-expanded")], [0, "false"]);
+  // Another night: what they settled stays, and nothing is there twice.
+  await button(page, "Try it again").click(); await until(() => sent.filter((it) => it.do === "copy").length === 2 && hard().length === 2, "there is no other night"); await lacks("two things");
+  assert.deepEqual(hard().sort(), ["Forty flats that trust the list: guess", "The word of the landlord: said"]);
+  await page.keyboard.press("Escape"); assert.match(await tile.innerText(), /Lacks two things$/);
+  // It leads to other ways for that part alone.
+  await tile.click(); await lacks("two things"); await button(page, "Make it harder to copy").click();
+  await until(() => JSON.stringify(sent.at(-1)) === JSON.stringify({ do: "turn", v: 1, part: "hard" }), "it does not ask for that part"); await button(page, "More about A cupboard for all").waitFor();
+  // Where they have all of it that is said, and one can say what they do not have. In a new version it is known.
+  await rewrite(page, "copying", (v) => { v.text += " NOTHING OF OURS"; v.sheet.points = v.sheet.points.filter((p) => p.part !== "hard"); delete v.copy; delete v.directions; }); await tile.click(); await lacks("nothing");
+  assert.deepEqual([hard(), now().copy.lacks], [[], []]);
+  await page.getByLabel("What is hard to copy, in your own words").fill("We know every caretaker"); await page.keyboard.press("Enter");
+  await page.getByRole("group", { name: "Version 5, Only tools" }).waitFor(); assert.deepEqual(saved("copying").versions.at(-1).words.at(-1), { asked: "What is hard to copy", said: "We know every caretaker" });
 }
 
 /** Something to try out in the real world: only the person begins it, says what came of it, and drops it. What they write about it is not lost. */
@@ -2263,19 +2331,30 @@ async function planning() {
 /** How much is proven is counted, and seen how: what is a guess counts nothing, their own word half, and what others, a page or a try show all of it. What speaks against the idea takes away as much. */
 async function scoring() {
   const page = await open("scoring"), middle = page.locator(".middle"), group = page.getByRole("group", { name: "How much is proven" }), is = async (n, what) => { await until(async () => await middle.getAttribute("aria-label") === `${n}% proven`, what); await until(async () => /^\D*1\D/.test(await page.locator("aside [aria-current=true]").innerText()) && (await page.locator("aside [aria-current=true]").innerText()).includes(`${n}%`), `${what}: the list says something else`); };
-  const slip = () => group.locator("dl > div").evaluateAll((all) => all.map((e) => e.innerText.replace(/\s+/g, " "))), total = () => group.locator(".total").innerText().then((t) => t.replace(/\s+/g, " "));
-  await is(36, "at first");
+  /** What lies on the scales: how much, how many seeds, and how the beam stands (down to the side of what is for it at 12). */
+  const scales = () => group.evaluate((e) => [e.querySelector("h2").innerText.replace(/\s+/g, " "), [...e.querySelectorAll("[data-pan]")].map((b) => `${b.ariaLabel}${b.disabled ? ", nothing to read" : ""}`), [...e.querySelectorAll(".pan")].map((pan) => pan.querySelectorAll(":scope > g").length), parseFloat(e.querySelector(".scales").style.getPropertyValue("--tilt"))]);
+  /** What is read under them: nothing, or the lines of one side. */
+  const lines = () => group.locator("li:not([inert] *)").evaluateAll((all) => all.map((li) => li.innerText.trim())), turn = async (name) => { await group.getByRole("button", { name }).click(); await still(page); };
+  await is(31, "at first");
+  // Near the hand it is made of seeds, one for each line and each part nothing is said of.
+  const seeds = () => middle.locator("svg > g").evaluateAll((all) => all.map((e) => getComputedStyle(e).scale).join(" "));
+  assert.equal(await seeds(), Array(8).fill(0).join(" ")); await middle.hover(); await still(page); assert.equal(await seeds(), Array(8).fill(1).join(" "), "the seeds are not there under the hand");
+  await page.getByText("2½ of 8 lines proven so far").waitFor();
   await middle.click(); await group.waitFor(); await still(page);
-  assert.deepEqual([await slip(), await total()], [["A page, others or a try 1 × 1", "Your own word 3 × ½", "A guess 1 × 0", "Nothing said yet 2 × 0", "Speaks against it 0 × −1"], "Altogether 2½ of 7"]);
+  assert.deepEqual(await scales(), ["31 % 2½ of 8 lines", ["For it: 2½", "Against it: 0, nothing to read"], [4, 0], 12]);
+  assert.deepEqual(await lines(), []);
+  await turn(/^For it/); assert.deepEqual(await lines(), ["They ask in the chat of the building.", "People buy a drill and use it once a year.", "An app where neighbours lend each other things.", "It is free."]);
+  await turn(/weigh nothing yet$/); assert.deepEqual(await lines(), ["Asking is quicker, and less awkward.", "Who it is for", "What must be true", "What is hard to copy"], "two sides are open at a time, or not all of one");
   // What they call right is counted at once, as their own word, and no more than that.
   await middle.click(); await group.waitFor({ state: "detached" });
   await button(page, /^Check 1 guess/).click(); await still(page); await button(page, /That’s right$/).click();
-  await is(43, "a guess that is right"); await page.keyboard.press("Escape"); await still(page);
+  await is(38, "a guess that is right"); await page.keyboard.press("Escape"); await still(page);
   // In the list of ideas it is the version one is at.
   await rewrite(page, "scoring", (v) => { v.sheet.points.find((p) => p.basis === "found").against = true; });
-  await is(14, "what speaks against it"); await middle.click(); await group.waitFor(); await still(page);
-  assert.deepEqual([(await slip()).at(-1), await total()], ["Speaks against it 1 × −1", "Altogether 1 of 7"]);
-  await button(page, "What they use today").click(); await page.locator(".line").getByText("Speaks against it", { exact: true }).waitFor(); await page.keyboard.press("Escape");
+  await is(13, "what speaks against it"); await middle.click(); await group.waitFor(); await still(page);
+  assert.deepEqual(await scales(), ["13 % 1 of 8 lines", ["For it: 2", "Against it: 1"], [4, 1], 6]);
+  await turn(/^Against it/); assert.deepEqual(await lines(), ["They ask in the chat of the building."]);
+  await turn("They ask in the chat of the building."); await page.locator(".line").getByText("Speaks against it", { exact: true }).waitFor(); await page.keyboard.press("Escape");
   await rewrite(page, "scoring", (v) => { for (const p of v.sheet.points) Object.assign(p, { basis: "found", url: "https://one.example/a", against: true }); }); await is(0, "nothing speaks for it");
   assert.equal(await page.evaluate(async () => (await (await fetch("/api/ideas", { headers: { Authorization: `Bearer ${localStorage.getItem("noguess-key")}` } })).json()).data.find((i) => i.id === "scoring").proven), 0);
   // Whoever is asked about it says what they think, and does not see how it stands.
@@ -2304,7 +2383,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "real", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, planning, scoring, trying, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, planning, scoring, trying, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

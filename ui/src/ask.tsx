@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 import { Button } from "@/parts/button"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { EASE, rolls, smooth, still, swaps } from "@/motion"
 import { Tip } from "@/tip"
 

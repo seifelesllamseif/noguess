@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { CornerDownLeft } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { STATES, fills } from "@/idea"
 import { Flower } from "@/flower"
 import { OF_STATE, Search, type Icon } from "@/icons"

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { Check } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { Search } from "@/icons"
 
 /** The words of it as someone types them: without capitals and accents. */

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 
 /** The highlight of what is picked in a row of choices: it glides to the next one, and is not there while nothing is. Its row is `relative isolate`. */
 export function Pill({ className }: { className?: string }) {

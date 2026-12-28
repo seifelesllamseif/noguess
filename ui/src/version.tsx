@@ -1,16 +1,17 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Check, LoaderCircle, Minus, X } from "lucide-react"
-import { cn } from "cn"
-import { PARTS, RIGHT, briefed, compare, confirmed, counted, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
+import { Check, ChevronDown, LoaderCircle, Minus, X } from "lucide-react"
+import { cn } from "@/cn"
+import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
 import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
-import { RING, TURNS } from "@/film/flower.ts"
-import { Flower, Nomiss, Petal } from "@/flower"
+import { RING } from "@/film/flower.ts"
+import { Flower, Nomiss, PLACES, Petal } from "@/flower"
 import { FileText, Folder, Globe, ListChecks, Maximize, PencilLine, Search, Undo2, UserRound } from "@/icons"
 import { LONG, fades, grows, lands, pops, sends, sized, still, swaps } from "@/motion"
-import { ALL, FOUND, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
+import { ALL, COPY, FOUND, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
 import { Button } from "@/parts/button"
 import { usePrefs } from "@/prefs"
+import { Fold } from "@/settings"
 import { play } from "@/sound"
 import { Step } from "@/step"
 import { GUEST, answer, begin, bringIn, choose, doing, failed, given, leaveStep, quick, run, set, show, take, takeBack, useKept, useLine, useLive, useNow, type Job } from "@/store"
@@ -31,15 +32,15 @@ export const KEYS = Object.keys(PARTS) as Part[]
 export const said = (v: Version) => v.sheet?.points ?? []
 export const guesses = (v: Version) => said(v).filter((p) => p.basis === "guess").length
 
-/** The parts of an idea, each at the tip of its petal: they grow and shrink with the flower they are on. Where some petals are lit, only their names are. */
+/** The parts of an idea, each at the tip of its petal, and that of the stem beside it: they grow and shrink with the flower they are on. Where some petals are lit, only their names are. */
 export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room: Room; lit?: number[]; pointed: number | null; onPick?: (p: Part) => void }) {
   const { part } = useNow(), known = fills(v.sheet), share = (n: number) => `${(n / 48) * 100}%`
   return <div ref={swaps} className="absolute inset-0 animate-in fill-mode-backwards animation-delay-100 animation-duration-300 fade-in-0">{KEYS.map((key, i) => {
-    const turn = (TURNS[i] * Math.PI) / 180, across = Math.abs(Math.sin(turn)) * OUT, top = share(17 - Math.cos(turn) * OUT), on = pointed === i || lit.includes(i)
-    const side = TURNS[i] < 0 ? "-translate-y-1/2 text-end" : TURNS[i] > 0 ? "-translate-y-1/2 text-start" : "-translate-x-1/2 -translate-y-full"
+    const stem = PLACES[i].turn === 180, to = stem ? -90 : PLACES[i].turn, turn = (to * Math.PI) / 180, across = stem ? 4.2 : Math.abs(Math.sin(turn)) * OUT, top = share(stem ? 30 : 17 - Math.cos(turn) * OUT), on = pointed === i || lit.includes(i)
+    const side = to < 0 ? "-translate-y-1/2 text-end" : to > 0 ? "-translate-y-1/2 text-start" : "-translate-x-1/2 -translate-y-full"
     // Its petal is larger then, and moves it away.
     const look = cn("absolute rounded-md py-1 text-[13px] leading-4 font-medium whitespace-pre transition-[color,background-color,transform] duration-300 ease-soft motion-reduce:transition-none", tight(room) ? "px-1" : "px-1.5", side, lit.length ? lit.includes(i) ? "text-foreground" : "text-muted-foreground" : known[i] === 1 ? "text-foreground" : "text-muted-foreground")
-    const style = { top, [TURNS[i] < 0 ? "right" : "left"]: share(24 + across), transform: on ? `translate(${Math.sin(turn) * 5}px, ${-Math.cos(turn) * 5}px)` : undefined }
+    const style = { top, [to < 0 ? "right" : "left"]: share(24 + across), transform: on ? `translate(${Math.sin(turn) * 5}px, ${-Math.cos(turn) * 5}px)` : undefined }
     // On two lines when it is long, so that its box is no wider than its words.
     const name = PARTS[key].replace(/^(.{8,}?) (?=.{5})/, "$1\n")
     return onPick
@@ -52,7 +53,7 @@ export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room
 export const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
 
 /** What a card is at in place of its text: a step that is still there. */
-export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === ALL ? v.sheet : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
+export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === COPY ? copied(idea, v) : step === ALL ? v.sheet : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
 
 /** Which petal is pointed at, and what it is to press one: the words of a part do both too. */
 interface Pointing { pointed: number | null; onPoint: (i: number | null) => void; onPick: (p: Part) => void }
@@ -67,7 +68,7 @@ export function Opened({ v, room, spot, step, job, ...points }: { v: Version; ro
       <div className="pointer-events-none! shrink-0" style={room.stacked ? { height: spot.y + spot.size + 14 } : { width: COLUMN, height: HIGH }} />
       {/* Not `relative`: what goes stays where it was on the card, while what comes finds its own middle. */}
       <div className={cn("min-w-0", !room.stacked ? "flex-1 self-center py-10 pe-10" : tight(room) ? "px-4 pb-5" : "px-8 pb-8")}>
-        <div key={idea ? part ?? step ?? "text" : from ? "from" : "new"} ref={swaps} dir={idea && !(step && !part) ? side(v.text) : undefined}>
+        <div key={idea ? part ?? (step === WORK && job?.what === "copy" ? COPY : step) ?? "text" : from ? "from" : "new"} ref={swaps} dir={idea && !(step && !part) ? side(v.text) : undefined}>
           {!idea ? from ? <FromNomiss /> : <NewIdea /> : part ? <OnePart v={v} part={part} /> : step ? <Step idea={idea} v={v} step={step} job={job} /> : <Words v={v} job={job} {...points} />}
         </div>
       </div>
@@ -152,10 +153,10 @@ const OnePart = ({ v, part }: { v: Version; part: Part }) => <>
 </>
 
 /** What is said about one part, where each line comes from, and what the person can do about a guess. */
-export function Points({ v, part }: { v: Version; part: Part }) {
-  const own = said(v).map((point, n) => ({ point, n })).filter(({ point }) => point.part === part)
-  if (!own.length) return <Nothing part={part} />
-  return <ul className="grid gap-5">{own.map(({ point, n }) => <Line key={n} v={v} point={point} n={n} />)}</ul>
+export function Points({ v, part, more, asks }: { v: Version; part: Part; /** They open one at a time, and this is what else there is to each. */ more?: (p: Point) => React.ReactNode; /** What is asked where there is none. */ asks?: string }) {
+  const [open, setOpen] = useState(-1), own = said(v).map((point, n) => ({ point, n })).filter(({ point }) => point.part === part)
+  if (!own.length) return <Nothing part={part} asks={asks} />
+  return <ul className={cn("grid", more ? "gap-2" : "gap-5")}>{own.map(({ point, n }, i) => <Line key={n} v={v} point={point} n={n} opens={more && { on: open === i, turn: () => { play(open === i ? "down" : "up"); setOpen(open === i ? -1 : i) }, more: more(point) }} />)}</ul>
 }
 
 const MARK = "flex min-h-7 items-center gap-1.5 text-[13px] text-muted-foreground"
@@ -165,7 +166,7 @@ export const Source = ({ url }: { url: string }) => (
 )
 
 const LINE = "text-[15px] leading-6 text-pretty wrap-anywhere"
-function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
+function Line({ v, point, n, opens }: { v: Version; point: Point; n: number; opens?: { on: boolean; turn: () => void; more: React.ReactNode } }) {
   const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [why, setWhy] = useState(""), quite = useRef<HTMLButtonElement>(null)
   // What was opened gives the focus back.
   useEffect(() => { if (!writing && document.activeElement === document.body) quite.current?.focus({ preventScroll: true }) }, [writing])
@@ -184,9 +185,8 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
     if (!GUEST) return run("answer", { answers: [{ q: `${RIGHT} ${point.text}`, said }] })
     try { await answer(point.text, said); setWriting(false); return true } catch (e) { failed(e as Error); return false }
   }
-  return (
-    <li data-writing={writing || undefined} className="line grid gap-1.5">
-      <InPlace text={mine?.said || point.text} plain={point.text} on={writing} label="What is it then?" busy={!GUEST && !!job} onSend={send} onAway={() => setWriting(false)} />
+  const line = <InPlace text={mine?.said || point.text} plain={point.text} on={writing} label="What is it then?" busy={!GUEST && !!job} onSend={send} onAway={() => setWriting(false)} />
+  const rest = <>
       {!writing && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {point.basis === "found" ? <Source url={point.url!} /> : may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
@@ -197,6 +197,12 @@ function Line({ v, point, n }: { v: Version; point: Point; n: number }) {
         )}
       {!writing && heard.filter((h) => h.said).map((h) => <Remark key={h.by + h.at} h={h} />)}
       <Wrong>{why}</Wrong>
+  </>
+  if (!opens) return <li data-writing={writing || undefined} className="line grid gap-1.5">{line}{rest}</li>
+  return (
+    <li data-writing={writing || undefined} className="line">
+      <div className={cn("relative", !writing && "pe-7", !opens.on && "[&_p]:line-clamp-2")}>{line}{!writing && <button type="button" data-hit aria-expanded={opens.on} aria-label={point.text} onClick={opens.turn} className="absolute -inset-x-2 inset-y-1 flex justify-end rounded-lg px-2 pt-2.25 text-muted-foreground transition-colors outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"><ChevronDown aria-hidden className={cn("size-4 transition-transform duration-300 ease-spring motion-reduce:transition-none", opens.on && "rotate-180")} /></button>}</div>
+      <Fold open={opens.on || writing}><div className="grid gap-2 pt-1.5 pb-1">{!writing && opens.more}{rest}</div></Fold>
     </li>
   )
 }
@@ -260,14 +266,14 @@ export const Remark = ({ h }: { h: Heard }) => (
   <div ref={fades} className="flex items-start gap-2 text-[13px] leading-5"><Face name={h.by} face={h.face} className="lands size-5" /><div className="min-w-0 flex-1 text-pretty wrap-anywhere"><p className="text-muted-foreground">{GUEST ? "You said" : <bdi>{h.by}</bdi>}</p><p dir={side(h.said)}>{h.said}</p></div></div>
 )
 
-function Nothing({ part }: { part: Part }) {
+function Nothing({ part, asks }: { part: Part; asks?: string }) {
   const { job, idea, me } = useNow(), about = PARTS[part], [text, keep] = useLine(about, ""), [why, setWhy] = useState(""), heard = idea!.heard?.filter((h) => h.about === about) ?? []
   const send = () => void (GUEST ? answer(about, text.trim()).then(() => keep(null), (e: Error) => setWhy(e.message)) : run("answer", { answers: [{ q: about, said: text.trim() }] }).then((went) => went && keep(null)))
   return (
     <div className="grid gap-2">
-      <p className="text-[15px] leading-6 text-muted-foreground"><bdi>Nothing about it yet</bdi></p>
+      {!asks && <p className="text-[15px] leading-6 text-muted-foreground"><bdi>Nothing about it yet</bdi></p>}
       {heard.map((h) => <Remark key={h.by + h.at} h={h} />)}
-      {(!GUEST || me?.answers) && <div className="-mx-1"><Field label={`${about}, in your own words`} hint="In your own words" focus={false} value={text} busy={!GUEST && !!job} onChange={keep} onSend={send} /></div>}
+      {(!GUEST || me?.answers) && <div className="-mx-1"><Field label={`${about}, in your own words`} hint={asks ?? "In your own words"} focus={false} value={text} busy={!GUEST && !!job} onChange={keep} onSend={send} /></div>}
       <Wrong>{why}</Wrong>
     </div>
   )
@@ -301,7 +307,7 @@ function NewIdea() {
     write(words)
     focus()
   }
-  const does = [() => void bringIn(), () => file.current!.click(), example], art = [<Nomiss />, [0, 1, 2, 3].map((n) => <i key={n} style={{ "--n": n } as React.CSSProperties} />), <Flower fills={[1, 1, 1, 1, 1, 1]} open />]
+  const does = [() => void bringIn(), () => file.current!.click(), example], art = [<Nomiss />, [0, 1, 2, 3].map((n) => <i key={n} style={{ "--n": n } as React.CSSProperties} />), <Flower fills={[1, 1, 1, 1, 1, 1, 1]} open />]
   return (
     <div ref={here} className="composer">
       <h2 className="sr-only">What is the idea?</h2>

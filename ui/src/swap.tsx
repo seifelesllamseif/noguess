@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "@/cn"
 
 /** Cross-fades two icons: scale 0.25 to 1, blur 4px to 0. */
 export function Swap({ on, from, to }: { on: boolean; from: React.ReactNode; to: React.ReactNode }) {

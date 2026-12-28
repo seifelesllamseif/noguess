@@ -31,10 +31,10 @@ begin a new line. Or take one of the cards behind the bar: **Your notes** reads 
 
 noguess sorts what you said from what is still a guess and shows it as a flower. Each of its six
 petals is a part of the idea: the problem, who it is for, what it is, what they use today,
-why they would switch and what must be true. A petal is an outline while its part is a
-guess, and full once it is known. Press one to read its lines, each with where it comes
-from. **That's right** settles a guess, and pressed again it takes that back; **Not quite**
-lets you say what is true instead.
+why they would switch and what must be true. Its stem is the seventh: what is hard to copy. A
+petal is an outline while its part is a guess, and full once it is known. Press one to read its
+lines, each with where it comes from. **That's right** settles a guess, and pressed again it takes
+that back; **Not quite** lets you say what is true instead.
 
 Nod, the cat under the flower, does what the AI does: he thinks, searches, reads and writes.
 When you are new here he shows you once where it goes on, as a mouse with his name on it.
@@ -44,7 +44,7 @@ his flower. In Settings he is a cat, a dot with a face, or only a dot that stays
 
 Then press **Space**, or the button it stands on, for whatever comes next. noguess goes from
 one thing to the next: each guess, each question, your answers worked in, a web search, what
-it found, and one thing to try out. The card shows one at a time.
+it found, whether it can be copied, and one thing to try out. The card shows one at a time.
 
 - **1**, **2** and **3** pick an answer, and Enter calls a guess right.
 - **I don't know** is an answer too: the AI takes the likeliest one as a guess and looks for
@@ -54,8 +54,8 @@ it found, and one thing to try out. The card shows one at a time.
 - Escape closes what is open, and it stays closed until you press Space again.
 
 Turn on **Auto** and the AI goes on by itself, and waits where only you can answer. It asks
-twice and searches twice at most, shows you one thing to try but begins none, and never hands
-over to nomiss by itself. On an older version it waits until you go on from there. **Stop** ends
+twice, searches twice and copies the idea once at most, shows you one thing to try but begins none,
+and never hands over to nomiss by itself. On an older version it waits until you go on from there. **Stop** ends
 what it is doing and turns Auto off.
 
 You can also go your own way, in any order and as often as you like. What you can do hangs on
@@ -80,15 +80,22 @@ window it is under the three dots of the bar.
   said, and what it leaves out comes first under **Web**, what speaks against the idea
   before the rest. **Search again** looks anew once the idea has changed, and **Google Trends**
   opens with what people type in when they have the problem.
+- **Copycat.** Somebody copies your idea in one night, with one prompt to an AI. You see what they
+  type and what they have in the morning, and then what they lack: at most two things that take
+  years, trust, a permit, a place or data nobody else has. Each is a guess of what is hard to copy.
+  Press one to read how long it takes and the first small thing to do for it, and to say whether it
+  is right. That a copy lacks nothing is an answer too. **Make it harder to copy** shows three other
+  ways for that part alone, and the moon shows you the night again.
 - **Numbers.** Your idea as a sum, such as how many homes there are, how many of them join and
   what each pays, less what it costs. The AI says which numbers belong in it, the page works out
-  what they come to, from the least to the most. Press a number to pull either end of it or to
-  write it, and what is left goes along. The green mark shows from where on it is worth it, and
-  **Matters most** stands at the number that changes the most. **Look them up** searches the web
-  for those that are guesses. Below the sum stand what is paid once **to start**, in how many
-  months that is earned back, and **the market** in three numbers: how many people have the problem,
-  how many of them it fits, and how many would be there after a year. When your idea has changed it
-  can be counted again, and what you set yourself stays as you set it.
+  what they come to and says it in one sentence, such as "Something is left 7 of 10 times". The seeds
+  under it are fifty ways it can go, one as likely as the other, and each lies where that way ends. Press a
+  number to pull either end of it or to write it, and the seeds and the sentence go along. The green
+  mark shows from where on it is worth it, and **Matters most** stands at the number that changes the
+  most. **To start** is what is paid once, and in how many months that is earned back. **The market**
+  is how many people have the problem, how many of them it fits, and how many would be there after a
+  year. **Look them up** searches the web for the numbers that are guesses. When your idea has
+  changed it can be counted again, and what you set yourself stays as you set it.
 - **Try it.** Some guesses no search settles. This gives you the smallest thing to do out there
   for the one your idea hangs on most: what to do, the words to go there with, and who to ask.
   What would show it is right, and what wrong, is set before you begin, and yours to change.
@@ -142,8 +149,10 @@ counts, and so does each part of the idea that nothing is said about yet:
 | A web page says it, someone else does, or it came out of what you tried | 1 |
 | It is no guess, and speaks against the idea | −1 |
 
-What that comes to, of as many as there are, is the number. Press it to see it counted. Your own
-word alone gets an idea to 50% at most: for the rest you have to look, ask or try.
+What that comes to, of as many as there are, is the number. It says how sure the idea is, not how
+good. Press it and it lies on scales, what is for the idea on one side and what is against it on the
+other: press a side to read its lines. Your own word alone gets an idea to 50% at most: for the rest
+you have to look, ask or try.
 
 ## Versions
 
@@ -163,8 +172,9 @@ since any other version, and how many tokens Claude used for it.
 Press **Share**, then **Copy link**, and send it. Whoever opens it signs with a name and
 sees the version you are at with its guesses, what was found and what is still open. They
 can call a guess right, say what is true instead, or tell you what they think of all of it.
-They do not see what you wrote word for word, its numbers, its brief, how much of it is proven, what
-you are trying, the other versions, your other ideas or what somebody else said.
+They do not see what you wrote word for word, its numbers, its brief, the night somebody copied it,
+how much of it is proven, what you are trying, the other versions, your other ideas or what somebody
+else said.
 
 What they say waits under your idea, with their name on it, until you press **Work them
 in** or **Let them go**.
@@ -229,6 +239,7 @@ is known of it. Measured with 0.1.2 on two short ideas, the tokens as the averag
 | **Directions** | 1,700 | 860 | 5 to 10 s |
 | **Web** | 232,000 | 17,000 | 54 s |
 | What the web said worked in | 3,500 | 1,700 | 11 to 14 s |
+| **Copycat** | 1,700 | 550 | 5 to 7 s |
 | **Numbers** | 2,500 | 1,400 | 4 to 17 s |
 | **Look them up** | 75,000 | 5,600 | 17 to 24 s |
 | **Try it** | 1,800 | 1,200 | 8 to 12 s |

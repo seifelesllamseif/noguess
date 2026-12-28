@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, ChevronLeft, ChevronRight } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { PARTS, fills, research, type Idea, type Version } from "@/idea"
 import { Field, Rolling, Seconds } from "@/ask"
 import { Brief } from "@/brief"
+import { Copycat } from "@/copycat"
 import { Flower, Petal } from "@/flower"
 import { CircleHelp, Globe, RefreshCw } from "@/icons"
 import { mascot } from "@/mascot"
 import { follows, pops } from "@/motion"
-import { ALL, FOUND, PLAN, SUM, TRY, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
+import { ALL, COPY, FOUND, PLAN, SUM, TRY, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
 import { Sum } from "@/numbers"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
@@ -31,6 +32,8 @@ export const Head = ({ sign, name, children }: { sign: React.ReactNode; name: Re
 
 export function Step({ idea, v, step, job }: { idea: Idea; v: Version; step: string; job: Job | null }) {
   useNow()
+  // The night goes over into its morning.
+  if (step === COPY || step === WORK && job?.what === "copy") return <Copycat idea={idea} v={v} job={step === WORK ? job : null} />
   if (step === WORK) return job && <Working job={job} />
   if (step === FOUND) return <Found idea={idea} v={v} />
   if (step === TRY) return <Trying idea={idea} />
@@ -142,7 +145,7 @@ function Found({ idea, v }: { idea: Idea; v: Version }) {
 /** What the AI is at, for as long as nobody is at something else. */
 const Working = ({ job }: { job: Job }) => (
   <div role="group" aria-label={doing(job.what)}>
-    <Head sign={<Flower fills={[0, 0, 0, 0, 0, 0]} working />} name={<span role="status" className="shimmer text-sm">{doing(job.what)}</span>}><Seconds since={job.since} /></Head>
+    <Head sign={<Flower working />} name={<span role="status" className="shimmer text-sm">{doing(job.what)}</span>}><Seconds since={job.since} /></Head>
     <div ref={follows} className={cn("goes-on mt-3 h-72 overflow-y-auto overscroll-contain pb-2")}><Steps what={job.what} /></div>
   </div>
 )

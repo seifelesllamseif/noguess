@@ -48,14 +48,18 @@ call it right, put it right, or leave it one. "I don't know" is an answer too.
 flower, and is counted from its lines: a guess counts nothing, your own word half, and a web page,
 someone else or a real try all of it. What speaks against the idea takes as much away.
 
+**Can it be copied overnight?** An AI builds an app in a night, so noguess plays that night through:
+somebody takes your idea to one, with a single prompt. What they still lack in the morning is what
+is hard to copy about it, or nothing, and then you know that too.
+
 **There are ways to find out.** noguess makes a sum of the idea, from what it costs to start to how
 many people there are, and you pull its numbers to see which of them it hangs on. And it finds the
 smallest thing to try out there, with what would show you are wrong written down before you begin.
 
 **The flower shows how much is known.** Its six petals are the problem, who it is for, what it
-is, what they use today, why they would switch and what must be true: an outline while they
-are guesses, full once they are known. Nod, the cat under it, shows what the AI is doing, and does
-not mind being poked.
+is, what they use today, why they would switch and what must be true, and its stem is what is hard
+to copy: an outline while they are guesses, full once they are known. Nod, the cat under it, shows
+what the AI is doing, and does not mind being poked.
 
 | noguess is | noguess is not |
 |---|---|

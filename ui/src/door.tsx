@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { Face, person } from "@/avatar"
 import { Bloom, breathing } from "@/bloom"
 import { Go } from "@/go"

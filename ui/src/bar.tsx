@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { fitAll, goHere, useHere, useZoom, viewport, zoomAt } from "@/canvas"
 import { Target } from "@/icons"
 import { Button } from "@/parts/button"

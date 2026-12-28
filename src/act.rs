@@ -1,7 +1,7 @@
 //! Everything that happens to an idea, as the page asks for it.
 use crate::handover::{beside, hand, spot};
 use crate::helpers::{self, list, push, text};
-use crate::idea::{self, STATES, add, agree, brief, briefed, confirm, each_mut, finds, grow, numbers, research, version, version_mut};
+use crate::idea::{self, STATES, add, agree, brief, briefed, confirm, copied, each_mut, finds, grow, numbers, research, version, version_mut};
 use crate::local::{choose, install, nomiss, place, short};
 use crate::run::{On, Seen};
 use crate::think::{self, Made};
@@ -23,7 +23,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
     let on = On { gone, seen: Some(&seen), spent: &spent };
     // It goes with the version it was for. Where Claude Code counts none there is none.
     let paid = |v: &mut Value| { let all = v["tokens"].as_u64().unwrap_or(0) + spent.get(); if all > 0 { v["tokens"] = all.into() } };
-    let (idea, n) = (store::get(id)?, body["v"].as_i64().unwrap_or(0));
+    let (idea, n, since) = (store::get(id)?, body["v"].as_i64().unwrap_or(0), helpers::now());
     let (v, words) = (version(&idea, n)?, |key: &str| text(&body[key]));
     let (found, open) = (research(&idea, v), list(&idea["open"]));
     // What they answered goes along with whatever makes a new version: it would stay behind with this one.
@@ -42,6 +42,8 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         let spoke = !said.is_empty() && !["use", "hear"].contains(&words("do"));
         let Made { name, lang, mut it } = think::fold(from, &news.join("\n"), said, found, spoke, &on)?;
         if !title.is_empty() { it["title"] = title.into() }
+        // It knows what was there by then: a night that was over later is none of its own (copied in ui/src/idea.ts).
+        it["at"] = since.as_str().into();
         paid(&mut it);
         // Its lines do not tell: all that was found may be left out, or be a guess.
         if words("do") == "use" { it["used"] = true.into() }
@@ -53,19 +55,24 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         })
     };
     let nothing: &dyn Fn(&mut Value) = &|_| {};
+    // What it made of a version stands there, made with the idea as it is by then.
+    let puts = |key: &str, made: &dyn Fn(&mut Value) -> Result<Value, String>| change(id, |idea| {
+        let made = made(idea)?;
+        let v = version_mut(idea, n)?;
+        v[key] = made;
+        paid(v);
+        Ok(())
+    });
     // A page that was left open may mean another try than the one there is now.
     let is_it = |idea: &Value| if body["it"].is_string() && idea["try"]["at"] == body["it"] { Ok(()) } else { Err("That try is gone".to_string()) };
     let leave = |idea: &mut Value| if let Some(idea) = idea.as_object_mut() { idea.shift_remove("try"); };
     match words("do") {
         "read" => {
             let Made { name, lang, it } = think::read(v, found, &on)?;
-            change(id, |idea| {
-                let v = version_mut(idea, n)?;
-                v["sheet"] = it;
-                paid(v);
-                if !name.is_empty() { idea["name"] = name.into() }
-                if let Some(lang) = lang { idea["lang"] = lang.into() }
-                Ok(())
+            puts("sheet", &|idea| {
+                if !name.is_empty() { idea["name"] = name.as_str().into() }
+                if let Some(lang) = &lang { idea["lang"] = lang.as_str().into() }
+                Ok(it.clone())
             })
         }
         "say" => {
@@ -78,7 +85,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
             let had = list(&v["questions"]);
             let mut all: Vec<_> = had.iter().filter(|q| list(&body["keep"]).contains(&q["q"])).cloned().collect();
             for one in think::questions(v, found, &[open, had].concat(), &on)? { if !all.iter().any(|q| q["q"] == one["q"]) { all.push(one) } }
-            change(id, |idea| { let v = version_mut(idea, n)?; v["questions"] = all.into(); paid(v); Ok(()) })
+            puts("questions", &|_| Ok(all.clone().into()))
         }
         "answer" => {
             if given.is_empty() { return Err("Answer at least one first".into()) }
@@ -114,7 +121,7 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }),
         "turn" => {
             let ways = think::directions(v, found, words("part"), &on)?;
-            change(id, |idea| { let v = version_mut(idea, n)?; v["directions"] = ways; paid(v); Ok(()) })
+            puts("directions", &|_| Ok(ways.clone()))
         }
         "take" => {
             let way = body["n"].as_u64().and_then(|n| list(&v["directions"]).get(n as usize)).filter(|way| way["title"] == body["title"]).ok_or("That direction is gone")?;
@@ -123,17 +130,13 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }
         "look" => {
             let seen = think::look(v, open, &on)?;
-            change(id, |idea| {
+            puts("research", &|idea| {
                 if let Some(all) = idea["open"].as_array_mut() {
                     all.retain(|o| !finds(&seen).any(|(_, f)| f["q"] == o["q"]));
                     // What it did not find is looked up again when they search again, and is no reason to do so.
                     for o in all { if o["how"] == "look up" && open.contains(o) { o["looked"] = true.into() } }
                 }
-                let all = add(research(idea, version(idea, n)?), seen);
-                let v = version_mut(idea, n)?;
-                v["research"] = all;
-                paid(v);
-                Ok(())
+                Ok(add(research(idea, version(idea, n)?), seen.clone()))
             })
         }
         "use" => {
@@ -174,26 +177,16 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         "count" => {
             let raw = think::count(v, found, numbers(&idea, v), &on)?;
             // What they set stays, meanwhile too.
-            change(id, |idea| {
-                let v = version(idea, n)?;
-                let sum = idea::count(&raw, v, found, numbers(idea, v))?;
-                let v = version_mut(idea, n)?;
-                v["numbers"] = sum;
-                paid(v);
-                Ok(())
-            })
+            puts("numbers", &|idea| { let v = version(idea, n)?; idea::count(&raw, v, found, numbers(idea, v)) })
         }
         "dig" => {
             let seen = think::dig(v, numbers(&idea, v).ok_or("Nothing is counted yet")?, &on)?;
             if seen.is_empty() { return Err("No page says anything of them".into()) }
-            change(id, |idea| {
+            puts("numbers", &|idea| {
                 let mut sum = numbers(idea, version(idea, n)?).cloned().ok_or("Nothing is counted yet")?;
                 // What they said of one meanwhile stays, and so does a page that shows it.
                 for f in &seen { for one in each_mut(&mut sum).filter(|one| one["name"] == f["q"] && one["basis"] == "guess" && one["quote"].is_null()) { idea::show(one, f) } }
-                let v = version_mut(idea, n)?;
-                v["numbers"] = sum;
-                paid(v);
-                Ok(())
+                Ok(sum)
             })
         }
         "number" => change(id, |idea| {
@@ -202,13 +195,11 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         }),
         "brief" => {
             let raw = think::brief(v, found, numbers(&idea, v), brief(&idea, v), &on)?;
-            change(id, |idea| {
-                let made = briefed(&raw, brief(idea, version(idea, n)?))?;
-                let v = version_mut(idea, n)?;
-                v["brief"] = made;
-                paid(v);
-                Ok(())
-            })
+            puts("brief", &|idea| briefed(&raw, brief(idea, version(idea, n)?)))
+        }
+        "copy" => {
+            let raw = think::copy(v, found, &on)?;
+            puts("copy", &|idea| copied(version_mut(idea, n)?, &raw))
         }
         "line" => change(id, |idea| {
             let all = brief(idea, version(idea, n)?).to_vec();

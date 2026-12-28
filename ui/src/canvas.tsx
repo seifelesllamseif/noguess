@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import type { Box } from "@/place.ts"
 import { usePrefs } from "@/prefs"
 

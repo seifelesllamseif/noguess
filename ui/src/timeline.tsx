@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { PARTS } from "@/idea"
 import { Rolling, Seconds } from "@/ask"
 import { Flower } from "@/flower"
@@ -23,12 +23,13 @@ interface Step {
 }
 
 /** The petal of the part it is at. */
-const Marking = () => { const part = usePart(); return <Flower fills={[1, 1, 1, 1, 1, 1]} lit={part && [Object.keys(PARTS).indexOf(part)]} /> }
+const Marking = () => { const part = usePart(); return <Flower fills={[1, 1, 1, 1, 1, 1, 1]} lit={part && [Object.keys(PARTS).indexOf(part)]} /> }
 
 function steps(what: Work, { searched, at, text, names }: ReturnType<typeof useLive>): Step[] {
   const think = { key: "think", sign: <Thinking /> }, write = { key: "write", sign: <Writing /> }
   if (what === "look" || what === "dig" || what === "places") return [{ ...think, says: "Thinking of what to look for" }, ...searched.map((search, i) => ({ key: `search ${i}`, says: search.words, search, hangs: true })), ...(at ? [{ ...write, says: "Writing down what they say" }] : [])]
   if (what === "count" || what === "try" || what === "brief") return [{ ...think, says: "Thinking it through" }, ...(at ? [{ ...write, says: "Writing it down" }] : [])]
+  if (what === "copy") return [{ ...think, says: "Thinking it through" }, ...(at ? [{ ...write, says: at === "prompt" ? "Typing your idea in" : at === "morning" ? "Having it built" : "Looking for what it lacks" }] : [])]
   const marks = at === "points" || at === "gone" || at === "next"
   return [
     { ...think, says: "Thinking it through" },
@@ -101,7 +102,7 @@ export function Stream({ text }: { text: string }) {
 /** On the toolbar, on one line: that something is being done whose place is not on the map or not in view, for a person who is at something else. Pressed, the card shows it. */
 export function Strip({ job, elsewhere }: { job: Job; elsewhere: boolean }) {
   const says = `${doing(job.what)}${elsewhere ? `, for ${job.idea.name}` : ""}`, step = useStep(job.what), pages = useLive().searched.reduce((n, s) => n + (s.pages?.length ?? 0), 0)
-  const line = <><Flower fills={[0, 0, 0, 0, 0, 0]} working /><span className="shimmer min-w-0 truncate">{says}</span>{pages > 0 && <span className="flex text-xs leading-5 text-muted-foreground max-sm:hidden"><Rolling n={pages} />&nbsp;{pages === 1 ? "page" : "pages"}</span>}<Seconds since={job.since} /></>, ROW = "flex min-h-9 w-full items-center gap-2.5 px-3 py-1.5 text-start text-sm"
+  const line = <><Flower working /><span className="shimmer min-w-0 truncate">{says}</span>{pages > 0 && <span className="flex text-xs leading-5 text-muted-foreground max-sm:hidden"><Rolling n={pages} />&nbsp;{pages === 1 ? "page" : "pages"}</span>}<Seconds since={job.since} /></>, ROW = "flex min-h-9 w-full items-center gap-2.5 px-3 py-1.5 text-start text-sm"
   return (
     <div ref={smooth} className="card-in mb-2 w-max max-w-(--room) self-center overflow-clip rounded-xl border bg-popover shadow-md">
       <span role="status" className="sr-only">{says}{!elsewhere && `: ${step}`}</span>

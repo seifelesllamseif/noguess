@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronDown, LoaderCircle } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { fills, type Idea, type Spot, type Version } from "@/idea"
 import { Typed, Wrong } from "@/ask"
 import { FirstPage, Making } from "@/export"
@@ -27,13 +27,13 @@ export function Build({ onPdf }: { onPdf: () => void }) {
 
 const Turning = () => <LoaderCircle className="animate-spin motion-reduce:animate-none" />
 
-/** The map it becomes: its six parts are the first steps there, and the way goes on from them. */
+/** The map it becomes: its parts are the first steps there, and the way goes on from them. */
 const ToMap = ({ known, busy }: { known: (number | null)[]; busy: boolean }) => (
   <svg viewBox="0 0 300 136" preserveAspectRatio="xMinYMid slice" fill="none" className="tomap size-full" data-busy={busy || undefined}>{[known, [null, null, null, null, null], [null, null, null, null, null, null]].map((steps, col) => (
     <g key={col} transform={`translate(${16 + col * 122} 14)`}>
       {col > 0 && <path d="M-24 17h15m-4-3.5 4 3.5-4 3.5" />}
       <rect className="whole" width="34" height="3" rx="1.5" /><rect className="done" width={col ? 0 : (34 * known.reduce<number>((sum, f) => sum + (f ?? 0), 0)) / known.length} height="3" rx="1.5" />
-      {steps.map((fill, i) => <g key={i} className="stop" style={{ "--i": col * 5 + i } as React.CSSProperties}><rect x="0.5" y={9.5 + i * 19} width="90" height="15" rx="4" /><circle cx="9.5" cy={17 + i * 19} r="3" data-fill={fill ? "" : undefined} /><path className="line" d={`M18 ${17 + i * 19}h${[44, 30, 52, 37, 26, 46][(i + col * 2) % 6]}`} /></g>)}
+      {steps.map((fill, i) => <g key={i} className="stop" style={{ "--i": col * 5 + i } as React.CSSProperties}><rect x="0.5" y={9.5 + i * 16.5} width="90" height="13" rx="4" /><circle cx="9.5" cy={16 + i * 16.5} r="3" data-fill={fill ? "" : undefined} /><path className="line" d={`M18 ${16 + i * 16.5}h${[44, 30, 52, 37, 26, 46][(i + col * 2) % 6]}`} /></g>)}
     </g>
   ))}</svg>
 )

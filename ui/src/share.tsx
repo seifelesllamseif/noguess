@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { Person } from "@/idea"
 import { Check, ChevronDown } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { Bloom, breathing } from "@/bloom"

@@ -10,7 +10,7 @@ import { NAME } from "@/mascot"
 import { Cat, Dot, Plain } from "@/nod"
 import { play } from "@/sound"
 import { Tip } from "@/tip"
-import { cn } from "cn"
+import { cn } from "@/cn"
 
 /** The map as it looks in a theme. */
 function Mini({ dark }: { dark?: boolean }) {

@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "@/cn"
 import type { State } from "@/idea"
 import { still } from "@/motion"
 import { usePrefs } from "@/prefs"

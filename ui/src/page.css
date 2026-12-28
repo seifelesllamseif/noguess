@@ -1,7 +1,7 @@
 @import "tailwindcss" source(".");
 @import "tw-animate-css";
 
-/* Latin letters only. Those it lacks are the system's own, as in Arabic. */
+/* Latin letters, kerning and even digits, nothing else (pyftsubset --layout-features=kern,tnum). What it lacks is the system's own, as in Arabic. */
 @font-face { font-family: Inter; src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: block; }
 
 /* What the components in parts/ say of themselves, as shadcn's own sheet names it. */
@@ -104,9 +104,9 @@
 
 /* Glass, on unless Settings says otherwise: what stands over the canvas lets it through, blurred, lit along its top edge and rim. */
 [data-glass] { --glass-rim: rgb(255 255 255 / 0.75); --glass-edge: rgb(0 0 0 / 0.06); --glass-sheen: rgb(255 255 255 / 0.5); --glass-shade: rgb(0 0 0 / 0.12); --glass-fill: rgb(0 0 0 / 0.05); }
-/* What shows through makes light glass a little darker, so grey text is a little darker too, to keep AA. */
+/* What shows through makes light glass a little darker and dark glass a little lighter, so grey text goes along, to keep AA. */
 [data-glass]:not(.dark) { --muted-foreground: oklch(0.5 0 0); }
-[data-glass].dark { --glass-rim: rgb(255 255 255 / 0.22); --glass-edge: rgb(255 255 255 / 0.08); --glass-sheen: rgb(255 255 255 / 0.07); --glass-shade: rgb(0 0 0 / 0.5); --glass-fill: rgb(255 255 255 / 0.07); }
+[data-glass].dark { --muted-foreground: oklch(0.74 0 0); --glass-rim: rgb(255 255 255 / 0.22); --glass-edge: rgb(255 255 255 / 0.08); --glass-sheen: rgb(255 255 255 / 0.07); --glass-shade: rgb(0 0 0 / 0.5); --glass-fill: rgb(255 255 255 / 0.07); }
 [data-glass] :is(aside, header, section, #above > *, .behind, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover) {
   background-color: color-mix(in oklab, var(--card) var(--here, var(--solid)), transparent);
   background-image: linear-gradient(160deg, var(--glass-sheen), transparent 38%, transparent 70%, color-mix(in oklab, var(--glass-sheen) 50%, transparent));
@@ -142,6 +142,7 @@
 /* A document as it is printed, and its first page as the export dialog shows it. nomiss's own, for an idea in place of a map. */
 #paper { display: none; }
 .paper {
+  --muted-foreground: #737373; --destructive: #b91c1c;
   color: #171717; font-size: 9.5pt; line-height: 1.5; orphans: 3; widows: 3; print-color-adjust: exact; -webkit-print-color-adjust: exact; overflow-wrap: anywhere;
   & *, & ::before { animation: none !important; transition: none !important; }
   /* A line in each language it speaks, beside each other. */
@@ -190,13 +191,22 @@
   & .points > li > div { display: flex; gap: 6pt; padding-inline-start: 18pt; }
   & .points > li + li { margin-top: 5pt; }
   & .points .flower { width: 8.5pt; height: 8.5pt; margin-top: 2.5pt; }
+  /* What the numbers say, with its picture, beside the lines it hangs on. */
+  & .count { display: grid; grid-template-columns: minmax(0, 1fr) 74mm; gap: 11mm; padding: 14pt 0; border-bottom: 0.75pt solid #e5e5e5; break-inside: avoid; }
+  & .count:last-child { border: 0; }
+  & .count .known { padding: 0 0 9pt; border: 0; }
+  & .count .known:first-child > .head { padding-top: 0; }
+  & .count h3 { flex-wrap: wrap; row-gap: 2pt; }
+  & .count .points > li > div { padding: 0; }
+  & .which { width: 7pt; margin-top: 3.5pt; }
+  & figure { margin-top: 12pt; }
+  & .quiet { color: #737373; }
   & .asks { margin-top: 10pt; }
   & .asks > li { padding: 6pt 0; border-top: 0.75pt solid #e5e5e5; break-inside: avoid; }
   & .part { margin-top: 10pt; padding-top: 8pt; border-top: 0.75pt solid #e5e5e5; break-inside: avoid; }
   & .part > div { display: grid; grid-template-columns: 32mm minmax(0, 1fr); gap: 5mm; }
   & .part[data-more] { margin-top: 5pt; padding-top: 0; border: 0; }
   & .part p + p { margin-top: 2pt; }
-  & .part .quiet { color: #737373; }
   & .diff { white-space: pre-wrap; margin-top: 16pt; font-size: 11.5pt; line-height: 1.65; }
   & .add { background: #dcfce7; }
   & .del { background: #fee2e2; color: #b91c1c; text-decoration: line-through; }
@@ -207,6 +217,8 @@
   &.two .cover h1 { font-size: 26pt; }
   &.two h2 { flex-wrap: wrap; row-gap: 3pt; font-size: 15pt; }
   &.two .cover ol { columns: 1; }
+  &.two .count { grid-template-columns: minmax(0, 1fr); gap: 14pt; }
+  &.two .count > .row { order: -1; }
   &.two .part > div { display: block; }
   &.two .part h4 { margin-bottom: 2pt; }
 }
@@ -247,7 +259,7 @@
 .leaving, .leaving * { animation: none !important; }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .tomap *, .option, .tool, .fanned i, .petal-pick .flower, .sure > .flower, .flaps > i, .knob, .verdict .other, .auto > *, .auto path, .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > *, .slip { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
+@media (prefers-reduced-motion: reduce) { .tomap *, .option, .tool, .fanned i, .petal-pick .flower, .sure > .flower, .flaps > i, .knob, .verdict .other, .auto > *, .auto path, .card-in, .shimmer, .runs, .draws, .string, .band, .way, .turn, .flower *, .step, .step::before, .branch > *, .signs *, .chip, .word, .bone::after, .lands, .opens, .opens > *, .seeds > *, .middle *, .scales, .scales *, .copycat *, .night::before { animation: none !important; } .turn { rotate: none !important; } .road { transition: none !important; } .leaf, .leaf > *, .node, .turn, .bloom, .world, .canvas, .tie rect, .signs * { transition: none !important; } .signs > * { scale: none !important; filter: none !important; transition: opacity 0.2s !important; } .signs > ::after, .branch > :last-child { display: none; } .fresh { background-size: 100% 100% !important; animation-name: none, clears !important; } .shimmer { color: var(--muted-foreground); background: none; } }
 
 /* What the AI does, step by step on one rail (timeline.tsx), and a line that is edited where it stands (version.tsx). After Pin UI (THIRD-PARTY.md). */
 .step { position: relative; animation: rises 0.24s var(--ease-soft) both; }
@@ -530,24 +542,41 @@ button:has(> .rays) { position: relative; }
 .petal-pick:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .petal-pick[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
 
-/* The numbers of an idea (numbers.tsx), on a slip that comes out of its printer line by line. */
-.printer { position: relative; overflow: clip; margin-inline: -0.5rem; padding: 0.25rem 0.5rem 0; font-size: 13px; line-height: 1.25rem; }
-.printer::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 0.375rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 80%, var(--card)); }
-.slip { display: grid; gap: 0.625rem; padding: 0.875rem 0.375rem 1rem; background: var(--muted); mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 0.625rem 100%; animation: prints 0.8s steps(14) both; }
-@keyframes prints { from { translate: 0 -100%; } }
-.slip > .total { padding-top: 0.5rem; border-top: 1.5px dashed color-mix(in oklab, var(--foreground) 25%, transparent); }
-/* From how much to how much: two ends on one road. Where they meet it is one number. */
-.ends { position: relative; height: 1.5rem; --knob: 1.125rem; --road: calc(100% - var(--knob)); }
+/* What a part of the numbers says stays on one line, on a phone too. */
+.numbers { container-type: inline-size; }
+.plain { font-size: min(1.3125rem, 5.9cqi); line-height: 1.35; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+/* They lie in one place, so that nothing jumps: the one that was open fades, and then the next one comes. */
+.panes { display: grid; }
+.panes > * { grid-area: 1 / 1; min-width: 0; transition: opacity 0.2s 0.1s; }
+.panes > [inert] { opacity: 0; visibility: hidden; transition: opacity 0.1s, visibility 0s 0.1s; }
+/* The same as seeds (seeds.tsx). They fall into their places as their part opens, and roll to others while a number is pulled. */
+.seeds { display: block; overflow: visible; }
+figure > .seeds { width: 100%; }
+.seeds > circle { fill: currentColor; transition: transform 0.4s var(--ease-spring); animation: drops 0.45s linear(0, 0.06, 0.25, 0.56, 1 50%, 0.93, 0.91, 0.93, 1) calc(var(--i) * 9ms) backwards; }
+.seeds > .not { fill: none; stroke: var(--destructive); stroke-width: 0.14; }
+.seeds > path { fill: none; stroke: color-mix(in oklab, currentColor 30%, transparent); stroke-width: 0.11; stroke-linecap: round; stroke-linejoin: round; }
+.seeds > :is(.all, .near, .yours) { animation: sprouts 0.5s var(--ease-soft) calc(var(--i) * 9ms) backwards; }
+.seeds > .all { opacity: 0.17; }
+.seeds > .near { opacity: 0.5; }
+.which { flex: none; align-self: flex-start; width: 0.625rem; margin-top: 0.3125rem; }
+[inert] > * .seeds > *, .which > * { animation: none; }
+@keyframes drops { from { translate: 0 var(--fall, -5px); opacity: 0; } }
+@keyframes sprouts { from { scale: 0; } }
+figure { container-type: inline-size; }
+figcaption { margin-top: 0.25rem; font-size: min(0.75rem, 4.3cqi); line-height: 1rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* From how much to how much: two beads on one rod. Where they meet it is one number. */
+.ends { position: relative; height: 1.5rem; --knob: 0.875rem; --road: calc(100% - var(--knob)); }
+@media (pointer: coarse) { .ends { --knob: 1.125rem; } }
 .ends::before, .ends > i { content: ""; position: absolute; top: calc(50% - 0.125rem); height: 0.25rem; border-radius: 999px; pointer-events: none; }
-.ends::before { inset-inline: 0; background: color-mix(in oklab, var(--foreground) 14%, transparent); }
+.ends::before { inset-inline: 0; top: calc(50% - 0.0625rem); height: 0.125rem; background: color-mix(in oklab, var(--foreground) 18%, transparent); }
 .ends > i:first-child { left: calc(var(--a) * var(--road) + var(--knob) / 2); width: calc((var(--b) - var(--a)) * var(--road)); background: var(--foreground); }
-.ends > .pays { top: 0.0625rem; left: calc(var(--at) * var(--road) + var(--knob) / 2 - 1px); width: 2px; height: 1.375rem; background: var(--success); transition: left 0.2s var(--ease-spring); }
+.ends > .mark { top: 0.0625rem; left: calc(var(--at) * var(--road) + var(--knob) / 2 - 1px); width: 2px; height: 1.375rem; background: var(--success); transition: left 0.2s var(--ease-spring); }
 .ends > input { position: absolute; inset: 0; width: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; outline: none; pointer-events: none; }
 /* On a phone its card lies on a map that goes along with a finger: not from here. */
-.ends > input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: var(--knob); height: var(--knob); border: 0.25rem solid var(--foreground); border-radius: 999px; background: var(--card); pointer-events: auto; cursor: grab; touch-action: none; transition: background-color 0.2s, box-shadow 0.2s, scale 0.35s var(--ease-swing); }
-.ends > input::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: 0.25rem solid var(--foreground); border-radius: 999px; background: var(--card); pointer-events: auto; cursor: grab; touch-action: none; }
-.ends[data-one] > input::-webkit-slider-thumb { background: var(--foreground); }
-.ends[data-one] > input::-moz-range-thumb { background: var(--foreground); }
+.ends > input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: var(--knob); height: 1.125rem; border: 0.1875rem solid var(--foreground); border-radius: 0.3125rem; background: var(--card); pointer-events: auto; cursor: grab; touch-action: none; transition: background-color 0.2s, box-shadow 0.2s, scale 0.35s var(--ease-swing); }
+.ends > input::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: 1.125rem; border: 0.1875rem solid var(--foreground); border-radius: 0.3125rem; background: var(--card); pointer-events: auto; cursor: grab; touch-action: none; }
+.ends[data-known] > input::-webkit-slider-thumb { background: var(--foreground); }
+.ends[data-known] > input::-moz-range-thumb { background: var(--foreground); }
 .ends > input:active::-webkit-slider-thumb { cursor: grabbing; scale: 1.2; }
 .ends > input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .ends > input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
@@ -558,13 +587,97 @@ button:has(> .rays) { position: relative; }
 /* Each day that is over took one along. */
 .strips > [data-gone] { visibility: hidden; }
 
-/* How much of an idea is proven (proven.tsx), where the petals of its flower begin. */
-.middle { position: absolute; left: 50%; top: 35.4%; translate: -50% -50%; display: grid; place-content: center; width: 19%; aspect-ratio: 1; container-type: inline-size; border-radius: 50%; text-align: center; outline: none; pointer-events: auto; transition: background-color 0.2s, box-shadow 0.2s, color 0.2s; }
-.middle > b { position: relative; display: flex; justify-content: center; font-size: min(15px, 36cqw); line-height: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.middle > span { color: var(--muted-foreground); font-size: 11px; line-height: 0.75rem; }
-.middle:hover, .middle[aria-pressed="true"] { background: var(--muted); }
+/* How much of an idea is proven (proven.tsx), where the petals of its flower begin: a number, and the seeds it is made of. They come out of it near a hand, and once by themselves when it is a new one. */
+.middle { position: absolute; left: 50%; top: 35.4%; translate: -50% -50%; display: grid; place-content: center; width: 19%; aspect-ratio: 1; container-type: inline-size; border-radius: 50%; text-align: center; outline: none; pointer-events: auto; transition: box-shadow 0.2s, color 0.2s; }
+.middle > b { position: relative; display: flex; justify-content: center; font-size: min(17px, 37cqw); line-height: 1.1; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.middle > span { color: var(--muted-foreground); font-size: min(11px, 23cqw); line-height: 1.1; }
 .flower[data-picked] ~ .middle { color: var(--muted-foreground); }
 .middle:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.middle > svg { position: absolute; inset: 9%; overflow: visible; fill: currentColor; }
+.middle > svg > circle { fill: var(--card); }
+.middle > svg > * { scale: 0; transition: scale 0.35s var(--ease-spring), translate 0.45s var(--ease-swing) calc(var(--i, 0) * 6ms); animation: ripens 2.4s var(--ease-soft) calc(0.9s + var(--i, 0) * 12ms); }
+.middle:is(:hover, :focus-visible, [aria-pressed="true"]) > svg > * { scale: 1; translate: var(--x, 0) var(--y, 0); }
+@keyframes ripens { 0%, 100% { scale: 0; translate: 0 0; } 20%, 80% { scale: 1; translate: var(--x, 0) var(--y, 0); } }
+
+/* What is for it and what is against it, on scales that swing to where they stand. A hand on one side pushes it down a little. */
+@property --tilt { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --push { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+.lines { overflow: visible; fill: currentColor; }
+.lines :is(.said, .guess, .none, .against, .string, .stand) { fill: none; stroke: currentColor; }
+.lines :is(.said, .guess, .none, .against) { stroke-width: 0.26; }
+.lines .none { stroke-dasharray: 0.3 0.265; opacity: 0.7; }
+.lines .against { stroke: var(--destructive); }
+.lines .string { stroke-width: 1.2; opacity: 0.35; }
+.lines .stand { stroke-width: 3.5; stroke-linecap: round; }
+.lines .hinge { fill: var(--card); stroke: currentColor; stroke-width: 3; }
+.scales { position: relative; transition: --tilt 1.1s var(--ease-swing), --push 0.5s var(--ease-swing); animation: swings 1.3s var(--ease-swing) 0.35s backwards; }
+.scales > svg { display: block; width: 100%; --is: calc(var(--tilt) + var(--push)); }
+.scales .beam { transform-origin: 195px 14px; rotate: calc(-1 * var(--is)); }
+.scales .pan { translate: calc(195px + var(--at) * 118px * cos(var(--is))) calc(14px - var(--at) * 118px * sin(var(--is))); }
+.scales .pan > g { animation: drops 0.45s linear(0, 0.06, 0.25, 0.56, 1 50%, 0.93, 0.91, 0.93, 1) calc(0.1s + var(--i) * 22ms) backwards; --fall: -70px; }
+.scales text { text-anchor: middle; font-size: 15px; font-weight: 600; fill: var(--card); }
+.scales text:last-child { font-weight: 400; fill: var(--muted-foreground); transition: fill 0.2s; }
+.scales > button { position: absolute; inset: 0 50% 0 0; border-radius: 0.75rem; outline: none; }
+.scales > [data-pan="against"] { inset: 0 0 0 50%; }
+.scales > button:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.scales:has(> [data-pan="for"]:enabled:hover) { --push: 2.5deg; }
+.scales:has(> [data-pan="against"]:enabled:hover) { --push: -2.5deg; }
+.scales:is([data-open="for"], :has(> [data-pan="for"]:enabled:hover)) .pan:nth-of-type(1) text:last-child, .scales:is([data-open="against"], :has(> [data-pan="against"]:enabled:hover)) .pan:nth-of-type(2) text:last-child { fill: currentColor; }
+@keyframes swings { from { --tilt: 0deg; } }
+
+/* Somebody copies the idea in one night (copycat.tsx). The scene is dark for as long as that takes, in either theme, and what was typed folds away as the day comes: one sees what came of it. */
+.night { --day: var(--muted); position: relative; isolation: isolate; display: grid; grid-template-rows: 1fr auto; align-content: end; margin-top: 0.375rem; overflow: hidden; border-radius: 0.875rem; background: var(--day); color: #f4f4f4; transition: color 0.9s, min-height 0.8s var(--ease-spring) 0.15s, grid-template-rows 0.8s var(--ease-spring) 0.15s; }
+.dark .night { --day: oklch(0.36 0 0); }
+.night::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); background: linear-gradient(#050505, #2b2b2b); transition: opacity 1.1s; }
+[data-day] > .night { grid-template-rows: 0fr auto; color: var(--foreground); }
+[data-day] > .night::before { opacity: 0; }
+.typed { min-height: 0; overflow: hidden; font-size: 12.5px; line-height: 18px; overflow-wrap: anywhere; transition: opacity 0.4s 0.2s; }
+[data-day] .typed { opacity: 0; transition-delay: 0s; }
+.typed > div { position: relative; padding: 0.375rem 0.875rem 0; }
+.typed h2 { display: flex; align-items: center; justify-content: space-between; height: 1.75rem; font-size: 11px; color: rgb(255 255 255 / 0.62); }
+.typed p { min-height: 18px; font-family: ui-monospace, Menlo, monospace; }
+.typed p + h2 { height: 1.25rem; margin-top: 0.375rem; }
+.typed ul { display: flex; flex-wrap: wrap; gap: 0.125rem 0.75rem; }
+.typed li { display: flex; gap: 0.25rem; }
+.typed li > svg { flex: none; width: 0.875rem; height: 18px; }
+.typed bdi::first-letter { text-transform: uppercase; }
+.typed i { display: inline-block; width: 0.5em; height: 1.1em; margin-inline-start: 0.15em; vertical-align: text-bottom; background: currentColor; animation: blinks 1.1s steps(1) infinite; }
+@keyframes blinks { 50% { opacity: 0; } }
+.yard { position: relative; }
+.yard > svg:first-child { display: block; width: 100%; overflow: visible; }
+.stars { fill: #fff; transition: opacity 0.7s; }
+.stars > * { animation: twinkles 3.2s ease-in-out calc(var(--i) * -0.7s) infinite; }
+@keyframes twinkles { 50% { opacity: 0.25; } }
+[data-day] .stars { opacity: 0; }
+.ground { fill: none; stroke: currentColor; stroke-width: 1.5; opacity: 0.28; }
+.thief { fill: #000; }
+.tail { fill: none; stroke: #000; stroke-width: 0.3; stroke-linecap: round; transform-origin: 0.95px 0.8px; animation: curls 2.6s ease-in-out infinite alternate; }
+@keyframes curls { from { rotate: -7deg; } to { rotate: 9deg; } }
+.eyes { fill: #ffd75e; transform-origin: 0 0.2px; transition: opacity 0.25s; animation: winks 4.6s infinite; }
+.eyes > :last-child { fill: #000; }
+@keyframes winks { 0%, 94%, 100% { scale: 1; } 97% { scale: 1 0.1; } }
+.lids { fill: none; stroke: var(--day); stroke-width: 0.1; stroke-linecap: round; opacity: 0; transition: opacity 0.25s; }
+[data-day] .eyes { opacity: 0; }
+[data-day] .lids { opacity: 1; }
+[data-day] .tail { animation-play-state: paused; }
+/* It stands in the sky by day too, pale, and brings that night back. */
+.moon { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; outline: none; opacity: 1; transition: opacity 0.4s, rotate 0.5s var(--ease-swing), box-shadow 0.2s; }
+.moon > svg { width: 22px; height: 22px; fill: currentColor; }
+[data-day] .moon { opacity: 0.3; }
+.moon:enabled:hover { opacity: 1; rotate: -14deg; }
+.moon:focus-visible { opacity: 1; box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--ring) 60%, transparent); }
+/* What was copied is the flower without the stem that holds it up: it comes up in the morning, and topples. */
+.copy { position: absolute; left: 41%; top: 0; width: 33.6%; height: auto; opacity: 0; transition: opacity 0.3s; transform-origin: 50% 74.2%; }
+[data-day] .copy { opacity: 1; }
+.copy .dot, .falls .petal:last-child { display: none; }
+.copy .leaf[data-none] :is(.pale, .line) { opacity: 0.75; }
+.copy .leaf[data-none] .pale { opacity: 0.14; }
+.copy .leaf[data-none] .line { stroke-width: 0.5; stroke-dasharray: 1.3 0.9; }
+.falls { transform: translate(24%, 5.4%) translateY(-38.75%) rotate(97deg) translateY(38.75%); }
+[data-woke][data-day] .copy { animation: comes-up 0.7s var(--ease-swing) 0.5s backwards; }
+[data-woke][data-day] .falls { animation: comes-up 0.7s var(--ease-swing) 0.5s backwards, topples 1.1s var(--ease-swing) 1.25s backwards; }
+@keyframes comes-up { from { scale: 0; } }
+@keyframes topples { from { transform: translate(0, 0) translateY(-38.75%) rotate(0deg) translateY(38.75%); } }
 
 /* What is built first (brief.tsx): a box that stands open until it goes on its way. What stays out of it lies beside it. */
 .crate { --edge: color-mix(in oklab, var(--foreground) 30%, transparent); margin: 2.75rem 0.875rem 0; border: 2px solid var(--edge); border-top: 0; border-radius: 0 0 0.625rem 0.625rem; background: var(--muted); }

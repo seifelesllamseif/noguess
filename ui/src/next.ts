@@ -1,5 +1,5 @@
 // What an idea needs next, one thing at a time: first what only the person can say, then what the AI can find out for them.
-import { PARTS, RIGHT, fills, research, roots, type Idea, type Part, type Point, type Research, type Try, type Version } from "./idea.ts"
+import { PARTS, RIGHT, copied, fills, research, roots, type Idea, type Part, type Point, type Research, type Try, type Version } from "./idea.ts"
 
 /** What someone answered: that a guess is right, what is true in their own words or in those they picked, that they do not know, or that they skip it. */
 export type Given = { said?: string; how?: "right" | "unsure" | "skip" | "pick" }
@@ -8,10 +8,10 @@ export type All = Record<string, Given>
 export const skips = (was?: Given, is?: Given) => (!was || was.how === "skip") && (!is?.said || is.how === "pick")
 /** One thing the person is asked: a guess, by its place in the sheet, or a question of the AI. The engine knows it by its `q`. */
 export type Ask = { q: string; options: string[]; point?: Point; n?: number }
-/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, the numbers, the brief, and how much of all is proven. */
-export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum", PLAN = "#plan", ALL = "#all"
+/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, the numbers, the brief, what a copy of it lacks, and how much of all is proven. */
+export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum", PLAN = "#plan", COPY = "#copy", ALL = "#all"
 /** Whether a step is something they are asked. */
-export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM, PLAN, ALL].includes(step)
+export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM, PLAN, COPY, ALL].includes(step)
 
 const ORDER = Object.keys(PARTS) as Part[]
 /** All there is to say about a version, around the flower. A guess that was called right stays among them: nothing is counted anew half way. */
@@ -31,7 +31,7 @@ export const answers = (v: Version, given: All) => asks(v, given).flatMap(({ q, 
 export const dayOf = ({ since }: Try, now = Date.now()) => Math.max(1, Math.floor((now - Date.parse(since!)) / 864e5) + 1)
 export const isOver = (it?: Try, now?: number) => !!it?.since && dayOf(it, now) > it.days
 
-export type Does = "answer" | "found" | "hear" | "shown" | "start" | "tried" | "build" | /** The AI's. */ "work" | "read" | "ask" | "look" | "use" | "try"
+export type Does = "answer" | "found" | "hear" | "shown" | "start" | "tried" | "build" | /** The AI's. */ "work" | "read" | "ask" | "look" | "use" | "copy" | "try"
 export type Todo = { does: Does; q?: string; /** How many guesses, or questions, are left. */ left?: number }
 
 /** How many things a search brought back. */
@@ -44,8 +44,8 @@ export function news(idea: Idea, v: Version, of: (v: number) => All): Version | 
 
 /**
  * What comes next. `of` is what they answered to a version, and `step` what they are at, which they are done with then. With `auto`
- * what was found is worked in without asking. It ends: the AI asks twice and searches twice at most, then it finds one thing to try for what
- * nobody can know from here, and all more is up to the person.
+ * what was found is worked in without asking. It ends: the AI asks twice and searches twice at most, copies the idea once to see what a copy
+ * lacks, then it finds one thing to try for what nobody can know from here, and all more is up to the person.
  */
 export function todo(idea: Idea, v: Version, of: (v: number) => All, step?: string | null, auto = false): Todo {
   if (!v.sheet) return { does: "read" }
@@ -68,6 +68,7 @@ export function todo(idea: Idea, v: Version, of: (v: number) => All, step?: stri
   if (lacks && !asked) return { does: "ask" }
   if (!research(idea, v) || before.filter((x) => x.research).length < 2 && idea.open.some((o) => o.how === "look up" && !o.looked)) return { does: "look" }
   if (lacks && asked < 2) return { does: "ask" }
+  if (!copied(idea, v) && (!idea.map || idea.map.off)) return { does: "copy" }
   if (off || !v.sheet.points.some((p) => p.basis === "guess")) return { does: "build" }
   return { does: it ? it.since ? "build" : "shown" : v.words.some((w) => w.tried) ? "build" : "try" }
 }
@@ -79,7 +80,7 @@ export const some = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : w
 /** What Next says it does. */
 export const says = ({ does, q, left = 0 }: Todo, step?: string | null, skip = false) => skip ? "Skip" : ({
   answer: step ? "Next" : q?.startsWith(RIGHT) ? `Check ${some(left, "guess")}` : `Answer ${some(left, "question")}`,
-  found: "See what it found", hear: "See what they said", shown: "See what to try", start: "I’ll try it", tried: "What happened?", build: "Build it", try: "Find what to try", work: "Work it in", use: "Work it in", read: "Find the guesses", ask: "Ask me", look: "Search the web",
+  found: "See what it found", hear: "See what they said", shown: "See what to try", start: "I’ll try it", tried: "What happened?", build: "Build it", try: "Find what to try", work: "Work it in", use: "Work it in", read: "Find the guesses", ask: "Ask me", look: "Search the web", copy: "Can it be copied?",
 })[does]
 
 export type Mark = { from: number; to: number; part: Part }

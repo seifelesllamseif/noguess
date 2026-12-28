@@ -4,8 +4,9 @@ use crate::helpers::{flat, list, now, push, text, words};
 use serde_json::Value;
 
 /// The parts of an idea in their order, and what each is called: in ui/idea.ts too.
-pub const PARTS: [(&str, &str); 6] = [
+pub const PARTS: [(&str, &str); 7] = [
     ("problem", "The problem"), ("who", "Who it is for"), ("what", "What it is"), ("instead", "What they use today"), ("why", "Why they would switch"), ("risk", "What must be true"),
+    ("hard", "What is hard to copy"),
 ];
 pub const STATES: [&str; 4] = ["shaping", "parked", "dropped", "building"];
 
@@ -58,7 +59,7 @@ pub fn confirm(v: &mut Value, n: usize, said: &str, right: bool) -> Result<(), S
     let point = v.pointer_mut(&format!("/sheet/points/{n}")).filter(|p| p["text"] == said && if right { p["basis"] == "guess" } else { was });
     let point = point.and_then(Value::as_object_mut).ok_or("That line changed meanwhile")?;
     point.insert("basis".into(), if right { "said" } else { "guess" }.into());
-    point.shift_remove("by");
+    for key in ["by", "night"] { point.shift_remove(key); }
     if right { push(&mut v["words"], press) } else if let Some(all) = v["words"].as_array_mut() { all.retain(|w| *w != press) }
     Ok(())
 }
@@ -164,6 +165,11 @@ pub fn add(before: Option<&Value>, mut found: Value) -> Value {
 /// Who said some words, where that was not the person.
 type Of<'a> = Option<(&'static str, &'a str)>;
 
+/// The first three lines of a list that say something.
+fn three(all: &Value) -> Vec<&str> {
+    list(all).iter().map(text).filter(|x| !x.is_empty()).take(3).collect()
+}
+
 /// Claude gives with each point what it stands on, and that alone says what it is. A point is said when the words it gives are in what the
 /// person said. It is found when it is a find itself, word for word, and that has its page's own words with it. Whatever Claude makes of a
 /// find is a guess beside its link, and all else is a guess.
@@ -192,7 +198,7 @@ pub fn settle(raw: &Value, said: &[Value], found: Option<&Value>) -> Value {
         if p["against"] == true { point["against"] = true.into() }
         Some(point)
     }).collect();
-    json!({ "points": points, "next": list(&raw["next"]).iter().map(text).filter(|n| !n.is_empty()).take(3).collect::<Vec<_>>() })
+    json!({ "points": points, "next": three(&raw["next"]) })
 }
 
 /// The numbers of a sum, line by line, then those of what is paid once before it begins, and of how many there are.
@@ -391,6 +397,30 @@ pub fn rule(v: &mut Value, mut all: Vec<Value>, was: &str, body: &Value) -> Resu
     all.sort_by_key(place);
     v["brief"] = all.into();
     Ok(())
+}
+
+/// A line of what is hard to copy, which a night guessed: the next one may take it back, as long as nobody said anything about it.
+pub fn lack(says: &str) -> Value {
+    json!({ "part": "hard", "text": says, "basis": "guess", "night": true })
+}
+
+/// What somebody with an AI has of it after one night (think::copy), and what they lack: each of those is a guess of what is hard to copy, for the
+/// person to say whether it is right. Those of an earlier night give way to them.
+pub fn copied(v: &mut Value, raw: &Value) -> Result<Value, String> {
+    let (prompt, morning) = (text(&raw["prompt"]), three(&raw["morning"]));
+    let all = v.pointer_mut("/sheet/points").and_then(Value::as_array_mut).filter(|_| !prompt.is_empty() && !morning.is_empty()).ok_or("There was nothing to copy")?;
+    let is = |p: &Value, line: &Value| p["part"] == "hard" && words(text(&p["text"])) == words(text(&line["text"]));
+    let mut lacks: Vec<Value> = vec![];
+    for line in list(&raw["lacks"]) {
+        if text(&line["text"]).is_empty() || lacks.len() > 1 { continue }
+        let at = all.iter().position(|p| is(p, line)).unwrap_or(all.len());
+        if at == all.len() { all.push(lack(text(&line["text"]))) }
+        // The page finds it by its words, which are those that stand there.
+        let says = &all[at]["text"];
+        if lacks.iter().all(|had| had["text"] != *says) { lacks.push(json!({ "text": says, "takes": text(&line["takes"]), "first": text(&line["first"]) })) }
+    }
+    all.retain(|p| p["night"] != true || p["part"] != "hard" || p["basis"] != "guess" || lacks.iter().any(|line| line["text"] == p["text"]));
+    Ok(json!({ "at": now(), "prompt": prompt, "morning": morning, "lacks": lacks }))
 }
 
 /// What the news does not touch stays as it was, word for word and with its source: a model says only what is new, what that takes the place
@@ -625,6 +655,30 @@ mod tests {
     }
 
     #[test]
+    fn what_a_copy_lacks_is_a_guess_of_what_is_hard_to_copy_and_a_second_night_takes_the_place_of_the_first() {
+        let line = |says: &str| json!({ "text": says, "takes": "a year", "first": "Ask one" });
+        let of = |v: &Value| points(v).iter().map(|p| format!("{} {} {}", text(&p["part"]), text(&p["text"]), text(&p["basis"]))).collect::<Vec<_>>();
+        let own = json!({ "part": "hard", "text": "We know every caretaker", "basis": "guess", "url": "https://a.example", "mark": "every caretaker" });
+        let mut v = json!({ "sheet": { "points": [{ "part": "who", "text": "Neighbours", "basis": "guess" }, own], "next": [] } });
+        let raw = json!({ "prompt": " Build me that app", "morning": ["The app", " ", "A name", "A price", "A design", "An advert"], "lacks": [line("we know every  caretaker."), line(""), line("We know every caretaker"), line("Forty flats trust it"), line("A third")] });
+        let first = copied(&mut v, &raw).unwrap();
+        assert_eq!(of(&v), ["who Neighbours guess", "hard We know every caretaker guess", "hard Forty flats trust it guess"]);
+        assert_eq!((&first["prompt"], &first["morning"], list(&first["lacks"]).len(), &first["lacks"][0]["text"]), (&json!("Build me that app"), &json!(["The app", "A name", "A price"]), 2, &json!("We know every caretaker")));
+        // One they call right, or no longer do, stays whatever the next night says, and so does one that no night put there, with all it has.
+        // What the first one put there goes, unless the second has it too.
+        push(&mut v["sheet"]["points"], json!({ "part": "risk", "text": "Moved here", "basis": "guess", "night": true }));
+        let night = |v: &mut Value, lacks: Value| copied(v, &json!({ "prompt": "x", "morning": ["All of it"], "lacks": lacks })).unwrap();
+        night(&mut v, json!([line("Forty flats trust it."), line("Ten years of repairs")]));
+        for right in [true, false] { confirm(&mut v, 2, "Forty flats trust it", right).unwrap() }
+        night(&mut v, json!([line("A permit")]));
+        assert_eq!((of(&v)[1..].join(", "), &points(&v)[1]), ("hard We know every caretaker guess, hard Forty flats trust it guess, risk Moved here guess, hard A permit guess".into(), &own));
+        let last = night(&mut v, json!([]));
+        assert_eq!((of(&v).len(), &last["lacks"]), (4, &json!([])), "that they have all of it is an answer too");
+        for nothing in [Value::Null, json!({ "prompt": "x" }), json!({ "morning": ["x"] })] { assert_eq!(copied(&mut v, &nothing).unwrap_err(), "There was nothing to copy") }
+        assert!(copied(&mut json!({}), &raw).is_err(), "nobody read it yet");
+    }
+
+    #[test]
     fn how_much_is_proven_is_counted_as_the_page_counts_it() {
         for case in list(&crate::helpers::parse(include_str!("../ui/test/proven.json")).unwrap()) { assert_eq!(proven(&json!({ "sheet": case })), case["proven"], "{}", case["what"]) }
         assert_eq!(proven(&json!({ "text": "not read yet" })), Value::Null);
@@ -752,7 +806,7 @@ mod tests {
     #[test]
     fn a_guess_the_person_says_is_right_can_be_taken_back_their_own_words_cannot() {
         let mut one = json!({ "words": [{ "said": "for students" }], "sheet": { "points": [{ "part": "who", "text": "Students", "basis": "said" }, { "part": "who", "text": "In exam weeks", "basis": "guess" }], "next": [] } });
-        assert_eq!(fills(&one), json!([null, 0.5, null, null, null, null]));
+        assert_eq!(fills(&one), json!([null, 0.5, null, null, null, null, null]));
         confirm(&mut one, 1, "In exam weeks", true).unwrap();
         assert_eq!((fills(&one)[1].as_f64(), &one["words"][1]), (Some(1.0), &json!({ "asked": RIGHT, "said": "In exam weeks" })));
         assert!(confirm(&mut one, 0, "Students", false).is_err());

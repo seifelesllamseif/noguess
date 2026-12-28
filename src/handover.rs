@@ -13,11 +13,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// The step of a nomiss map each part of an idea belongs to, and the version nomiss had its guidance for that step at, as of 0.3.1: when it
 /// raises one, its check only asks to read that step again.
-const STEPS: [(&str, &str, u8); 6] = [
+const STEPS: [(&str, &str, u8); 7] = [
     ("problem", "01-idea/problem", 1), ("who", "01-idea/target-audience", 1), ("what", "01-idea/initial-concept", 1),
     ("instead", "01-idea/existing-alternatives", 2), ("why", "01-idea/value-proposition", 1), ("risk", "01-idea/assumptions", 1),
+    ("hard", "01-idea/hard-to-copy", 1),
 ];
 const CONCEPT: &str = "01-idea/initial-concept";
+const HARD: &str = "01-idea/hard-to-copy";
 const UNKNOWN: &str = "02-discovery/unknowns";
 const MARKET: &str = "02-discovery/market-research";
 const TRIED: &str = "02-discovery/validation-experiments";
@@ -337,10 +339,10 @@ pub fn bring(folder: &str, built: &dyn Fn(&str) -> Option<Value>) -> Result<Brou
         let mut lines: Vec<String> = vec![];
         for line in file.says("Decision").into_iter().map(|s| s.text).filter(|s| !gone.contains(s)).chain(sure.clone()).chain(after(MAYBE)) { if !lines.contains(&line) { lines.push(line) } }
         // Where something is still to be confirmed and nothing says which line it is, none of them passes for known. Nor does what a map
-        // assumes: only what was written here says of each line whether someone knows it. But what it was told as known stays that, and so does
-        // what somebody there agreed to by name.
+        // assumes, or takes to be hard to copy: only what was written here says of each line whether someone knows it. But what it was told
+        // as known stays that, and so does what somebody there agreed to by name.
         let which = |t: &str| t.starts_with(MAYBE) || t.strip_prefix(SURE).is_some_and(|line| lines.iter().any(|is| is == line) || anywhere.iter().any(|is| is.text == line));
-        let none = !file.says("For now").is_empty() || tasks.iter().any(|t| re!(r"(?i)\bconfirm\b.{0,30}\bwith the (user|owner|person)\b").is_match(t) && !which(t)) || *part == "risk" && file.has("by") != "noguess";
+        let none = !file.says("For now").is_empty() || tasks.iter().any(|t| re!(r"(?i)\bconfirm\b.{0,30}\bwith the (user|owner|person)\b").is_match(t) && !which(t)) || ["risk", "hard"].contains(part) && file.has("by") != "noguess";
         let notes = file.says("Notes");
         for line in &lines {
             let from = |start: &str| notes.iter().find_map(|n| sourced(n.text.strip_prefix(start)?).filter(|(says, _)| says == line)).map(|(_, find)| find);
@@ -352,7 +354,9 @@ pub fn bring(folder: &str, built: &dyn Fn(&str) -> Option<Value>) -> Result<Brou
             let known = || named(&to_do, line, true) || was.is_none() && elsewhere(false);
             // One that is known is in doubt again by what is open in a step without that line: it was left there as somebody moved it.
             let left = || !elsewhere(true) && steps.iter().any(|(.., file)| named(&file.says("Tasks"), line, false) && !file.says("Decision").iter().any(|s| s.text == *line));
-            let waits = named(&here, line, false) || !named(&here, line, true) && if was == Some(false) { left() } else { named(&to_do, line, false) || none && !known() };
+            // Of what it told them to take out it ticked by itself what was to be confirmed: nobody agreed to that.
+            let took = || named(&to_do, line, true) && to_do.iter().any(|t| t.text.strip_prefix(GONE) == Some(line));
+            let waits = named(&here, line, false) || !named(&here, line, true) && if was == Some(false) { left() } else { named(&to_do, line, false) || took() || none && !known() };
             // What nobody looked for on its page is a guess, whatever it was called when it was written down.
             let guess = !sure.contains(line) && waits || find.as_ref().is_some_and(|find| find["quote"].is_null());
             let basis = if guess { "guess" } else if find.is_some() { "found" } else { "said" };
@@ -463,13 +467,20 @@ fn as_guess(idea: &Value, step: &str, line: &str) -> Option<bool> {
     let says = |start: &str| told(idea, step).iter().any(|told| *told == bare(&format!("{start}{line}")));
     says("").then(|| says(SURE))
 }
+/// The same of a point.
+pub fn told_as(idea: &Value, p: &Value) -> Option<bool> {
+    as_guess(idea, home(p), text(&p["text"]))
+}
 
-/// The version a map is from, as that was told it: what is a guess changes within one too.
-pub fn as_told(idea: &Value) -> Result<Value, String> {
+/// The version a map is from, as that was told it: what is a guess changes within one too, and a night puts other guesses there (idea::copied).
+fn as_told(idea: &Value) -> Result<Value, String> {
     let mut was = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?.clone();
-    for p in was.pointer_mut("/sheet/points").and_then(Value::as_array_mut).into_iter().flatten() {
-        if let Some(guess) = as_guess(idea, home(p), text(&p["text"])) { p["basis"] = if guess { "guess" } else { "said" }.into() }
+    let Some(all) = was.pointer_mut("/sheet/points").and_then(Value::as_array_mut) else { return Ok(was) };
+    all.retain(|p| p["part"] != "hard" || told_as(idea, p).is_some());
+    for line in told(idea, HARD).iter().filter_map(|told| text(told).strip_prefix(SURE)) {
+        if !all.iter().any(|p| p["part"] == "hard" && bare(text(&p["text"])) == line) { all.push(idea::lack(line)) }
     }
+    for p in all { if let Some(guess) = told_as(idea, p) { p["basis"] = if guess { "guess" } else { "said" }.into() } }
     Ok(was)
 }
 
@@ -504,7 +515,7 @@ fn adds(idea: &Value, v: &Value, at: &Path, files: &[(String, String)]) -> Resul
     let mut out = vec![];
     for step_ in STEPS.map(|(_, path, _)| path).into_iter().chain([UNKNOWN, MARKET]).chain(ALIVE) {
         // Where an earlier noguess did not keep what it told a map, the version that has is all there.
-        if !whole && was["id"] == v["id"] && step_ != UNKNOWN && !ALIVE.contains(&step_) { continue }
+        if !whole && was["id"] == v["id"] && ![UNKNOWN, HARD].contains(&step_) && !ALIVE.contains(&step_) { continue }
         let (path, told) = (format!("{step_}.md"), told(idea, step_));
         let was_told = |line: &str| told.iter().any(|told| told == line);
         // What is not known yet may stand in another step already: a file is only for what does not.

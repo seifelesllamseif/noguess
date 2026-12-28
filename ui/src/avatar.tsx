@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 
 const HUES = [210, 260, 330, 20, 45, 150, 185]
 function drawn(name: string) {

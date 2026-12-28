@@ -1,5 +1,5 @@
 //! The ideas: a file each, in a folder of the person's own, changed one at a time.
-use crate::handover::{Brought, as_told, bare, heard, same, was_asked};
+use crate::handover::{Brought, bare, heard, same, told_as, was_asked};
 use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
 use crate::idea::{MAPPED, fills, grow, hold, mark, points, proven, version};
 use serde_json::{Map, Value};
@@ -144,19 +144,26 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
     };
     change(text(&had["id"]), |idea| {
         let from = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?.clone();
-        let (known, was) = (points(&from), as_told(idea)?);
+        let known = points(&from);
+        let there = |all: &[Value], p: &Value| all.iter().any(|x| x["part"] == p["part"] && bare(text(&x["text"])) == bare(text(&p["text"])));
+        let mut is: Vec<Value> = vec![];
         // What the person said here stays their own word where the map still says the same, or nothing but what it was told before they said it.
-        let is: Vec<Value> = all.iter().cloned().map(|mut p| {
+        for p in &all {
+            let (guess, mut p) = (p["basis"] == "guess", p.clone());
+            // A guess that a night here took out since is no news, and what that put there (below) stays.
+            if guess && told_as(idea, &p).is_some() && !there(known, &p) { continue }
             // One that somebody put into another part there is the one here whose words its own part has no more.
-            let same = known.iter().zip(points(&was)).filter(|(x, _)| bare(text(&x["text"])) == text(&p["text"]) && (x["part"] == p["part"] || !all.iter().any(|q| q["part"] == x["part"] && q["text"] == p["text"])));
-            let Some((mine, was)) = same.min_by_key(|(x, _)| x["part"] != p["part"]) else { return p };
-            let mut mine = mine.clone();
-            mine["part"] = p["part"].clone();
-            if [&mine, was].iter().any(|x| (x["basis"] == "guess") == (p["basis"] == "guess")) { return mine }
-            // It is all that it was here, but for who knows it.
-            for (key, is) in mine.as_object().into_iter().flatten() { if !["basis", "by", "from"].contains(&key.as_str()) { p[key.as_str()] = is.clone() } }
-            p
-        }).collect();
+            let same = known.iter().filter(|x| bare(text(&x["text"])) == text(&p["text"]) && (x["part"] == p["part"] || !all.iter().any(|q| q["part"] == x["part"] && q["text"] == p["text"])));
+            if let Some(here) = same.min_by_key(|x| x["part"] != p["part"]) {
+                let mut mine = here.clone();
+                mine["part"] = p["part"].take();
+                if (mine["basis"] == "guess") == guess || told_as(idea, here) == Some(guess) { p = mine }
+                // It is all that it was here, but for who knows it.
+                else { for (key, is) in mine.as_object().into_iter().flatten() { if !["basis", "by", "from", "night"].contains(&key.as_str()) { p[key.as_str()] = is.clone() } } }
+            }
+            is.push(p);
+        }
+        for x in known { if x["part"] == "hard" && told_as(idea, x).is_none() && !there(&all, x) { is.push(x.clone()) } }
         // One that it was told of, or asked before, and that is not open any more was answered here.
         let new: Vec<Value> = open.into_iter().filter(|new| !was_asked(idea, text(&new["q"])) && !list(&idea["open"]).iter().any(|had| same(text(&had["q"]), text(&new["q"])))).collect();
         let still = flat(&says) == flat(text(&from["text"])) && is.len() == known.len() && is.iter().all(|p| known.contains(p));

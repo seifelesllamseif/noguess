@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { X } from "lucide-react"
 import { PARTS, fills, proven, type Direction, type Part, type Version } from "@/idea"
 import { Seconds } from "@/ask"
@@ -102,8 +102,8 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
   const row = across === 1 ? 0 : Math.max(0, ...under.map(high)), highs = under.map((key, i) => Math.max(high(key), row, over.includes(ways[i]?.title) ? high(`back${i}`) : 0))
   const drop = fork ? hook.far + hook.h + (under.length ? FORK : 0) : under.length ? BELOW : 0
   const below = drop + (!under.length ? 0 : across === 1 ? highs.reduce((sum, h) => sum + h + GAP, -GAP) : Math.max(...highs))
-  // The wire to the next version goes through after the first two of what is at its side, and the others go on down from there: that way all of it is the least high.
-  const next = size.h + APART, up = 2 * next - APART / 2, past = beside.length * next - APART - up - high(`open${at}`, 360) / 2
+  // The wire to the next version goes through after the first three of what is at its side, or two where ways hang under the card, and the others go on down from there: that way all of it is the least high.
+  const next = size.h + APART, up = (under.length ? 2 : 3) * next - APART / 2, past = beside.length * next - APART - up - high(`open${at}`, 360) / 2
   const placed = place(cards, (id) => id === at ? { w: room.w, h: high(`open${id}`, 360), below: Math.max(below, past), beside: beside.length && size.far + size.w } : { w: id === making ? MAKING : SMALL, h: high(String(id)) })
   const boxes = new Map([...placed].map(([id, b]) => [String(id), b])), mid = placed.get(at)!
   under.reduce((y, key, i) => {

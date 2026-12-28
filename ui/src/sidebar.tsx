@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { ChevronDown } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { STATES, fills } from "@/idea"
 import { Flower, Logo } from "@/flower"
 import { Help } from "@/help"

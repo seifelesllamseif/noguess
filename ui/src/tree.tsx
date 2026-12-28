@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { lanes, proven, type Version } from "@/idea"
 import { still, swaps } from "@/motion"
 import { Percent } from "@/proven"

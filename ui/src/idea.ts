@@ -8,6 +8,7 @@ export const PARTS = {
   instead: "What they use today",
   why: "Why they would switch",
   risk: "What must be true",
+  hard: "What is hard to copy",
 } as const
 export type Part = keyof typeof PARTS
 
@@ -29,6 +30,8 @@ export type Point = {
   by?: string
   /** It speaks against the idea. */
   against?: true
+  /** A guess of the night in which somebody copied it (`copy`), which the next one may take back. */
+  night?: true
 }
 export type Sheet = { points: Point[]; next: string[] }
 
@@ -83,6 +86,8 @@ export type Try = {
   /** When they began: until then it is only proposed. */
   since?: string
 }
+/** Somebody gives the idea to an AI for one night: what they type, and what is there in the morning. What they lack is hard to copy, and a line of the sheet each: here is how long that takes, and what to do first for it. */
+export type Copy = { at: string; prompt: string; morning: string[]; lacks: { text: string; takes: string; first: string }[] }
 /** What a brief says, in this order. The engine calls it the same. */
 export const BRIEF = { first: "The first version", in: "In it too", not: "Not in it", works: "It works when" } as const
 /** One line of it: a guess until the person says it is right. `own`: in their own words, which stay. */
@@ -101,6 +106,7 @@ export type Version = {
   directions?: Direction[]
   research?: Research
   numbers?: Numbers
+  copy?: Copy
   /** What to build first, for whoever builds it. */
   brief?: Plan[]
   /** Made from what a search found: its lines do not tell, all of it may be left out. */
@@ -207,6 +213,9 @@ export const research = (idea: Idea, v: Version): Research | undefined => roots(
 
 /** Its numbers, in the same way, and the version they were counted for. */
 export const counted = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.numbers)
+
+/** How far somebody got who copied it, in the same way. What that night showed is not in a version that was made before it was over. */
+export const copied = (idea: Idea, v: Version) => { const of = roots(idea, v).find((x) => x.copy); return of && (of === v || of.copy!.at <= v.at) ? of : undefined }
 
 /** Its brief, in the same way. */
 export const briefed = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.brief?.length)

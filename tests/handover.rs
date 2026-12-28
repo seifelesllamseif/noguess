@@ -434,6 +434,87 @@ fn a_version_has_something_to_say_to_its_map_only_while_that_does_not_know_it() 
 }
 
 #[test]
+fn what_a_copy_lacks_goes_to_a_map_that_is_there_as_the_guess_it_is_and_comes_back_as_one() {
+    const HARD: &str = "01-idea/hard-to-copy.md";
+    let ours = Ours::new("hard");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    let adds = || ours.ask(&format!("GET /api/projects?id={id}"), None).unwrap()["adds"].clone();
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(!at.join("map").join(HARD).exists() && !read(&at, "MAP.md").contains("hard-to-copy"), "an idea that says nothing of it has no such step");
+    let night = |says: &str| ours.work(&id, json!({ "do": "copy", "v": 1 }), json!({ "prompt": "Build me that", "morning": ["The app"], "lacks": [{ "text": says, "takes": "a year", "first": "Ask one" }] })).unwrap();
+    let hard = |idea: &Value| idea["versions"].as_array().unwrap().last().unwrap()["sheet"]["points"].as_array().unwrap().iter().filter(|p| p["part"] == "hard").map(|p| format!("{} {}", p["text"].as_str().unwrap(), p["basis"].as_str().unwrap())).collect::<Vec<_>>();
+    night("A permit of the city");
+    assert_eq!(adds(), 1);
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, HARD).contains("\n## Decision\n\n- A permit of the city\n\n## Tasks\n\n- Confirm with the user: A permit of the city\n"), "{}", read(&at, HARD));
+    assert_eq!(adds(), 0);
+    // Another night within the same version. The map says what it was told before that, which is no news here.
+    night("Forty flats trust it");
+    let back = bring(&ours, &at).unwrap();
+    assert_eq!((back["versions"].as_array().unwrap().len(), hard(&back), adds()), (1, vec!["Forty flats trust it guess".to_string()], json!(1)));
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, HARD).contains("- [x] Confirm with the user: A permit of the city\n") && read(&at, HARD).contains("- [ ] Confirm with the user, then write in the Decision, what the idea says now: Forty flats trust it\n- [ ] Take out of the Decision what the idea no longer says: A permit of the city\n"), "{}", read(&at, HARD));
+    let back = bring(&ours, &at).unwrap();
+    assert_eq!((back["versions"].as_array().unwrap().len(), hard(&back), adds()), (1, vec!["Forty flats trust it guess".to_string()], json!(0)));
+    // Something else is new there: what they called right here since the last time stays all the same.
+    night("Ten years of repairs");
+    ours.act(&id, json!({ "do": "confirm", "v": 1, "n": 4, "text": "Ten years of repairs", "on": true })).unwrap();
+    put(&at.join("map").join(PROBLEM), &read(&at, PROBLEM).replace("Tools stand unused", "Tools rust"));
+    let back = bring(&ours, &at).unwrap();
+    assert_eq!((back["versions"].as_array().unwrap().len(), hard(&back), adds()), (2, vec!["Ten years of repairs said".to_string()], json!(1)));
+    // Somebody there says that it is so, or took something to be hard to copy without asking them.
+    put(&at.join("map").join(HARD), &read(&at, HARD).replace("- [ ] Confirm with", "- [x] Confirm with").replace("- A permit of the city\n\n", "- Forty flats trust it\n\n").replace("- [ ] Take out", "- [x] Take out"));
+    assert_eq!(hard(&bring(&ours, &at).unwrap()), ["Forty flats trust it said", "Ten years of repairs said"]);
+    let other = project(&ours, "other", &[("MAP.md", "---\nstage: 1\n---\n\n# Loans\n\nNeighbours lend tools.\n"), (HARD, &step("done", "## Decision\n\nNothing of it is hard to copy.\n"))]);
+    assert_eq!(hard(&bring(&ours, &other).unwrap()), ["Nothing of it is hard to copy. guess"]);
+}
+
+#[test]
+fn a_guess_it_told_them_to_take_out_is_one_still_where_somebody_put_it_and_one_they_took_back_is_theirs() {
+    let (hard, risk) = ("01-idea/hard-to-copy.md", "01-idea/assumptions.md");
+    let ours = Ours::new("put-away");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    let night = |says: &str| ours.work(&id, json!({ "do": "copy", "v": ours.get(&id)["current"] }), json!({ "prompt": "Build me that", "morning": ["The app"], "lacks": [{ "text": says, "takes": "a year", "first": "Ask one" }] })).unwrap();
+    let now = |idea: &Value| idea["versions"].as_array().unwrap().last().unwrap()["sheet"]["points"].as_array().unwrap().iter().skip(3).map(|p| format!("{} {} {}", p["part"].as_str().unwrap(), p["text"].as_str().unwrap(), p["basis"].as_str().unwrap())).collect::<Vec<_>>();
+    let change = |path: &str, from: &str, to: &str| { let file = read(&at, path); assert!(file.contains(from), "{file}"); put(&at.join("map").join(path), &file.replacen(from, to, 1)) };
+    night("A permit");
+    hand(&ours, &id, 1, &at).unwrap();
+    // They call it right there, and then no more: no night takes it back, as if they had done so here.
+    change(hard, "- Confirm with the user: A permit", "- [x] Confirm with the user: A permit");
+    assert_eq!(now(&bring(&ours, &at).unwrap())[1], "hard A permit said");
+    change(hard, "- [x] Confirm with the user: A permit", "- [ ] Confirm with the user: A permit");
+    assert_eq!(now(&bring(&ours, &at).unwrap())[1], "hard A permit guess");
+    assert_eq!(now(&night("Ten years"))[1..], ["hard A permit guess", "hard Ten years guess"]);
+    hand(&ours, &id, 3, &at).unwrap();
+    // Another night takes that back, which stands there by then, and somebody finds that it belongs to another step.
+    change(hard, "- [ ] Confirm with the user, then write in the Decision, what the idea says now: Ten years", "- [ ] Confirm with the user: Ten years");
+    change(hard, "- A permit\n", "- A permit\n- Ten years\n");
+    night("Forty flats");
+    hand(&ours, &id, 3, &at).unwrap();
+    assert!(read(&at, hard).contains("- [x] Confirm with the user: Ten years\n") && read(&at, hard).contains("- [ ] Take out of the Decision what the idea no longer says: Ten years\n"), "{}", read(&at, hard));
+    change(hard, "- A permit\n- Ten years\n", "- A permit\n");
+    change(risk, "- They trust each other with a drill\n", "- They trust each other with a drill\n- Ten years\n");
+    let there = files(&at);
+    for done in ["- [ ] Take out", "- [x] Take out"] {
+        for (path, says) in &there { put(&at.join("map").join(path), says) }
+        change(hard, "- [ ] Take out", done);
+        for _ in 0..2 { assert_eq!(now(&bring(&ours, &at).unwrap()), ["risk They trust each other with a drill guess", "risk Ten years guess", "hard A permit guess", "hard Forty flats guess"], "{done}") }
+    }
+}
+
+#[test]
+fn a_map_that_an_earlier_noguess_told_nothing_of_it_is_told_what_a_copy_lacks() {
+    let ours = Ours::new("earlier-hard");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    hand(&ours, &id, 1, &at).unwrap();
+    ours.change(&id, |idea| { idea["map"].as_object_mut().unwrap().shift_remove("told"); });
+    ours.work(&id, json!({ "do": "copy", "v": 1 }), json!({ "prompt": "Build me that", "morning": ["The app"], "lacks": [{ "text": "Forty flats trust it", "takes": "a year", "first": "Ask one" }] })).unwrap();
+    assert_eq!(ours.ask(&format!("GET /api/projects?id={id}"), None).unwrap()["adds"], 1);
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, "01-idea/hard-to-copy.md").contains("- Confirm with the user: Forty flats trust it\n"));
+}
+
+#[test]
 fn what_an_earlier_noguess_told_a_map_stays_done_and_what_it_did_not_tell_it_is_told() {
     let ours = Ours::new("earlier-told");
     let (id, at) = (lending(&ours), ours.at.join("project"));

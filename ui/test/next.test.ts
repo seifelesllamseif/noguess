@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ASKED, FOUND, PLAN, TRY, answers, asks, dayOf, isOver, marks, says, skips, todo, type All } from "../src/next.ts";
+import { ASKED, COPY, FOUND, PLAN, TRY, answers, asks, dayOf, isOver, marks, says, skips, todo, type All } from "../src/next.ts";
 import type { Idea, Part, Point, Try, Version } from "../src/idea.ts";
 
 const point = (part: Part, text: string, basis: Point["basis"] = "guess"): Point => ({ part, text, basis });
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version => ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
 const of = (...versions: Version[]): Idea => ({ id: "i", name: "", state: "shaping", current: versions.at(-1)!.id, open: [], versions });
-const nothing = { at: "", others: [], support: [], against: [], gap: "", answers: [] }, found = { ...nothing, support: [{ text: "Many do", url: "" }] };
+const nothing = { at: "", others: [], support: [], against: [], gap: "", answers: [] }, found = { ...nothing, support: [{ text: "Many do", url: "" }] }, copy = { at: "", prompt: "Build it", morning: ["All of it"], lacks: [] };
 const sheet = { points: [point("risk", "Calls can be forwarded"), point("problem", "She gets scam calls", "said"), point("who", "A grandchild pays")], next: [] };
 const WHO = "Is this right? A grandchild pays", RISK = "Is this right? Calls can be forwarded";
 
@@ -58,9 +58,13 @@ test("the AI asks, searches, and then it is up to the person", () => {
   const used = { ...done, [FOUND]: { how: "right" as const } };
   assert.equal(does(of(asked, looked, v(3, 2, { sheet })), used), "ask");
   const again = v(3, 2, { sheet, questions: [{ q: "R", options: [] }] });
-  assert.equal(does(of(asked, looked, again, v(4, 3, { sheet })), used), "try", "it does not ask for ever");
-  const known = { ...sheet, points: sheet.points.concat(point("what", "a"), point("instead", "b"), point("why", "c")).map((p) => ({ ...p, basis: "said" as const })) };
-  assert.equal(does(of(looked, v(3, 2, { sheet: known })), used), "build", "nothing is left to ask");
+  assert.equal(does(of(asked, looked, again, v(4, 3, { sheet })), used), "copy", "it does not ask for ever");
+  assert.equal(does({ ...of(asked, looked, again, v(4, 3, { sheet })), map: { folder: "/x", v: 1 } as Idea["map"] }, used), "try", "it is being built already");
+  assert.equal(does(of(asked, looked, again, v(4, 3, { sheet, copy })), used), "try", "one night is enough");
+  assert.equal(does(of(asked, looked, again, v(4, 3, { sheet, copy }), v(5, 4, { sheet })), used, COPY), "try", "for what grew out of it too");
+  const known = { ...sheet, points: sheet.points.concat(point("what", "a"), point("instead", "b"), point("why", "c"), point("hard", "d")).map((p) => ({ ...p, basis: "said" as const })) };
+  assert.equal(does(of(looked, v(3, 2, { sheet: known })), used), "copy", "nothing is left to ask, and it was never copied");
+  assert.equal(does(of(looked, v(3, 2, { sheet: known, copy })), used), "build");
 });
 
 test("a brief that is seen is built from, whatever else is open", () => {
@@ -75,14 +79,14 @@ test("what is to be looked up is looked for, but not again and again", () => {
   const given = (v: number): All => ({ ...done, ...(v === 1 && { [FOUND]: { how: "right" } }) });
   assert.equal(todo(idea, two, given).does, "look");
   assert.notEqual(todo({ ...idea, open: [{ ...open[0], looked: true }] }, two, given).does, "look", "what a search did not find is no reason for another");
-  const three = v(3, 1, { sheet, research: found, questions: [{ q: "R", options: [] }] });
+  const three = v(3, 1, { sheet, copy, research: found, questions: [{ q: "R", options: [] }] });
   assert.equal(todo({ ...of(one, three, v(4, 3, { sheet })), open }, v(4, 3, { sheet }), () => ({ ...done, [FOUND]: { how: "right" } })).does, "try");
 });
 
 const attempt = (more: Partial<Try> = {}): Try => ({ at: "", part: "who", about: "A grandchild pays", do: "Ask five", days: 7, costs: "", say: "", yes: "3 of 5", no: "none", who: [], ...more }), ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString();
 
 test("what nobody can know from here is tried out before it is built, once, and only by who wants to", () => {
-  const done: All = { [WHO]: { how: "skip" }, [RISK]: { how: "skip" } }, asked = v(1, null, { sheet, research: nothing, questions: [{ q: "Q", options: [] }] }), again = v(2, 1, { sheet, questions: [{ q: "R", options: [] }] }), last = v(3, 2, { sheet });
+  const done: All = { [WHO]: { how: "skip" }, [RISK]: { how: "skip" } }, asked = v(1, null, { sheet, research: nothing, questions: [{ q: "Q", options: [] }] }), again = v(2, 1, { sheet, copy, questions: [{ q: "R", options: [] }] }), last = v(3, 2, { sheet });
   const does = (more: Partial<Idea> = {}, step?: string, given: (v: number) => All = () => done, at = last) => todo({ ...of(asked, again, at), ...more }, at, given, step).does;
   assert.equal(does(), "try");
   assert.equal(does({ try: attempt() }), "shown", "it is there, and they have not seen it");
@@ -104,14 +108,14 @@ test("a try is on its first day as it begins, and over once its days have passed
 });
 
 test("what was found waits until it was seen or worked in, whatever version that is", () => {
-  const known = { points: (["problem", "who", "what", "instead", "why", "risk"] as Part[]).map((part) => point(part, part, "said")), next: [] }, looked = v(1, null, { sheet: known, research: found }), later = v(2, 1, { sheet: known });
+  const known = { points: (["problem", "who", "what", "instead", "why", "risk", "hard"] as Part[]).map((part) => point(part, part, "said")), next: [] }, looked = v(1, null, { sheet: known, copy, research: found }), later = v(2, 1, { sheet: known });
   const does = (idea: Idea, of: (v: number) => All = () => ({}), auto = false) => todo(idea, idea.versions.at(-1)!, of, null, auto).does;
   assert.equal(does(of(looked, later)), "found", "they changed something meanwhile");
   assert.equal(does(of(looked, later), undefined, true), "use", "no question to anyone");
   assert.equal(does(of(looked, later), (v): All => v === 1 ? { [FOUND]: { how: "skip" } } : {}), "build");
   assert.equal(does(of(looked, v(2, 1, { sheet: { ...known, points: [...known.points, point("risk", "x", "found")] } }))), "build", "it says something that was found");
   assert.equal(does(of(looked, v(2, 1, { sheet: known, used: true })), undefined, true), "build", "no search is worked in twice, though no line of it shows");
-  assert.equal(does(of(v(1, null, { sheet: known, research: nothing }))), "build", "nothing to see");
+  assert.equal(does(of(v(1, null, { sheet: known, copy, research: nothing }))), "build", "nothing to see");
 });
 
 test("what someone else said comes before the AI goes on", () => {

@@ -176,6 +176,42 @@ fn a_brief_is_written_from_what_is_known_and_each_line_is_the_persons_once_they_
 }
 
 #[test]
+fn a_copy_of_one_night_says_what_it_lacks_and_that_is_a_guess_until_the_person_says_it_is_so() {
+    let ours = Ours::new("copy");
+    let (id, copy) = (ours.create("Lend tools in our house"), json!({ "do": "copy", "v": 1 }));
+    let night = |lacks: &[&str]| json!({ "prompt": "Build me that", "morning": ["The app", "A name"], "lacks": lacks.iter().map(|text| json!({ "text": text, "takes": "a year", "first": "Ask one caretaker" })).collect::<Vec<_>>() });
+    let hard = |idea: &Value, v: usize| idea["versions"][v]["sheet"]["points"].as_array().unwrap().iter().filter(|p| p["part"] == "hard").map(|p| format!("{}: {}", p["text"].as_str().unwrap(), p["basis"].as_str().unwrap())).collect::<Vec<_>>();
+    assert_eq!(ours.work(&id, copy.clone(), night(&[])).unwrap_err(), "There was nothing to copy", "nobody read it yet");
+    ours.change(&id, |idea| idea["versions"][0]["sheet"] = json!({ "next": [], "points": [{ "part": "who", "text": "One house", "basis": "guess" }] }));
+    let idea = ours.work(&id, copy.clone(), night(&["Forty flats trust it", "A permit of the city"])).unwrap();
+    assert_eq!((idea["versions"].as_array().unwrap().len(), hard(&idea, 0)), (1, vec!["Forty flats trust it: guess".to_string(), "A permit of the city: guess".into()]), "it is no new version");
+    assert!(ours.read("told").contains("Lend tools in our house") && !ours.read("args").contains("WebSearch"));
+    // Another night: what they said is so by then stays, and a guess of the first night goes that the second one does not have.
+    ours.act(&id, json!({ "do": "confirm", "v": 1, "n": 1, "text": "Forty flats trust it", "on": true })).unwrap();
+    let idea = ours.work(&id, copy.clone(), night(&["Ten years of repairs"])).unwrap();
+    assert_eq!(hard(&idea, 0), ["Forty flats trust it: said", "Ten years of repairs: guess"]);
+    assert!(ours.read("told").contains("Forty flats trust it"), "it knows what they said");
+    assert_eq!(ours.work(&id, copy, json!({ "prompt": "Build me that" })).unwrap_err(), "There was nothing to copy");
+    // What grows out of it stands on that night, and one made there takes back nothing of the version before.
+    ours.work(&id, json!({ "do": "say", "v": 1, "said": "for one street" }), json!({ "text": "t", "points": [] })).unwrap();
+    let idea = ours.work(&id, json!({ "do": "copy", "v": 2 }), night(&[])).unwrap();
+    assert_eq!((hard(&idea, 0).len(), hard(&idea, 1), idea["versions"][1]["copy"]["lacks"].as_array().unwrap().len()), (2, vec!["Forty flats trust it: said".to_string()], 0));
+    // One that began to grow before a night was over is older than that night, which it knows nothing of.
+    ours.claude(&[], &json!({ "text": "t", "points": [] }).to_string());
+    fs::write(ours.at.join("night"), json!({ "type": "result", "result": night(&["A permit"]).to_string() }).to_string()).unwrap();
+    ours.does("claude", r#"cat > "$HERE/told"; case "$*" in *'"morning"'*) cat "$HERE/night";; *) touch "$HERE/grows"; while [ ! -f "$HERE/over" ]; do sleep 0.01; done; cat "$HERE/reply.1" "$HERE/reply.2";; esac"#);
+    let idea = thread::scope(|scope| {
+        let growing = scope.spawn(|| ours.act(&id, json!({ "do": "say", "v": 2, "said": "for two streets" })).unwrap());
+        assert!(soon(|| ours.at.join("grows").exists()));
+        ours.act(&id, json!({ "do": "copy", "v": 2 })).unwrap();
+        fs::write(ours.at.join("over"), "").unwrap();
+        growing.join().unwrap()
+    });
+    assert_eq!(hard(&idea, 2), ["Forty flats trust it: said"]);
+    assert!(idea["versions"][2]["at"].as_str() < idea["versions"][1]["copy"]["at"].as_str(), "{idea}");
+}
+
+#[test]
 fn without_curl_or_an_answer_about_the_pages_nothing_is_checked_and_all_else_works() {
     let ours = Ours::new("unchecked");
     let id = ours.create("Practise a first date");
@@ -510,4 +546,7 @@ fn what_is_searched_for_and_written_shows_while_it_is_made_and_no_guess_shows_as
     }
     let ahead = watch(json!({ "do": "turn", "v": 1 }), says(&["{\"directions\": [{\"title\": \"Only lad", "ders\", \"change\": \"c\"}, {\"tit", "le\": \"Free"]), json!({}));
     assert_eq!(ahead.last().unwrap()["names"], json!(["Only ladders", "Free"]));
+    let ahead = watch(json!({ "do": "copy", "v": 1 }), says(&["{\"prompt\": \"Build me", " that\", \"morning\": [\"The app\", \"A na", "me\"], \"lacks\": [{\"text\": \"Trust"]), json!({}));
+    assert_eq!((each(&ahead, &|now| now["text"].as_str().unwrap().into()).last().unwrap().as_str(), &ahead.last().unwrap()["names"]), ("Build me that", &json!(["The app", "A name"])));
+    assert!(!ahead.iter().any(|now| now.to_string().contains("Trust")), "what it lacks is a guess, and nobody checked it yet");
 }

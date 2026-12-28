@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef } from "react"
-import { cn } from "cn"
-import { RING, TURNS, flower, path, type Petal as Shape } from "@/film/flower.ts"
+import { cn } from "@/cn"
+import { RING, STEM, TURNS, flower, path, type Petal as Shape } from "@/film/flower.ts"
 import { Home } from "@/nod"
 
 const { y, petals, dot } = flower(0)
-const STEM = petals[TURNS.length].petal
 /** The same petal with its foot at 0, to grow from there. */
 const rooted = (p: Shape) => path(p.map((v, i) => (i === 1 || i === 3 ? v : v - p[0])) as Shape)
-const STALK = rooted(STEM)
 export const LEAF = rooted(RING)
+/** Where each part of an idea is on it: six are petals, and what is hard to copy holds them up. */
+export const PLACES = [...TURNS.map((turn) => ({ turn, foot: RING[0], d: LEAF })), { turn: 180, foot: STEM[0], d: rooted(STEM) }]
 /** Nod is larger than the dot he is, and stands a little lower. */
 const LIVES = 4.3, STANDS = dot.y + dot.r + 0.9 - LIVES
 
@@ -43,9 +43,11 @@ const Leaf = ({ d, fill }: { d: string; fill: Fill }) => (
 /** They move one after the other, the way one writes a question mark. */
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties
 
-/** The logo as the idea itself: each petal is one part of it, and the stem all of them. */
-export function Flower({ fills, open, late, working, lit = [], className, alive, onPick, onPoint }: {
-  fills: Fill[]
+const BUDS: Fill[] = PLACES.map(() => 0)
+
+/** The logo as the idea itself: each petal is one part of it, and so is the stem. */
+export function Flower({ fills = BUDS, open, late, working, lit = [], className, alive, onPick, onPoint }: {
+  fills?: Fill[]
   /** Its dot is Nod. */
   alive?: boolean
   /** Large, with outlines and petals to press. */
@@ -59,7 +61,7 @@ export function Flower({ fills, open, late, working, lit = [], className, alive,
   onPick?: (i: number) => void
   onPoint?: (i: number | null) => void
 }) {
-  const all = fills.reduce<number>((sum, f) => sum + (f ?? 0), 0) / fills.length, svg = useRef<SVGSVGElement>(null)
+  const svg = useRef<SVGSVGElement>(null)
   // Each petal is somewhere in its breath when the work is done, and goes to rest from there.
   useLayoutEffect(() => {
     if (!working) return
@@ -74,12 +76,11 @@ export function Flower({ fills, open, late, working, lit = [], className, alive,
   return (
     <svg ref={svg} aria-hidden viewBox="0 0 48 48" fill="currentColor" data-open={open || undefined} data-picked={!!lit.length || undefined} style={late ? { "--wait": "0.42s" } as React.CSSProperties : undefined} className={cn("flower size-5 shrink-0 overflow-visible", className)}>
       <g transform={`translate(24 ${y})`}>
-        {fills.map((fill, i) => (
-          <g key={i} transform={`rotate(${TURNS[i]}) translate(0 ${-RING[0]})`} data-hit={onPick && ""} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
-            <Leaf d={LEAF} fill={fill} />
+        {PLACES.map(({ turn, foot, d }, i) => (
+          <g key={i} transform={`rotate(${turn}) translate(0 ${-foot})`} data-hit={onPick && ""} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
+            <Leaf d={d} fill={fills[i]} />
           </g>
         ))}
-        <g transform={`rotate(180) translate(0 ${-STEM[0]})`} style={order(fills.length)} className="petal"><Leaf d={STALK} fill={fills.every((f) => f === null) ? null : all} /></g>
       </g>
       {/* Another one for each change: it lands when the petals have. */}
       {alive ? <Home at={`translate(24 ${STANDS}) scale(${LIVES})`} /> : <circle key={fills.join()} cx="24" cy={dot.y} r={dot.r} className="dot" />}
@@ -90,6 +91,6 @@ export function Flower({ fills, open, late, working, lit = [], className, alive,
 /** One petal as a sign: full for what is known, an outline for a guess, dashed where nothing is said. With `i` it points as that part does in the flower. */
 export const Petal = ({ fill, i, className }: { fill: Fill; i?: number; className?: string }) => (
   <svg aria-hidden viewBox="-6.6 -6.6 13.2 13.2" fill="currentColor" data-open className={cn("flower sign size-4 shrink-0", className)}>
-    <g transform={`rotate(${i === undefined ? 0 : TURNS[i]}) translate(0 ${(RING[5] - RING[0]) / 2})`} className="petal"><Leaf d={LEAF} fill={fill} /></g>
+    <g transform={`rotate(${i === undefined ? 0 : PLACES[i].turn}) translate(0 ${(RING[5] - RING[0]) / 2})`} className="petal"><Leaf d={LEAF} fill={fill} /></g>
   </svg>
 )

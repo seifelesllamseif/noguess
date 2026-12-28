@@ -1,6 +1,6 @@
 import { useRef } from "react"
 import { ArrowRight } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { still } from "@/motion"
 import { play } from "@/sound"
 

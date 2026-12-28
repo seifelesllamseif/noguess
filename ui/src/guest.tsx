@@ -53,7 +53,7 @@ function Shown() {
       <section aria-label="Tools" className="absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-1 rounded-xl border border-transparent p-2 text-sidebar-foreground [--room:calc(100vw-1.5rem)]">
         <div aria-hidden className="behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md" />
         <div id="above" ref={above} className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center *:pointer-events-auto">
-          {door === "away" ? <div ref={smooth} role="status" className="card-in mb-2 flex min-h-9 w-max max-w-(--room) items-center gap-2.5 rounded-xl border bg-popover px-3 py-1.5 shadow-md"><Flower fills={[0, 0, 0, 0, 0, 0]} working /><span className="shimmer">No answer yet, trying again</span></div>
+          {door === "away" ? <div ref={smooth} role="status" className="card-in mb-2 flex min-h-9 w-max max-w-(--room) items-center gap-2.5 rounded-xl border bg-popover px-3 py-1.5 shadow-md"><Flower working /><span className="shimmer">No answer yet, trying again</span></div>
             : writing && <Thought onSent={() => { set({ card: null }); setSent(true); setTimeout(() => setSent(false), 1600) }} />}
         </div>
         <Quiet value={writing}>

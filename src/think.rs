@@ -20,8 +20,11 @@ fn one_of() -> String {
     PARTS.map(|(part, _)| format!("\"{part}\"")).join(" | ")
 }
 
+/// What the last part is about: most ideas say nothing of it, and what a model is quick to put there anybody has by the next morning.
+const HARD: &str = "what takes many people, years, trust, a permit, a contract, a place, a craft or data nobody else has. To be first, better, cheaper or nicer, or to do more, is none of that";
+
 fn the_parts() -> String {
-    format!("The parts: {}.", PARTS.map(|(part, name)| format!("{part} = {}", name.to_lowercase())).join("; "))
+    format!("The parts: {}: {HARD}.", PARTS.map(|(part, name)| format!("{part} = {}", name.to_lowercase())).join("; "))
 }
 
 fn sheet(more: &str, whole: &str) -> String {
@@ -31,7 +34,7 @@ fn sheet(more: &str, whole: &str) -> String {
 
 fn sheet_how() -> String {
     format!(r#"{}
-One to three points a part. What a point stands on says what it is, so give that with it:
+One to three points a part, and none on "hard" where they say nothing of it. What a point stands on says what it is, so give that with it:
 - They said it: "text" and "quote". Say it no wider than they did: "some of my friends" is not "many people". What you only gather from their words is a guess, without a quote.
 - RESEARCH shows it: "find", without "text" and "quote". The point is then said in the words of that find.
 - All else is a guess: "text", and "find" too where it is what you make of a find. Write the likeliest answer. A guess is useful, a guess dressed up as a fact is not."#, the_parts())
@@ -268,6 +271,19 @@ They are about to build it. Write the short brief that keeps whoever builds it a
     Ok(ask(&how, &format!("{}{}{so_far}", data(v, list(&v["words"]), found, &[]), hangs_on(numbers)), on, false)?.0)
 }
 
+/// Somebody else takes the idea to an AI for one night: what they have of it by morning, and what they lack still.
+pub fn copy(v: &Value, found: Option<&Value>, on: &On) -> Result<Value, String> {
+    let how = format!(r#"{HOW}
+
+Somebody reads this idea tonight and wants it for themselves. They have one prompt, one night, and an AI that builds software, writes texts and draws pictures as well as you do. Play that through.
+- "prompt": what they type to get all of it, in one or two sentences and under 30 words.
+- "morning": the two or three things they have when they wake up, each named in one to five words. Be fair to them: all that is software, text, a design, a name, a price or a feature is there.
+- "lacks": what they still do not have, no more than the two things that would take them longest, and only {HARD}. It follows from this very idea, and is something this person has or can get. That they lack nothing is an honest answer, and a common one: then the list is empty.
+  "text" says what the person has that the copy has not, in three to seven words, as a line of the idea; a point on what is hard to copy that holds comes back word for word. "takes" is how long that takes or how many, in one to three words. "first" is the first small thing to do for it this week, in under 12 words that begin with a verb.
+{{ "prompt": "...", "morning": ["...", "..."], "lacks": [{{ "text": "...", "takes": "...", "first": "..." }}] }}"#);
+    Ok(ask(&how, &data(v, list(&v["words"]), found, &[]), on, false)?.0)
+}
+
 /// The smallest thing to do in the real world that shows whether a guess is right. `not`: what they did not want to do.
 pub fn attempt(v: &Value, found: Option<&Value>, numbers: Option<&Value>, not: &str, on: &On) -> Result<Value, String> {
     let how = format!(r#"{HOW}
@@ -387,9 +403,9 @@ fn check(all: &mut Finds, idea: &str, land: &str, on: &On) {
 /// How far an answer is, for the page: only what is shown again when it is there, never which guess is said to be known.
 pub fn live(now: &Seen) -> Value {
     let wrote = &now.wrote;
-    let of = |all: &str, what: &str| list(&wrote[all]).iter().map(|x| text(&x[what]).to_string()).collect::<Vec<_>>();
-    let names: Vec<String> = [of("questions", "q"), of("directions", "title")].concat().into_iter().filter(|name| !name.is_empty()).collect();
-    let mut live = json!({ "searched": now.searched, "at": wrote.as_object().and_then(|all| all.keys().next_back()).map_or("", String::as_str), "text": text(&wrote["text"]), "names": names });
+    let of = |all: &str, what: &str| list(&wrote[all]).iter().map(|x| [text(x), text(&x[what])].concat()).collect::<Vec<_>>();
+    let names: Vec<String> = [of("questions", "q"), of("directions", "title"), of("morning", "")].concat().into_iter().filter(|name| !name.is_empty()).collect();
+    let mut live = json!({ "searched": now.searched, "at": wrote.as_object().and_then(|all| all.keys().next_back()).map_or("", String::as_str), "text": [text(&wrote["text"]), text(&wrote["prompt"])].concat(), "names": names });
     if let Some(part) = list(&wrote["points"]).iter().map(|p| &p["part"]).rfind(|part| is_part(part)) { live["part"] = part.clone() }
     live
 }

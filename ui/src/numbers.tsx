@@ -1,26 +1,28 @@
 import { useEffect, useRef, useState } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { counted, type Count, type Idea, type Version } from "@/idea"
 import { From } from "@/details"
-import { Petal } from "@/flower"
 import { Abacus, Globe, RefreshCw } from "@/icons"
 import { fades, pops } from "@/motion"
 import { Button } from "@/parts/button"
-import { Fold } from "@/settings"
+import { Boxes, Crowd, HERE, Heap, SIZES, Which } from "@/seeds"
+import { Fold, Segmented } from "@/settings"
 import { play } from "@/sound"
-import { BIG, Head } from "@/step"
+import { Head } from "@/step"
 import { failed, quick, run, useNow } from "@/store"
-import { about, back, comes, comesTo, each, even, having, leaves, months, most, much, range, reach, read, starts } from "@/sum"
+import { about, comes, comesTo, each, earns, even, having, most, much, plain, range, reach, read, starts } from "@/sum"
 import { Tip } from "@/tip"
 import { side } from "@/version"
 
 type Ends = [low: number, high: number]
+type Part = keyof typeof plain
+const PARTS: [Part, string][] = [["sum", "The sum"], ["start", "To start"], ["market", "The market"]]
 
-/** The idea as a sum, on a slip that is printed. One line of it is open at a time, and filled as far as its numbers are known. Each of its numbers says what it stands on, and has two ends one can pull: what it comes to changes with them, and nobody else says that. */
+/** The idea as a sum: what it leaves, what it takes to start and how many people there are, one at a time. Each says one thing in plain words and shows it in seeds, and below stand the numbers it hangs on. Each of those says what it stands on, and has two ends one can pull: the words and the seeds change with them, and nobody else says that. */
 export function Sum({ idea, v }: { idea: Idea; v: Version }) {
   const { job } = useNow(), of = counted(idea, v)!, had = of.numbers!, all = each(had)
   const [pulled, setPulled] = useState<{ name: string; to: Ends }>(), sum = pulled ? having(had, pulled.name, pulled.to) : had, matters = most(sum)?.name
-  const [open, setOpen] = useState(matters), [at, setAt] = useState(() => Math.max(0, sum.lines.findIndex((row) => row.of.some((n) => n.name === matters)))), hand = useRef(pulled)
+  const [part, setPart] = useState<Part>("sum"), [open, setOpen] = useState<string>(), [at, setAt] = useState(() => Math.max(0, sum.lines.findIndex((row) => row.of.some((n) => n.name === matters)))), hand = useRef(pulled)
   /** Until it is kept it is as they want it. */
   const save = (one: NonNullable<typeof pulled>) => {
     setPulled(one)
@@ -30,66 +32,82 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
   }
   /** What was pulled is kept as the hand lets go of it. */
   const lets = () => { const one = hand.current; hand.current = undefined; if (one) save(one) }
-  const { lines, once = [], people = [] } = sum, pays = months(sum)
-  /** A line that opens on its numbers. `by` is what stands before each but the first. */
-  const line = (i: number, name: string, of: Count[], comes: string, by = "", alone = false) => (
-    <div key={i} role="group" aria-label={name}>
-      {!alone && <button type="button" data-hit aria-expanded={at === i} onClick={() => setAt(at === i ? -1 : i)} className={cn(ROW, "font-medium")}>
-        <span aria-hidden className="mt-0.5 shrink-0"><Petal fill={of.filter((n) => n.basis !== "guess").length / of.length} /></span>
-        <span className="min-w-0 wrap-anywhere">{name}</span>
-        <span className="ms-auto shrink-0 tabular-nums"><bdi dir="ltr">{comes}</bdi></span>
-      </button>}
-      <Fold open={at === i || alone}><ul>{of.map((n, j) => (
-        <Number key={n.name} n={n} by={j ? by : ""} tag={of === people ? ["TAM", "SAM", "SOM"][j] : n.name === matters && "Matters most"} open={open === n.name} onOpen={() => setOpen(open === n.name ? undefined : n.name)}>
-          <Pull n={n} was={all.find((m) => m.name === n.name)!} pays={even(sum, n)} onPull={(to) => setPulled(hand.current = { name: n.name, to })} onWrite={(to) => save({ name: n.name, to })} />
-        </Number>
-      ))}</ul></Fold>
-    </div>
+  const { lines, once = [], people = [] } = sum, parts = PARTS.filter(([is]) => is === "sum" || (is === "start" ? once : people).length), dir = side(sum.title)
+  const rod = (n: Count) => <Rod n={n} was={all.find((m) => m.name === n.name)!} mark={open === n.name ? even(sum, n)?.[0] : undefined} onPull={(to) => setPulled(hand.current = { name: n.name, to })} />
+  const more = (n: Count) => <More n={n} worth={even(sum, n)} onWrite={(to) => save({ name: n.name, to })} />
+  const opens = (n: Count) => ({ open: open === n.name, onOpen: () => setOpen(open === n.name ? undefined : n.name) })
+  /** Numbers under each other, each with its rod. `by` is what stands before each but the first. */
+  const list = (of: Count[], by: string) => (
+    <ul className="grid grid-cols-1 gap-0.5">{of.map((n, j) => (
+      <li key={n.name} className="grid grid-cols-[minmax(0,1fr)_min(36%,9.5rem)] items-center gap-x-3">
+        <Name n={n} {...opens(n)}>{j > 0 && <span aria-hidden className="text-muted-foreground">{by} </span>}<Much n={n} /> {n.name}{n.name === matters && <> <span ref={fades} className={TAG}>Matters most</span></>}</Name>
+        {rod(n)}
+        <div className="col-span-2"><Fold open={open === n.name}>{more(n)}</Fold></div>
+      </li>
+    ))}</ul>
   )
+  const ways = (picture: React.ReactNode) => <Tip label="50 ways it can go, all as likely" offset={6}><div>{picture}</div></Tip>
+  // Where a long word leaves no room beside its name, how much it comes to stands below that.
+  const total = "flex flex-wrap items-baseline gap-x-3 font-medium", ends = (comes: string) => <span className="ms-auto text-end tabular-nums"><bdi dir="ltr">{comes}</bdi></span>
+  const body: Record<Part, () => React.ReactNode> = {
+    sum: () => <>
+      {range(sum)[0] < range(sum)[1] && ways(<Heap sum={sum} />)}
+      <div dir={dir} className="grid grid-cols-1 gap-1.5">{lines.map((row, i) => (
+        <div key={i} role="group" aria-label={row.name}>
+          <button type="button" data-hit aria-expanded={at === i} disabled={lines.length === 1} onClick={() => setAt(at === i ? -1 : i)} className={cn(ROW, total, at !== i && "text-muted-foreground")}><span className="min-w-0 grow basis-[min-content] wrap-break-word">{row.name}</span>{ends((row.out ? "\u2212 " : "") + comesTo(comes(row), sum.unit))}</button>
+          <Fold open={at === i}>{list(row.of, "×")}</Fold>
+        </div>
+      ))}</div>
+    </>,
+    start: () => <>
+      {earns(sum) && ways(<Boxes sum={sum} />)}
+      <div dir={dir} role="group" aria-label="To start" className="grid grid-cols-1 gap-1.5">{earns(sum) && <p className={cn(total, "py-1")}>Paid once{ends(comesTo(starts(sum), sum.money!))}</p>}{list(once, "+")}</div>
+    </>,
+    market: () => <>
+      <Crowd sum={sum} />
+      <ul dir={dir} aria-label="The market" className="grid grid-cols-1 gap-1">{people.map((n, i) => <li key={n.name}>
+        <Name n={n} {...opens(n)}><span className="flex items-start gap-2"><Which i={i} /><span className="min-w-0 flex-1"><Much n={n} /> {n.name}</span><span className="shrink-0 text-xs leading-5 text-muted-foreground">{SIZES[i]}</span></span></Name>
+        <Fold open={open === n.name}><div className="pt-2">{rod(n)}</div>{more(n)}</Fold>
+      </li>)}</ul>
+    </>,
+  }
   return (
-    <div role="group" aria-label="The numbers" dir={side(sum.title)}>
+    <div role="group" aria-label="The numbers" className="numbers">
       <Head sign={<Abacus />} name={of === v ? "The numbers" : `The numbers of version ${of.id}`}>
         <Tip label="Count it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Count it again" disabled={!!job} onClick={() => void run("count")}><RefreshCw /></Button></Tip>
       </Head>
-      <h2 className={BIG}>{sum.title}</h2>
-      <div className="printer" onPointerUp={() => setTimeout(lets) /* as the knobs do */} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
-        <div className="slip">
-          {lines.map((row, i) => line(i, row.name, row.of, (row.out ? "\u2212 " : "") + comesTo(comes(row), sum.unit), "×", lines.length === 1))}
-          <p className="total flex flex-wrap items-baseline justify-between gap-x-3 px-2"><span className="font-medium">{leaves(sum)}</span><output className="ms-auto text-[22px] leading-8 font-semibold tracking-tight tabular-nums"><bdi dir="ltr">{comesTo(range(sum), sum.unit)}</bdi></output></p>
-          {once.length > 0 && line(lines.length, "To start", once, comesTo(starts(sum), sum.money!), "+")}
-          {pays && <p className="flex justify-between gap-x-3 ps-7.5 pe-2"><span>Months to earn it back</span><output className="shrink-0 font-medium tabular-nums">{back(pays)}</output></p>}
-          {people.length > 0 && line(lines.length + 1, "The market", people, much(people[0]))}
-        </div>
+      <h2 dir={dir} className="mt-1 mb-3 text-[15px] leading-6 text-pretty text-muted-foreground wrap-anywhere">{sum.title}</h2>
+      {parts.length > 1 && <Segmented label="Which numbers" value={part} onChange={(to) => { setPart(to); setOpen(undefined) }} options={parts} className="flex flex-wrap *:[button]:flex-auto" />}
+      <div className="panes mt-4 text-[13px] leading-5" onPointerUp={() => setTimeout(lets) /* as the knobs do */} onPointerCancel={lets} onKeyUp={lets} onBlur={lets}>
+        {parts.map(([is]) => <section key={is} inert={part !== is} className="grid grid-cols-1 content-start gap-3">
+          <output className="plain">{plain[is](sum, HERE)}</output>
+          {body[is]()}
+        </section>)}
       </div>
       {all.some((n) => n.basis === "guess" && !n.url) && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("dig")} className="mt-3"><Globe />Look them up</Button>}
     </div>
   )
 }
 
-const STANDS = { guess: "A guess", found: "From the web", said: "Known" }, ROW = "flex w-full items-start gap-1.5 rounded-lg px-2 py-1 text-start transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-/** One number, with a sign for what it stands on, and what there is to do with it below. */
-function Number({ n, by, tag, open, onOpen, children }: { n: Count; by: string; tag?: string | false; open: boolean; onOpen: () => void; children: React.ReactNode }) {
-  const sign = useRef<HTMLSpanElement>(null), was = useRef(n.basis)
-  useEffect(() => { if (n.basis === "said" && was.current === "guess") pops(sign.current!); was.current = n.basis }, [n.basis])
+const STANDS = { guess: "A guess", found: "From the web", said: "Known" }, ROW = "-mx-2 w-[calc(100%+1rem)] rounded-lg px-2 py-1 text-start transition-colors outline-none enabled:hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", TAG = "inline-block rounded-full bg-foreground/10 px-2 text-xs leading-5 font-medium whitespace-nowrap"
+const Much = ({ n }: { n: Count }) => <bdi dir="ltr" className="font-medium tabular-nums">{much(n)}</bdi>
+
+/** What a number is, and what it stands on. It opens on the rest there is to it. */
+function Name({ n, open, onOpen, children }: { n: Count; open: boolean; onOpen: () => void; children: React.ReactNode }) {
   return (
-    <li>
-      <button type="button" data-hit aria-expanded={open} onClick={onOpen} className={ROW}>
-        <span aria-hidden className="w-2.5 shrink-0 text-muted-foreground">{by}</span>
-        <span ref={sign} className="relative mt-0.5 shrink-0">{n.basis === "found" ? <Globe className="size-4" /> : <Petal fill={n.basis === "guess" ? 0 : 1} />}<span className="sr-only">{STANDS[n.basis]}: </span></span>
-        <span className="min-w-0 flex-1 wrap-anywhere">
-          <bdi dir="ltr" className="font-medium tabular-nums">{much(n)}</bdi> {n.name}
-          {n.url && n.basis !== "found" && <> <Globe aria-hidden className="inline size-3.5 align-[-0.15em] text-muted-foreground" /><span className="sr-only">, a page says something of it</span></>}
-          {tag && <> <span ref={fades} className="inline-block rounded-full bg-foreground/10 px-2 text-xs leading-5 font-medium whitespace-nowrap">{tag}</span></>}
-        </span>
-      </button>
-      <Fold open={open}>{children}</Fold>
-    </li>
+    <button type="button" data-hit aria-expanded={open} onClick={onOpen} className={cn(ROW, "wrap-anywhere aria-expanded:bg-foreground/5")}>
+      <span className="sr-only">{STANDS[n.basis]}: </span>{children}
+      {n.url && <> <Globe aria-hidden className="inline size-3.5 align-[-0.15em] text-muted-foreground" />{n.basis !== "found" && <span className="sr-only">, a page says something of it</span>}</>}
+    </button>
   )
 }
 
-/** How much it is, to pull or to write, how much it has to be, and how one could find out. */
-function Pull({ n, was, pays, onPull, onWrite }: { n: Count; was: Count; pays?: [number, string]; onPull: (to: Ends) => void; onWrite: (to: Ends) => void }) {
+/** How much it is, to pull. Its beads are hollow while it is a guess. */
+function Rod({ n, was, mark, onPull }: { n: Count; was: Count; mark?: number; onPull: (to: Ends) => void }) {
   const [first] = useState(() => reach(was)), { top, step } = Math.max(n.high, was.high) > first.top ? reach(was) : first, held = useRef<"low" | "high" | "either">(undefined), free = useRef(0), notch = useRef(0)
+  const here = useRef<HTMLDivElement>(null), known = n.basis !== "guess", knew = useRef(known)
+  // Not the rod itself: it would move away from the hand that holds it.
+  useEffect(() => { if (known && !knew.current) pops(here.current!.firstElementChild!, here.current!); knew.current = known }, [known])
   const pull = (which: "low" | "high") => (e: React.ChangeEvent<HTMLInputElement>) => {
     const to = +e.target.value
     let end = held.current ?? which
@@ -104,20 +122,24 @@ function Pull({ n, was, pays, onPull, onWrite }: { n: Count; was: Count; pays?: 
   const end = (which: "low" | "high", name: string) => <input type="range" min={0} max={top} step={step} value={n[which]} aria-label={`${name}, ${n.name}`} aria-valuetext={much({ low: n[which], high: n[which], percent: n.percent })} onChange={pull(which)}
     onPointerDown={() => { clearTimeout(free.current); held.current = n.low === n.high ? "either" : which }} onPointerUp={lets} onPointerCancel={lets} />
   return (
-    <div className="grid gap-2 px-2 pt-1 pb-3">
-      <div dir="ltr" className="ends" data-one={n.low === n.high || undefined} style={{ "--a": n.low / top, "--b": n.high / top } as React.CSSProperties}>
-        <i aria-hidden />{pays && pays[0] <= top && <i aria-hidden className="pays" style={{ "--at": pays[0] / top } as React.CSSProperties} />}{end("low", "At least")}{end("high", "At most")}
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Written n={n} onWrite={onWrite} />
-        {pays && <span dir="ltr" className="text-muted-foreground">Worth it {pays[1]} about <bdi className="tabular-nums">{about(pays[0])}{n.percent && "%"}</bdi></span>}
-      </div>
-      {/* What a page says of it, else their own words for it, else how they could find it out. */}
-      {n.url ? <div><p dir={side(n.says!)} className="text-pretty wrap-anywhere">{n.says}</p><From {...n} url={n.url} /></div>
-        : <p dir={side(n.quote ?? n.how)} className="text-pretty text-muted-foreground wrap-anywhere">{n.quote ? `“${n.quote}”` : n.basis === "guess" && n.how}</p>}
+    <div ref={here} dir="ltr" className="ends" data-known={known || undefined} style={{ "--a": n.low / top, "--b": n.high / top } as React.CSSProperties}>
+      <i aria-hidden />{mark !== undefined && mark <= top && <i aria-hidden className="mark" style={{ "--at": mark / top } as React.CSSProperties} />}{end("low", "At least")}{end("high", "At most")}
     </div>
   )
 }
+
+/** How much it is, to write, how much it has to be, and how one could find out. */
+const More = ({ n, worth, onWrite }: { n: Count; worth?: [number, string]; onWrite: (to: Ends) => void }) => (
+  <div className="grid gap-2 pt-1.5 pb-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Written n={n} onWrite={onWrite} />
+      {worth && <span dir="ltr" className="text-muted-foreground">Worth it {worth[1]} about <bdi className="tabular-nums">{about(worth[0])}{n.percent && "%"}</bdi></span>}
+    </div>
+    {/* What a page says of it, else their own words for it, else how they could find it out. */}
+    {n.url ? <div><p dir={side(n.says!)} className="text-pretty wrap-anywhere">{n.says}</p><From {...n} url={n.url} /></div>
+      : <p dir={side(n.quote ?? n.how)} className="text-pretty text-muted-foreground wrap-anywhere">{n.quote ? `“${n.quote}”` : n.basis === "guess" && n.how}</p>}
+  </div>
+)
 
 /** The same in letters, for who knows it to the point. */
 function Written({ n, onWrite }: { n: Count; onWrite: (to: Ends) => void }) {

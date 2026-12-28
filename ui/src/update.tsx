@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { Check } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { RefreshCw } from "@/icons"
 import { Button } from "@/parts/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"

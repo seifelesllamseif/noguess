@@ -5,7 +5,7 @@ export type Petal = [foot: number, wide: number, bend: number, wide2: number, be
 type Flower = { y: number; turn: number; petals: { turn: number; petal: Petal }[]; dot: { y: number; r: number; stretch: number } };
 
 export const RING: Petal = [4.7, 4.76, 7.9, 3.64, 13.5, 16.1];
-const STEM: Petal = [7.1, 4.76, 10.3, 3.64, 15.9, 18.6];
+export const STEM: Petal = [7.1, 4.76, 10.3, 3.64, 15.9, 18.6];
 const BUD: Petal = [2.4, 2.7, 4.2, 2.3, 7, 8.6];
 const NONE: Petal = [2.4, 0, 2.4, 0, 2.4, 2.4];
 // nomiss's own, from its favicon.

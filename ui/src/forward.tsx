@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { research } from "@/idea"
 import { Flower, LEAF } from "@/flower"
 import { mascot } from "@/mascot"
 import { still, swaps } from "@/motion"
-import { FOUND, isAsk, says, skips } from "@/next"
+import { COPY, FOUND, isAsk, says, skips } from "@/next"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
 import { setPref, usePrefs } from "@/prefs"
@@ -34,7 +34,7 @@ export function Next() {
   const skip = isAsk(step) && skips(asked.current.was, mine), busy = !to || !skip && waits(to, now)
   const button = useRef<HTMLButtonElement>(null), what = JSON.stringify([idea?.id, v?.id, step, to]), label = busy ? "Working" : says(to, step, skip)
 
-  const itself = auto && !busy && to.does !== "build" && goesOn(now), long = step === FOUND || fresh === v?.id ? LOOK : SOON
+  const itself = auto && !busy && to.does !== "build" && goesOn(now), long = step === FOUND || step === COPY || fresh === v?.id ? LOOK : SOON
   useEffect(() => {
     if (!itself) return
     let t = 0
@@ -112,7 +112,7 @@ export function Next() {
       <span aria-hidden className="holds" />
       {itself && <span key={what} aria-hidden style={{ animationDuration: `${long}ms` }} className="fills absolute inset-0 bg-primary-foreground/20" />}
       <span key={label} ref={swaps} className="relative flex items-center gap-2">
-        {busy && <Flower fills={[0, 0, 0, 0, 0, 0]} working className="size-4" />}{label}{!busy && <Kbd className="bg-primary-foreground/15 text-[11px] text-primary-foreground pointer-coarse:hidden">{skip ? "Hold Space" : "Space"}</Kbd>}
+        {busy && <Flower working className="size-4" />}{label}{!busy && <Kbd className="bg-primary-foreground/15 text-[11px] text-primary-foreground pointer-coarse:hidden">{skip ? "Hold Space" : "Space"}</Kbd>}
       </span>
     </Button>
   )

@@ -1,5 +1,5 @@
 import { Check } from "lucide-react"
-import { cn } from "cn"
+import { cn } from "@/cn"
 import { NO_CLAUDE, PARTS, fills, type Idea, type Version } from "@/idea"
 import { Card, Field, Foot } from "@/ask"
 import { Petal } from "@/flower"
@@ -7,7 +7,7 @@ import { CircleAlert, PencilLine, Redo2, RefreshCw, Route, Undo2 } from "@/icons
 import { swaps } from "@/motion"
 import { WORK } from "@/next"
 import { Choice, type Option } from "@/options"
-import { Button, buttonVariants } from "@/parts/button"
+import { Button, buttonLook } from "@/parts/button"
 import { current, grows, leaveWrong, run, set, show, useKept, useNow } from "@/store"
 import { play } from "@/sound"
 import { Strip } from "@/timeline"
@@ -23,7 +23,7 @@ export function Above({ options, back, forth }: { options: Option[]; back?: (() 
   if (wrong) return (
     <Card label="It did not work" icon={<CircleAlert className="text-warning" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{wrong.why}</span>} onClose={leaveWrong}>
       {wrong.again && <Foot><span className="ms-auto" />
-        {wrong.why === NO_CLAUDE && <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "px-3.5")}>Get it</a>}
+        {wrong.why === NO_CLAUDE && <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer" className={cn(buttonLook({ variant: "secondary", size: "lg" }), "px-3.5")}>Get it</a>}
         <Button size="lg" onClick={wrong.again} className="px-3.5"><RefreshCw />Try again</Button>
       </Foot>}
     </Card>
