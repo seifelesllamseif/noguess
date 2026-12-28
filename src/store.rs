@@ -107,12 +107,19 @@ pub fn change(id: &str, how: impl FnOnce(&mut Value) -> Result<(), String>) -> R
 }
 /// One for all of them.
 fn changed(id: &str, how: &mut dyn FnMut(&mut Value) -> Result<(), String>) -> Result<Value, String> {
-    static ONE: Mutex<()> = Mutex::new(());
-    let _one = held(&ONE);
+    let _one = held(&CHANGE);
     let mut idea = get(id)?;
     how(&mut idea)?;
     hold(&mut idea);
     write(idea)
+}
+static CHANGE: Mutex<()> = Mutex::new(());
+
+/// Takes an idea away for good. What was at it is over: a change that comes later finds nothing, and brings nothing back.
+pub fn delete(id: &str) -> Result<(), String> {
+    let (_one, file) = (held(&CHANGE), file(id)?);
+    // Another page may have done so already.
+    fs::remove_file(&file).or_else(|e| if e.kind() == ErrorKind::NotFound { Ok(()) } else { Err(wrong(&file, &format!("deleted: {e}"))) })
 }
 
 /// No other idea has a project where this one just made its own: there is one map in a folder, and theirs was thrown away.

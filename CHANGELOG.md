@@ -2,6 +2,11 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
+## 0.1.5
+
+- **Delete an idea.** Point at one in the list on the left and press the bin. It asks first, because there is no way back. The project it is built in stays as it is, and a link you shared ends.
+- **Stopping the AI leaves the idea you look at alone.** When it was at work for another one, stopping it opened that one's step here.
+
 ## 0.1.4 (2026-12-28)
 
 - **Stop it where you see it.** A button at the top right ends noguess, as in nomiss, and the AI with it. It was only in the search. Start noguess again and the page goes on where it was, and in a terminal it says how to stop it there.

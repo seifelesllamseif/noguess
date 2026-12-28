@@ -150,6 +150,17 @@ fn whoever_is_put_out_is_out_at_once_and_does_not_come_back_by_the_link_and_the_
 }
 
 #[test]
+fn nobody_is_left_in_an_idea_that_is_deleted() {
+    let ours = open("deleted-share");
+    let (id, other) = (lending(&ours), lending(&ours));
+    let (link, stays) = (invite(&ours, &id), invite(&ours, &other));
+    let sara = enter(&ours, &link, "Sara");
+    ours.act(&id, json!({ "do": "delete" })).unwrap();
+    assert_eq!([&sara, &link, &stays].map(|token| code(&ours, token)), [403, 403, 401], "only that one is over");
+    assert_eq!(share(&ours, &id, "invite", "", true).unwrap_err(), "No such idea");
+}
+
+#[test]
 fn whoever_has_the_link_says_a_name_first_one_that_nobody_else_there_has() {
     let ours = open("names");
     let id = lending(&ours);

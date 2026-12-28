@@ -123,6 +123,13 @@
 [data-raining] { --solid: 100% !important; transition: --solid 0.2s ease-out; }
 @media (prefers-reduced-transparency: reduce) { [data-glass] :is(.bg-sidebar, .bg-popover) { background-color: var(--card) !important; background-image: none !important; backdrop-filter: none !important; } }
 
+/* The bin of an idea takes the place of the sign of its state while one is at its row. Where nothing can be held over that it is always there, beside it. */
+.entry .state { transition: opacity 0.15s ease-out; }
+@media (hover: hover) {
+  .entry:not(:hover, :has(.bin:is(:focus-visible, [aria-expanded="true"]))) .bin, .entry:is(:hover, :has(.bin:is(:focus-visible, [aria-expanded="true"]))) .state { opacity: 0; }
+}
+@media (hover: none) { .entry > :has(.state) { padding-inline-end: 2.5rem; } }
+
 /* The opacity slider, as the system's own: a thick track whose fill ends round, the end being the knob, in the colour of the fill. */
 .range { -webkit-appearance: none; appearance: none; height: 1.5rem; border-radius: 999px; cursor: pointer; outline: none;
   --fill: calc(var(--p) * (100% - 1.5rem) + 0.75rem);

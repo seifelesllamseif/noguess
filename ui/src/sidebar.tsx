@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/cn"
-import { Home } from "@/ask"
+import { Ends, Home } from "@/ask"
 import { STATES, fills } from "@/idea"
 import { Flower, Logo } from "@/flower"
 import { Help } from "@/help"
-import { OF_STATE, PanelLeft, Plus, Search, Settings } from "@/icons"
-import { comes, fades, grows, smooth, swaps } from "@/motion"
+import { OF_STATE, PanelLeft, Plus, Search, Settings, Trash2 } from "@/icons"
+import { comes, fades, grows, smooth, swaps, unfolds } from "@/motion"
 import { Button } from "@/parts/button"
 import { Separator } from "@/parts/separator"
 import { Percent } from "@/proven"
 import { Fold, isPhone } from "@/settings"
-import { go, set, show, useNow } from "@/store"
+import { forget, go, set, show, useNow } from "@/store"
 import { MOD, Tip } from "@/tip"
 import { Tree } from "@/tree"
 import { Version } from "@/update"
@@ -19,8 +19,9 @@ import { Version } from "@/update"
 const ROW = "relative flex min-h-8 w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-start leading-5 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset aria-[current]:bg-sidebar-accent aria-[current]:font-medium"
 const NAME = "min-w-0 flex-1 text-left text-pretty wrap-anywhere"
 const LIST = "flex min-h-0 flex-col gap-0.5 py-2", HEAD = "flex h-8 shrink-0 items-center justify-between ps-4 pe-2", SCROLLS = "goes-on relative grid min-h-0 auto-rows-max content-start gap-0.5 overflow-y-auto overscroll-contain px-2"
-/** An idea that was just started. Its name comes later, and may need less room. */
-const arrives = (el: HTMLElement | null) => { const gone = grows(el); comes(el); return gone }
+/** An idea in the list: the name of one that was just started comes later, and may need less room. One that is deleted gives its room back. */
+const stays = (el: HTMLElement | null) => { const grown = grows(el), gone = unfolds(el); return () => { grown?.(); gone?.() } }
+const arrives = (el: HTMLElement | null) => { comes(el); return stays(el) }
 
 export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min: boolean; onToggle: () => void; onSearch: () => void; settings: boolean; onSettings: () => void }) {
   const { idea, fresh, rows } = useNow(), label = min ? "Show the sidebar" : "Hide the sidebar", many = !idea && rows?.length, name = min && idea ? idea.name : min && many ? `${many} ${many > 1 ? "ideas" : "idea"}` : "noguess"
@@ -64,33 +65,49 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
   )
 }
 
+const ENTRY = "entry relative rounded-md hover:bg-sidebar-accent has-data-popup-open:bg-sidebar-accent"
+/** Takes an idea away, from its row. */
+function Bin({ id, name, folder, inner }: { id: string; name: string; folder?: string | false | null; /** The arrow of the row is at its right. */ inner?: boolean }) {
+  const { job, share, idea } = useNow(), phone = isPhone()
+  return <Ends name={`Delete ${name}`} tip="Delete" offset={6} icon={Trash2} side={phone ? "bottom" : "right"} align={phone ? "end" : "start"} sideOffset={phone ? 4 : 16}
+    className={cn("bin absolute top-0.5 end-0.5 size-7 hover:bg-transparent hover:text-destructive aria-expanded:bg-transparent aria-expanded:text-destructive dark:hover:bg-transparent", inner && "end-7")}
+    ask={<>Delete <bdi>{name}</bdi>?</>} lines={["It cannot be brought back.", folder && "Its project stays as it is.", job?.idea.id === id && "The AI stops too.", idea?.id === id && share?.open && "The link you shared ends."]} does="Delete" onSure={() => void forget(id)} />
+}
+
 /** The idea one is at, which opens the list of the others below it: who works on one is not shown the rest. Without an idea all of them are there. */
 function Ideas({ then }: { then: (go: () => void) => () => void }) {
-  const { rows, idea } = useNow(), [had] = useState(() => new Set(rows?.map((r) => r.id))), [all, setAll] = useState(false), others = rows?.filter((r) => r.id !== idea?.id) ?? []
+  const { rows, idea } = useNow(), [had] = useState(() => new Set(rows?.map((r) => r.id))), [all, setAll] = useState(false), others = rows?.filter((r) => r.id !== idea?.id) ?? [], more = all && others.length > 0
   // Another one was opened: that is all one wanted from the list.
   useEffect(() => setAll(false), [idea?.id])
   const list = (
     <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills, proven, folder }) => {
       const Sign = OF_STATE[state]
       return (
-        <button key={id} ref={had.has(id) ? grows : arrives} type="button" onClick={then(() => void show(id))} className={ROW}>
-          <Flower fills={fills} /><span className={NAME}><bdi key={name} ref={swaps} className="block">{name}</bdi><Home folder={folder} className="text-xs" /></span><Percent n={proven} /><Sign className="mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
-        </button>
+        <div key={id} ref={had.has(id) ? stays : arrives} className={ENTRY}>
+          <button type="button" onClick={then(() => void show(id))} className={ROW}>
+            <Flower fills={fills} /><span className={NAME}><bdi key={name} ref={swaps} className="block">{name}</bdi><Home folder={folder} className="text-xs" /></span><Percent n={proven} /><Sign className="state mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
+          </button>
+          <Bin id={id} name={name} folder={folder} />
+        </div>
       )
     })}</div>
   )
+  const folder = !idea?.map?.off && idea?.map?.folder
   if (!idea) return (
-    <nav key="all" ref={fades} aria-label="Ideas" className={LIST}><div className={HEAD}><h2 className="font-medium">Ideas</h2></div>{list}</nav>
+    <nav key="all" ref={swaps} aria-label="Ideas" className={LIST}><div className={HEAD}><h2 className="font-medium">Ideas</h2></div>{list}</nav>
   )
   return (
-    <nav key="one" ref={fades} aria-label="Ideas" className="shrink-0 pt-2">
+    <nav key="one" ref={swaps} aria-label="Ideas" className="shrink-0 pt-2">
       <div className="px-2 pb-2">
-        <button type="button" aria-expanded={all} disabled={!others.length} onClick={() => setAll(!all)} className={cn(ROW, "font-medium enabled:aria-expanded:bg-sidebar-accent disabled:hover:bg-transparent")}>
-          <Flower fills={fills(idea.versions.find((v) => v.id === idea.current)?.sheet)} /><span className={NAME}><bdi key={idea.name} ref={swaps} className="block">{idea.name}</bdi><Home folder={!idea.map?.off && idea.map?.folder} className="text-xs" /></span>
-          {others.length > 0 && <><span className="sr-only">, the other ideas</span><ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-spring motion-reduce:transition-none", all && "rotate-180")} /></>}
-        </button>
+        <div className={ENTRY}>
+          <button type="button" aria-expanded={more} disabled={!others.length} onClick={() => setAll(!all)} className={cn(ROW, "font-medium enabled:aria-expanded:bg-sidebar-accent disabled:hover:bg-transparent")}>
+            <Flower fills={fills(idea.versions.find((v) => v.id === idea.current)?.sheet)} /><span className={cn(NAME, "pe-7")}><bdi key={idea.name} ref={swaps} className="block">{idea.name}</bdi><Home folder={folder} className="text-xs" /></span>
+            {others.length > 0 && <><span className="sr-only">, the other ideas</span><ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-spring motion-reduce:transition-none", more && "rotate-180")} /></>}
+          </button>
+          <Bin id={idea.id} name={idea.name} folder={folder} inner={others.length > 0} />
+        </div>
       </div>
-      <Fold open={all}>{list}</Fold>
+      <Fold open={more}>{list}</Fold>
     </nav>
   )
 }

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowUp, X } from "lucide-react"
 import { Button } from "@/parts/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { cn } from "@/cn"
-import { Folder } from "@/icons"
+import { Folder, type Icon } from "@/icons"
 import { EASE, rolls, smooth, still, swaps } from "@/motion"
 import { Tip } from "@/tip"
 
@@ -94,6 +95,26 @@ export function Field({ label, hint = label, action = "Send", value, most = 4000
 
 /** The card's last line: quiet ways out at the start, the one thing to do at the end. */
 export const Foot = ({ children }: { children: React.ReactNode }) => <div className="flex shrink-0 flex-wrap items-center gap-2 p-1">{children}</div>
+
+/** The button for what has no way back. It asks once more beside what it stands in, with the focus on what changes nothing, and what is sure happens once that is gone. */
+export function Ends({ name, tip = name, offset, icon: Icon, ask, lines, does, onSure, className, ...at }: {
+  name: string; tip?: string; /** Of the tip. */ offset?: number; icon: Icon; ask: React.ReactNode; /** What goes along with it, and what does not. */ lines: (string | false | null | undefined)[]; does: string; onSure: () => void; className?: string
+} & Pick<React.ComponentProps<typeof PopoverContent>, "side" | "align" | "sideOffset">) {
+  const [open, setOpen] = useState(false), sure = useRef(false), button = useRef<HTMLButtonElement>(null)
+  return (
+    <Popover open={open} onOpenChange={setOpen} onOpenChangeComplete={(open) => { if (!open && sure.current) { sure.current = false; onSure() } }}>
+      <Tip label={tip} side="bottom" offset={offset}><PopoverTrigger ref={button} render={<Button variant="ghost" size="icon" aria-label={name} className={cn("text-muted-foreground", className)} />}><Icon /></PopoverTrigger></Tip>
+      <PopoverContent {...at} anchor={() => button.current!.parentElement} aria-label={name} className="w-60 gap-3 rounded-xl p-4">
+        <p className="font-medium text-pretty wrap-anywhere">{ask}</p>
+        <div className="text-muted-foreground">{lines.map((line) => line && <p key={line}>{line}</p>)}</div>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="secondary" size="sm" onClick={() => { sure.current = true; setOpen(false) }} className="bg-destructive/10 text-destructive hover:bg-destructive/15">{does}</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 export const Wrong = ({ children }: { children: React.ReactNode }) => (children ? <p role="alert" className="px-2 py-1 text-destructive wrap-anywhere first-letter:uppercase">{children}</p> : null)
 

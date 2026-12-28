@@ -97,9 +97,10 @@ const listeners = new Set<() => void>()
 export const set = (next: Partial<Now>) => { now = { ...now, ...next }; listeners.forEach((l) => l()) }
 export const useNow = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => now)
 export const current = (idea = now.idea) => idea?.versions.find((v) => v.id === idea.current)
+const TIES = "noguess-ties-"
 /** Where someone put the ties of the wires of this idea (ties.ts). */
-export const tied = (): Record<string, Kept> => { try { return JSON.parse(localStorage.getItem(`noguess-ties-${now.idea?.id}`)!) ?? {} } catch { return {} } }
-export const tie = (key: string, as?: Kept) => localStorage.setItem(`noguess-ties-${now.idea?.id}`, JSON.stringify({ ...tied(), [key]: as }))
+export const tied = (): Record<string, Kept> => { try { return JSON.parse(localStorage.getItem(TIES + now.idea?.id)!) ?? {} } catch { return {} } }
+export const tie = (key: string, as?: Kept) => localStorage.setItem(TIES + now.idea?.id, JSON.stringify({ ...tied(), [key]: as }))
 
 // Apart from all else: it changes many times a second, and only what shows it is drawn again.
 /** One search, and how long it took. */
@@ -197,6 +198,14 @@ export async function take(folder: string) {
   void refresh()
 }
 
+/** Takes an idea away for good, and ends what the AI is at for it. */
+export const forget = (id: string) => call<null>("/api/ideas/" + id, { do: "delete" }).then(() => {
+  if (now.job?.idea.id === id) stopping?.abort()
+  if (now.idea?.id === id) open(null)
+  keep("localStorage", TIES + id, null)
+  set({ rows: now.rows?.filter((r) => r.id !== id) ?? null, last: now.last === id ? null : now.last, news: now.news?.id === id ? null : now.news })
+}, failed)
+
 /** Ends noguess itself, with what the AI is at: someone else may have started it, where no terminal shows it. */
 export const end = () => { if (now.job) stop(); return call("/api/stop", {}).then(() => { set({ door: "stopped" }); wakes() }, failed) }
 /** Once it runs again the page goes on where it was. It is not gone at once: a PDF comes to its end first. */
@@ -235,7 +244,7 @@ export async function run(what: Work, more: { n?: number; answers?: ReturnType<t
     return true
   } catch (e) {
     // Back to where they were, with what they wrote there.
-    set({ job: null, ...((now.step === WORK || from && !now.step && !now.card && !now.part) && { step: from }), ...(!mine.signal.aborted && { wrong: { why: (e as Error).message, again } }) })
+    set({ job: null, ...(now.idea?.id === on.id && (now.step === WORK || from && !now.step && !now.card && !now.part) && { step: from }), ...(!mine.signal.aborted && { wrong: { why: (e as Error).message, again } }) })
     if (!mine.signal.aborted) { tell("failed", on.name, (e as Error).message); void anew(on.id) }
     return false
   } finally { removeEventListener("beforeunload", leaving) }

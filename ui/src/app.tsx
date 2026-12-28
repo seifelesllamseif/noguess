@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Check, ChevronDown, Ellipsis, Square } from "lucide-react"
 import { cn } from "@/cn"
+import { Ends } from "@/ask"
 import { STATES, copied as cloned, counted, looked, research, unplanned, type State } from "@/idea"
 import { GoButton, Slide, Zoom } from "@/bar"
 import { Build } from "@/build"
@@ -22,7 +23,6 @@ import { SIZE, type Option } from "@/options"
 import { Palette, type Action } from "@/palette"
 import { Button } from "@/parts/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/parts/dropdown-menu"
-import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { Separator } from "@/parts/separator"
 import { TooltipProvider } from "@/parts/tooltip"
 import { usePrefs } from "@/prefs"
@@ -196,20 +196,8 @@ function Page() {
 
 /** Ends noguess itself, from where nomiss has that too. */
 function Quit() {
-  const { job, share } = useNow(), [open, setOpen] = useState(false)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Tip label="Stop noguess" side="bottom"><PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Stop noguess" className="text-muted-foreground" />}><Power /></PopoverTrigger></Tip>
-      <PopoverContent side="bottom" align="end" sideOffset={8} anchor={() => document.querySelector("main ~ header")} aria-label="Stop noguess" className="w-60 gap-3 rounded-xl p-4">
-        <p className="font-medium">Stop noguess?</p>
-        <div className="text-muted-foreground">{job && <p>The AI stops too.</p>}{share?.open && <p>The link you shared ends.</p>}<p>Your ideas stay.</p></div>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button variant="secondary" size="sm" onClick={() => void end()} className="bg-destructive/10 text-destructive hover:bg-destructive/15">Stop</Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
+  const { job, share } = useNow()
+  return <Ends name="Stop noguess" icon={Power} side="bottom" align="end" sideOffset={8} ask="Stop noguess?" lines={[job && "The AI stops too.", share?.open && "The link you shared ends.", "Your ideas stay."]} does="Stop" onSure={() => void end()} />
 }
 
 /** Where the idea stands: the person says so, whenever the AI is not at it. */

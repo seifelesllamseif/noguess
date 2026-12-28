@@ -121,7 +121,8 @@ window it is under the three dots of the bar.
 No AI rates your idea. What there is to say about it is counted: [how much of it is
 proven](#how-much-is-proven), who of those you shared it with calls a line right, each asked without
 knowing what the others said, and what your numbers come to. An idea is **Shaping**, **Parked**,
-**Dropped** or **Building** because you say so, and a dropped one is kept too.
+**Dropped** or **Building** because you say so, and a dropped one is kept until you
+[delete it](#your-files).
 
 ## What counts as known
 
@@ -295,8 +296,10 @@ while you look elsewhere, by sound, by notification or both, and are off until y
 ## Your files
 
 Each idea is one JSON file in `~/.noguess`. Copy the folder to keep a second one or to take
-your ideas to another computer. To delete an idea for good, delete its file: its name is at
-the end of the page's address, after the `#`.
+your ideas to another computer.
+
+To delete an idea, point at it in the list on the left and press the bin. It asks first, because
+there is no way back. The project it is built in stays as it is, and a link you shared ends.
 
 ## Environment variables
 

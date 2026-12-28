@@ -349,6 +349,7 @@ async function screens(name, options, which) {
   };
   const bars = async ({ page, look, press, away, side }) => {
     await side(); await look("the sidebar");
+    await press(/^Delete /); await look("delete it?", DIALOG); await press("Cancel");
     await press("Settings"); await page.getByRole("radio", { name: "Sound", exact: true }).click(); await sleep(350); await look("settings", DIALOG); await away();
     await press("Help"); await look("help", DIALOG); await page.getByRole("tab", { name: "Keys" }).click(); await sleep(400); await look("keys", DIALOG); await away();
     await press("Search"); await look("search"); await page.keyboard.type("zzz"); await look("nothing found"); await away();
@@ -2446,8 +2447,12 @@ async function stopping() {
   await page.setViewportSize({ width: 640, height: 700 }); await button(page, "New idea").click(); await button(page, "Hide the sidebar").click(); await still(page);
   await button(page, /^\d+ ideas, show them$/).click(); await pick("Neighbours who"); await button(page, "Hide the sidebar").click(); await still(page);
   assert.ok(await page.evaluate(() => document.querySelector("aside").getBoundingClientRect().right < document.querySelector("main ~ header").getBoundingClientRect().left), "the two bars lie over each other");
+  // What it was at for one idea leaves another as it is.
+  await page.setViewportSize({ width: 1440, height: 900 }); await rewrite(page, "stopping", (v) => { v.numbers = NUMBERS; v.text += " SLOWLY"; }); const comes = async () => (await page.locator(TOOLS).getByRole("button").nth(1).innerText()).trim(), first = await comes();
+  await button(page, "Show the sidebar").click(); await button(page, /^Neighbours who/).click(); await pick("A shelf"); await more(page, "Numbers"); await button(page, "Look them up").click(); await button(page, "Stop").waitFor();
+  await button(page, /^A shelf/).click(); await pick("Neighbours who"); await button(page, "Stop").click(); await button(page, "Stop").waitFor({ state: "detached" }); await still(page); assert.equal(await comes(), first);
   // What the AI is at ends with it, and does not begin again by itself.
-  await page.setViewportSize({ width: 1440, height: 900 }); await slowly(page, "stopping-2"); await stops(page);
+  await slowly(page, "stopping-2"); await stops(page);
   await page.getByRole("switch", { name: "Auto" }).click(); await button(page, "Ask me").click(); await button(page, "Stop").waitFor();
   const panel = page.getByRole("dialog", { name: "Stop noguess" }), quit = button(page, "Stop noguess");
   await quit.click(); await panel.getByRole("button", { name: "Cancel" }).click(); await panel.waitFor({ state: "detached" }); assert.equal(await button(page, "Stop").count(), 1, "it ends without a yes");
@@ -2457,11 +2462,45 @@ async function stopping() {
   assert.deepEqual([await title(), await button(page, "Stop").count(), await page.getByRole("switch", { name: "Auto" }).getAttribute("aria-checked")], ["Neighbours who lend each other tools and ladders in one building", 0, "false"]);
 }
 
+/** An idea goes for good once the person said so twice: one of the list, and the one that is open with all that goes on in it. */
+async function deleting() {
+  for (const [id, name] of [["deleting", "A boat for the street"], ["deleting-2", "A piano in the hall"], ["deleting-3", "A swing in the yard"]]) idea(id, name);
+  const page = await fresh("a bin", { reducedMotion: "reduce" }), aside = page.locator("aside"), row = (name) => aside.locator(".entry", { hasText: name }), bin = (name) => button(page, `Delete ${name}`), panel = page.getByRole("dialog", { name: /^Delete / });
+  const shows = (name) => row(name).evaluate((e) => [".bin", ".state"].map((at) => getComputedStyle(e.querySelector(at)).opacity)), there = () => readdirSync(temp).filter((f) => /^deleting/.test(f)), gone = async (name) => { await until(async () => !await row(name).count(), `${name} is still in the list`); await still(page); };
+  await page.goto(given); await aside.waitFor(); await still(page);
+  // It takes the place of the sign of the state while one is at the row, and asks beside that: nothing covers what it is about.
+  assert.deepEqual(await shows("A piano"), ["0", "1"], "a bin on every idea is a lot to look at");
+  await row("A piano").hover(); await until(async () => String(await shows("A piano")) === "1,0", "there is no bin at the idea they point at");
+  const asks = () => until(() => page.evaluate(() => document.activeElement.innerText === "Cancel"), "Enter deletes it at once");
+  await bin("A piano in the hall").click(); await panel.getByText("Delete A piano in the hall?").waitFor(); await asks(); await still(page);
+  assert.ok(await page.evaluate(() => document.querySelector("[role=dialog]").getBoundingClientRect().left > document.querySelector("aside").getBoundingClientRect().right), "the panel lies over the list");
+  await page.keyboard.press("Enter"); await panel.waitFor({ state: "detached" }); assert.equal(there().length, 3, "it is deleted without a yes");
+  // By keys too. The others stay.
+  await row("A piano").getByRole("button").first().focus(); await page.keyboard.press("Tab"); await until(async () => String(await shows("A piano")) === "1,0", "who has no mouse does not see the bin");
+  await page.keyboard.press("Enter"); await asks(); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await gone("A piano");
+  assert.deepEqual(there(), ["deleting-3.json", "deleting.json"]);
+  // One that cannot be deleted is still there, and the page says why.
+  await page.route("**/api/ideas/deleting-3", (route) => route.fulfill({ body: '{"error":"deleting-3.json cannot be deleted: it is locked"}' }));
+  const sure = async (name) => { await row(name).hover(); await bin(name).click(); await panel.getByRole("button", { name: "Delete" }).click(); await panel.waitFor({ state: "detached" }); };
+  await sure("A swing in the yard"); await page.getByText("it is locked").waitFor(); assert.equal(await row("A swing").count(), 1); await button(page, "Close").click();
+  // The open one takes along what the AI is at and who was let in, and the page is where one starts.
+  await row("A boat").getByRole("button").first().click(); await page.waitForFunction(() => document.querySelector("h1").innerText.startsWith("A boat")); await still(page);
+  await slowly(page, "deleting"); await link(page, "deleting"); await page.reload(); await aside.waitFor(); await still(page); await page.evaluate(() => localStorage.setItem("noguess-ties-deleting", "{}"));
+  await button(page, "Ask me").click(); await button(page, "Stop").waitFor(); await button(page, /^A boat for the street/).hover(); await bin("A boat for the street").click();
+  await panel.getByText("The AI stops too").waitFor(); await panel.getByText("The link you shared ends").waitFor(); await panel.getByRole("button", { name: "Delete" }).click();
+  await page.waitForFunction(() => document.querySelector("h1").innerText === "noguess"); await gone("A boat");
+  assert.deepEqual([there(), await button(page, "Stop").count(), await button(page, "Close").count(), new URL(page.url()).hash, await page.evaluate(() => localStorage.getItem("noguess-ties-deleting")), await page.locator(WRONG).count()], [["deleting-3.json"], 0, 0, "", null, 0]);
+  // Where nothing can be held over it, it is there beside the sign.
+  const hand = await fresh("a bin under a finger", { ...small(390), reducedMotion: "reduce" }); await hand.goto(given); await hand.locator("aside").waitFor(); if (await button(hand, "Show the sidebar").count()) await button(hand, "Show the sidebar").click(); await still(hand);
+  const [first, second] = await hand.locator("aside .entry", { hasText: "A swing" }).evaluate((e) => [".state", ".bin"].map((at) => { const it = e.querySelector(at); return { light: getComputedStyle(it).opacity, ...it.getBoundingClientRect().toJSON() }; }));
+  assert.ok(first.light === "1" && second.light === "1" && first.right <= second.left + 6, "no bin, or it lies over the sign");
+}
+
 const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "real", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, timing, planning, scoring, trying, starting, stopping,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, timing, planning, scoring, trying, starting, stopping, deleting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.

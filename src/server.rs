@@ -68,6 +68,8 @@ fn handle(stream: &TcpStream, key: &str, known: &dyn Fn(&str)) -> io::Result<()>
             ("", said) => store::create(said),
             (folder, _) => handover::bring(folder, &store::built).and_then(store::receive),
         }, 400),
+        // With whoever was let in to it.
+        ("POST", ["ideas", id]) if word("do") == "delete" => Answer::said(store::delete(id).map(|()| { share::remove(id, ""); Value::Null }), 400),
         ("POST", ["ideas", id]) => return stream_of(stream, &|gone, say| act(id, &body, gone, say)),
         // The page says all that is on it, and gets the file.
         ("POST", ["pdf"]) => match local::pdf(word("html")) {

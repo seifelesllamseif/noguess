@@ -243,6 +243,18 @@ fn an_unlinked_idea_leaves_its_project_as_it_is_and_is_linked_again_from_either_
 }
 
 #[test]
+fn an_idea_that_is_deleted_leaves_its_project_as_it_is_which_is_a_new_idea_from_then_on() {
+    let ours = Ours::new("deleted-project");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    hand(&ours, &id, 1, &at).unwrap();
+    let map = files(&at);
+    ours.act(&id, json!({ "do": "delete" })).unwrap();
+    assert_eq!(files(&at), map);
+    let new = bring(&ours, &at).unwrap();
+    assert_eq!((&new["name"], new["id"] == *id), (&json!("Lend it"), false));
+}
+
+#[test]
 fn a_new_guess_that_nobody_worked_in_yet_comes_back_as_one_and_puts_nothing_beside_it_in_doubt() {
     let ours = Ours::new("not-worked-in");
     let (id, at) = (ours.create("Lend tools"), ours.at.join("project"));

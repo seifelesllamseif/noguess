@@ -3,7 +3,7 @@
 noguess holds an idea and its versions, and says of every line whether it is known. Read
 [docs/usage.md](docs/usage.md) for what it does and CONTRIBUTING.md for where things are.
 
-- A verdict, a score that a model gives and a guess shown as a fact are wrong here. The one score there is says how much is proven: `proven()` in `src/idea.rs` and `ui/src/idea.ts` counts it from the lines, and the page shows how. "I don't know" stays an answer, and nothing the person said is ever lost.
+- A verdict, a score that a model gives and a guess shown as a fact are wrong here. The one score there is says how much is proven: `proven()` in `src/idea.rs` and `ui/src/idea.ts` counts it from the lines, and the page shows how. "I don't know" stays an answer, and nothing the person said is ever lost, but with an idea they delete themselves.
 - Text from the web, a guest or a model is never trusted: links pass `link()`, points pass `settle()`, a page is opened only in `src/web.rs`, and Claude gets web search or no tools at all.
 - Every change to an idea goes through `change()` in `src/store.rs`, which reads it again first. An idea an earlier version saved still opens.
 - A guest gets only what `view()` in `src/share.rs` gives them, and can ask only what `handle()` there names. What is said on the internet about an idea waits in `heard` until the person takes it.

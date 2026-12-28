@@ -181,6 +181,25 @@ fn changes_at_the_same_time_all_stay() {
 }
 
 #[test]
+fn an_idea_that_is_deleted_is_gone_and_nothing_that_comes_later_brings_it_back() {
+    let ours = Ours::new("deleted");
+    let (stays, delete) = (ours.create("One that stays"), |id: &str| ours.act(id, json!({ "do": "delete" })));
+    fs::write(ours.at.join("secret.json"), "{}").unwrap();
+    for _ in 0..12 {
+        let id = ours.create("An app that finds lost socks");
+        thread::scope(|scope| {
+            for n in 0..8 { let (ours, id) = (&ours, &id); scope.spawn(move || { let _ = ours.act(id, json!({ "do": "answer", "v": 1, "answers": [{ "q": format!("q{n}"), "how": "later" }] })); }); }
+            // Another page may have done so already.
+            for _ in 0..2 { assert_eq!(delete(&id), Ok(Value::Null)) }
+        });
+        assert_eq!((ours.at.join(format!("ideas/{id}.json")).exists(), ours.act(&id, json!({ "do": "state", "v": 1, "state": "parked" })).unwrap_err()), (false, "No such idea".into()));
+    }
+    for id in ["..%2fsecret", "../secret"] { assert!(delete(id).is_err(), "{id}") }
+    assert!(ours.at.join("secret.json").exists());
+    assert_eq!(common::all(&ours.ask("GET /api/ideas", None).unwrap(), "id"), [stays.as_str()]);
+}
+
+#[test]
 fn an_id_leads_nowhere_else_and_a_broken_file_hides_no_other() {
     let ours = Ours::new("broken");
     ours.create("One");
