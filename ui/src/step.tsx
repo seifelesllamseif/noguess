@@ -7,9 +7,10 @@ import { Brief } from "@/brief"
 import { Copycat } from "@/copycat"
 import { Flower, Petal } from "@/flower"
 import { CircleHelp, Globe, RefreshCw } from "@/icons"
+import { Lately } from "@/lately"
 import { mascot } from "@/mascot"
 import { follows, pops } from "@/motion"
-import { ALL, COPY, FOUND, PLAN, SUM, TRY, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
+import { ALL, COPY, FOUND, NOW, PLAN, SUM, TRY, WORK, asks, finds, news, skips, some, type Ask, type Given } from "@/next"
 import { Sum } from "@/numbers"
 import { Button } from "@/parts/button"
 import { Kbd } from "@/parts/kbd"
@@ -36,6 +37,7 @@ export function Step({ idea, v, step, job }: { idea: Idea; v: Version; step: str
   if (step === COPY || step === WORK && job?.what === "copy") return <Copycat idea={idea} v={v} job={step === WORK ? job : null} />
   if (step === WORK) return job && <Working job={job} />
   if (step === FOUND) return <Found idea={idea} v={v} />
+  if (step === NOW) return <Lately idea={idea} v={v} />
   if (step === TRY) return <Trying idea={idea} />
   if (step === SUM) return <Sum idea={idea} v={v} />
   if (step === PLAN) return <Brief idea={idea} v={v} />

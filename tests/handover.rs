@@ -470,6 +470,27 @@ fn what_a_copy_lacks_goes_to_a_map_that_is_there_as_the_guess_it_is_and_comes_ba
 }
 
 #[test]
+fn what_is_new_since_goes_to_a_map_that_is_there_and_no_way_back_loses_it() {
+    let ours = Ours::new("new-since");
+    let (id, at) = (lending(&ours), ours.at.join("project"));
+    let adds = || ours.ask(&format!("GET /api/projects?id={id}"), None).unwrap()["adds"].clone();
+    let now = |idea: &Value| idea["versions"].as_array().unwrap().last().unwrap()["sheet"]["points"].as_array().unwrap().iter().filter(|p| p["now"] == true).map(|p| format!("{} {} {}", p["text"].as_str().unwrap(), p["basis"].as_str().unwrap(), p["date"].as_str().unwrap())).collect::<Vec<_>>();
+    hand(&ours, &id, 1, &at).unwrap();
+    ours.change(&id, |idea| idea["versions"][0]["sheet"]["points"].as_array_mut().unwrap().extend([
+        json!({ "part": "why", "text": "Berlin pays for it", "basis": "found", "url": "https://n.example", "date": "2026-12-20", "quote": "the city pays", "now": true }),
+        json!({ "part": "who", "text": "Students ask for it", "basis": "guess", "url": "https://m.example", "date": "2026-12-01", "now": true })]));
+    // It says the same there as before, which is no news here: these two were never told it.
+    let both = ["Berlin pays for it found 2026-12-20", "Students ask for it guess 2026-12-01"];
+    let back = bring(&ours, &at).unwrap();
+    assert_eq!((back["versions"].as_array().unwrap().len(), now(&back), adds()), (1, both.map(String::from).to_vec(), json!(2)));
+    hand(&ours, &id, 1, &at).unwrap();
+    assert!(read(&at, "01-idea/value-proposition.md").contains("Berlin pays for it") && read(&at, "01-idea/value-proposition.md").contains("- Found on the web: Berlin pays for it (https://n.example) from 2026-12-20: \"the city pays\"\n"), "{}", read(&at, "01-idea/value-proposition.md"));
+    assert!(read(&at, WHO).contains("- [ ] Confirm with the user, then write in the Decision, what the idea says now: Students ask for it\n"), "{}", read(&at, WHO));
+    let back = bring(&ours, &at).unwrap();
+    assert_eq!((back["versions"].as_array().unwrap().len(), now(&back), adds()), (1, both.map(String::from).to_vec(), json!(0)));
+}
+
+#[test]
 fn a_guess_it_told_them_to_take_out_is_one_still_where_somebody_put_it_and_one_they_took_back_is_theirs() {
     let (hard, risk) = ("01-idea/hard-to-copy.md", "01-idea/assumptions.md");
     let ours = Ours::new("put-away");

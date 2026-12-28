@@ -8,10 +8,10 @@ export type All = Record<string, Given>
 export const skips = (was?: Given, is?: Given) => (!was || was.how === "skip") && (!is?.said || is.how === "pick")
 /** One thing the person is asked: a guess, by its place in the sheet, or a question of the AI. The engine knows it by its `q`. */
 export type Ask = { q: string; options: string[]; point?: Point; n?: number }
-/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, the numbers, the brief, what a copy of it lacks, and how much of all is proven. */
-export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum", PLAN = "#plan", COPY = "#copy", ALL = "#all"
+/** What is no question: what was found, that the AI has asked already, what it is at, what is to be tried out, the numbers, the brief, what a copy of it lacks, what is new about it, and how much of all is proven. */
+export const FOUND = "#found", ASKED = "#asked", WORK = "#work", TRY = "#try", SUM = "#sum", PLAN = "#plan", COPY = "#copy", NOW = "#now", ALL = "#all"
 /** Whether a step is something they are asked. */
-export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM, PLAN, COPY, ALL].includes(step)
+export const isAsk = (step?: string | null) => !!step && ![FOUND, WORK, TRY, SUM, PLAN, COPY, NOW, ALL].includes(step)
 
 const ORDER = Object.keys(PARTS) as Part[]
 /** All there is to say about a version, around the flower. A guess that was called right stays among them: nothing is counted anew half way. */
@@ -36,10 +36,10 @@ export type Todo = { does: Does; q?: string; /** How many guesses, or questions,
 
 /** How many things a search brought back. */
 export const finds = (web?: Research) => web ? web.others.length + web.support.length + web.against.length + web.answers.length : 0
-/** The version whose finds are not worked in yet: neither did the person see them, nor was what grew out of it made from them. An earlier noguess did not say so, but its lines do. */
+/** The version whose finds are not worked in yet: neither did the person see them, nor was what grew out of it made from them. An earlier noguess did not say so, but its lines do: those that are new are from another search. */
 export function news(idea: Idea, v: Version, of: (v: number) => All): Version | undefined {
   const before = roots(idea, v), at = before.findIndex((x) => x.research), web = before[at]
-  return web && finds(web.research) && !of(web.id)[FOUND] && !before.slice(0, at).some((x) => x.used || x.sheet?.points.some((p) => p.basis === "found")) ? web : undefined
+  return web && finds(web.research) && !of(web.id)[FOUND] && !before.slice(0, at).some((x) => x.used || x.sheet?.points.some((p) => p.basis === "found" && !p.now)) ? web : undefined
 }
 
 /**

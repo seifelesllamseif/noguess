@@ -2,6 +2,10 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
+## 0.1.3
+
+- **Why now.** It searches the web for what is new about your idea in the last year: a law, a price, a new tool, somebody who asks for just this. Each find falls into a small sea at its own day, and lifts your idea or lets it down. Press one to read it, with its page and how old it is. What could not be checked is a guess, and only floats there until you say it is right. **Follow what is new** shows three ways your idea could go along with it.
+
 ## 0.1.2 (2026-12-28)
 
 - **One thing at a time.** The bar has one button for whatever comes next, always in the same place, and Space presses it from anywhere. Each guess and each question stands on the card by itself: press 1, 2 or 3 to answer, and it goes on to the next. To skip one, hold Space for a moment: you see **Skip** fill up, and a tap skips nothing. After the last one your answers are worked in, the web is searched, and **Build it** lights up only when nothing is left to do before that.

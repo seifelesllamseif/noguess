@@ -133,8 +133,8 @@ function LetGo({ heard }: { heard: Heard[] }) {
 }
 
 /** How often people type that into Google: only there can one see it. */
-const Trends = ({ land = "", typed = [] }: Research) => typed.length > 0 && (
-  <Tip label={typed.join(", ")} offset={6}><a href={`https://trends.google.com/trends/explore?date=today%205-y&geo=${land.toUpperCase()}&q=${typed.map((words) => encodeURIComponent(words.replaceAll(",", " "))).join(",")}`} target="_blank" rel="noreferrer" className={cn(buttonLook({ variant: "ghost" }), "text-muted-foreground")}><span className="max-sm:hidden">Google</span>Trends<ArrowUpRight /></a></Tip>
+export const Trends = ({ land = "", typed = [], size }: Pick<Research, "land" | "typed"> & { size?: "sm" }) => typed.length > 0 && (
+  <Tip label={typed.join(", ")} offset={6}><a href={`https://trends.google.com/trends/explore?date=today%205-y&geo=${land.toUpperCase()}&q=${typed.map((words) => encodeURIComponent(words.replaceAll(",", " "))).join(",")}`} target="_blank" rel="noreferrer" className={cn(buttonLook({ variant: "ghost", size }), "text-muted-foreground")}><span className={size ? "sr-only" : "max-sm:hidden"}>Google</span>Trends<ArrowUpRight /></a></Tip>
 )
 
 /** Which page it is from, how old that is, and that nobody found it there. */

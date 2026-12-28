@@ -52,6 +52,9 @@ someone else or a real try all of it. What speaks against the idea takes as much
 somebody takes your idea to one, with a single prompt. What they still lack in the morning is what
 is hard to copy about it, or nothing, and then you know that too.
 
+**Why now?** A law, a price, a new tool, somebody who asks for just this: noguess looks for what is
+new in the last year, and shows what lifts your idea and what lets it down. Then you can go along with it.
+
 **There are ways to find out.** noguess makes a sum of the idea, from what it costs to start to how
 many people there are, and you pull its numbers to see which of them it hangs on. And it finds the
 smallest thing to try out there, with what would show you are wrong written down before you begin.

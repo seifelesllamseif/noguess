@@ -80,6 +80,14 @@ window it is under the three dots of the bar.
   said, and what it leaves out comes first under **Web**, what speaks against the idea
   before the rest. **Search again** looks anew once the idea has changed, and **Google Trends**
   opens with what people type in when they have the problem.
+- **Why now.** What is new about it in the last year: a law, a price or a tool that changed, people who
+  say these days that they have this problem, and what says that it is too late. Each find falls into
+  a small sea at its own day, and lifts your idea or lets it down. Press one to read it, with its link
+  and how old it is. The page or its address has to say when it was written. Where neither does, or the
+  page does not open, it says **not checked** and is a guess, which only floats there until you call
+  it right. The finds are lines of your idea like all others, and after a year they leave the sea.
+  **Follow what is new** shows three ways your idea could go along with them, and the two arrows look
+  again. It never looks by itself.
 - **Copycat.** Somebody copies your idea in one night, with one prompt to an AI. You see what they
   type and what they have in the morning, and then what they lack: at most two things that take
   years, trust, a permit, a place or data nobody else has. Each is a guess of what is hard to copy.
@@ -229,7 +237,8 @@ changes, and handing the idea over there again, or bringing the project in, link
 ## What it uses
 
 Each answer is a call of its own to Claude, through the login you have, with the idea and what
-is known of it. Measured with 0.1.2 on two short ideas, the tokens as the average of both:
+is known of it. Measured with 0.1.2, and **Why now** with 0.1.3, on two short ideas, the tokens as
+the average of both:
 
 | | Tokens in | Tokens out | Time |
 |---|---|---|---|
@@ -239,6 +248,7 @@ is known of it. Measured with 0.1.2 on two short ideas, the tokens as the averag
 | **Directions** | 1,700 | 860 | 5 to 10 s |
 | **Web** | 232,000 | 17,000 | 54 s |
 | What the web said worked in | 3,500 | 1,700 | 11 to 14 s |
+| **Why now** | 78,000 | 7,400 | 23 to 29 s |
 | **Copycat** | 1,700 | 550 | 5 to 7 s |
 | **Numbers** | 2,500 | 1,400 | 4 to 17 s |
 | **Look them up** | 75,000 | 5,600 | 17 to 24 s |

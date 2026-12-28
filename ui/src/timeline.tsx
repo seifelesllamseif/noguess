@@ -27,7 +27,7 @@ const Marking = () => { const part = usePart(); return <Flower fills={[1, 1, 1, 
 
 function steps(what: Work, { searched, at, text, names }: ReturnType<typeof useLive>): Step[] {
   const think = { key: "think", sign: <Thinking /> }, write = { key: "write", sign: <Writing /> }
-  if (what === "look" || what === "dig" || what === "places") return [{ ...think, says: "Thinking of what to look for" }, ...searched.map((search, i) => ({ key: `search ${i}`, says: search.words, search, hangs: true })), ...(at ? [{ ...write, says: "Writing down what they say" }] : [])]
+  if (what === "look" || what === "now" || what === "dig" || what === "places") return [{ ...think, says: "Thinking of what to look for" }, ...searched.map((search, i) => ({ key: `search ${i}`, says: search.words, search, hangs: true })), ...(at ? [{ ...write, says: "Writing down what they say" }] : [])]
   if (what === "count" || what === "try" || what === "brief") return [{ ...think, says: "Thinking it through" }, ...(at ? [{ ...write, says: "Writing it down" }] : [])]
   if (what === "copy") return [{ ...think, says: "Thinking it through" }, ...(at ? [{ ...write, says: at === "prompt" ? "Typing your idea in" : at === "morning" ? "Having it built" : "Looking for what it lacks" }] : [])]
   const marks = at === "points" || at === "gone" || at === "next"

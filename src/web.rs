@@ -15,10 +15,11 @@ const HOPS: usize = 5;
 const READ: usize = 6000;
 const PIECE: usize = 500;
 
-/// What a page says, all in one line, and the last day it says it was written or changed.
+/// What a page says, all in one line, the last day it says it was written or changed, and the day it was written.
 pub struct Page {
     pub says: String,
     pub date: Option<String>,
+    pub born: Option<String>,
     /// Its letters alone. A space stands only between what one person says and the next.
     letters: String,
 }
@@ -87,7 +88,7 @@ fn low(app: &str, land: &str, store: impl Fn(&str) -> Option<Value>) -> Option<(
         // Plain text, in which a heart is a <3 and no tag begins.
         let says = format!("{} has {stars} of 5 stars in the App Store. {} of its {} newest reviews there give it one or two: “{}”", text(&app["trackName"]), low.len(), all.len(), said.join("” “")).replace('<', "‹").replace('>', "›");
         let date = re!(r"^20\d\d-[01]\d-[0-3]\d").find(&of(low[0], "updated")).map(|day| day.as_str().into());
-        Some((name, format!("https://apps.apple.com/{land}/app/id{id}?see-all=reviews"), Page { letters: said.iter().map(|one| letters(one)).collect::<Vec<_>>().join(" "), says, date }))
+        Some((name, format!("https://apps.apple.com/{land}/app/id{id}?see-all=reviews"), Page { letters: said.iter().map(|one| letters(one)).collect::<Vec<_>>().join(" "), says, date, born: None }))
     })
 }
 
@@ -133,7 +134,16 @@ fn read(html: &str) -> Page {
     });
     let says = flat(&out.replace(['<', '>'], " "));
     let date = re!(r#"(?i)(?:article:(?:published|modified)_time|date(?:Published|Modified|Created))[^0-9<>]{1,40}((?:19|20)\d\d-[01]\d-[0-3]\d)"#).captures_iter(html).map(|at| at[1].to_string()).max();
-    Page { letters: letters(&says), says, date }
+    // Its own stands before those of the pages it leads to.
+    let born = re!(r#"(?i)(?:article:published_time|datePublished)[^0-9<>]{1,40}((?:19|20)\d\d-[01]\d-[0-3]\d)"#).captures(html).map(|at| at[1].into());
+    Page { letters: letters(&says), says, date, born }
+}
+
+/// The day an address has in it, as those of many papers do: /2026/05/09/, /2026/5/9/, 2026-05-09, or the first one of /2026/05/.
+pub fn day(url: &str) -> Option<String> {
+    let at = re!(r"\b(20\d\d)(?:/(0?[1-9]|1[0-2])/(0?[1-9]|[12]\d|3[01])\b|-(0[1-9]|1[0-2])-([0-3]\d)\b|/(0[1-9]|1[0-2])/)").captures(url)?;
+    let of = |all: &[usize]| all.iter().find_map(|n| at.get(*n)).map_or("01", |n| n.as_str());
+    Some(format!("{}-{:0>2}-{:0>2}", &at[1], of(&[2, 4, 6]), of(&[3, 5])))
 }
 
 /// What a sign in a page goes by there.
@@ -202,7 +212,14 @@ mod tests {
         assert_eq!(page.date.as_deref(), Some("2020-02-16"));
         assert_eq!(read(r#"<meta property="article:published_time" content="2003-01-15T12:00:00+00:00"/>x{"dateModified":"2026-12-08T01:57:14Z","datePublished":"2003-01-15"}"#).date.as_deref(), Some("2026-12-08"), "one that is kept up to date is not old");
         assert_eq!(read("<time datetime=\"2026-05-03\">a review</time> Since 1999").date, None, "a day on it is not always its own");
+        assert_eq!(read(r#"{"datePublished":"2003-01-15","dateModified":"2026-12-08"}<a>{"datePublished":"2026-12-01"}"#).born.as_deref(), Some("2003-01-15"), "when it was written, and not what it leads to");
         for broken in ["", "<", "<<<", "a < b", "&#xffffff; &#0; &;", "<script>", "é<é>é"] { read(broken); }
+    }
+
+    #[test]
+    fn an_address_says_its_day_only_where_it_is_one() {
+        for (url, is) in [("https://a.example/2026/05/09/law", "2026-05-09"), ("https://a.example/news/2026-05-09-law", "2026-05-09"), ("https://a.example/2026/05/law", "2026-05-01"), ("https://a.example/2026/05/", "2026-05-01"), ("https://a.example/2026/9/3/3042595/x", "2026-09-03"), ("https://a.example/2026/12/7", "2026-12-07"), ("https://a.example/2026/05/123456-law", "2026-05-01")] { assert_eq!(day(url).as_deref(), Some(is), "{url}") }
+        for none in ["https://a.example/law", "https://a.example/2026", "https://a.example/2026/13/09/x", "https://a.example/2026/9/3042595", "https://a.example/tools-2026-10-best", "https://a.example/12026/05/09/x", "https://a.example/2026-0509", "https://a.example/item?id=20260509"] { assert_eq!(day(none), None, "{none}") }
     }
 
     #[test]

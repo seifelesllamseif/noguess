@@ -134,7 +134,7 @@ pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
 }
 
-fn written(ms: u64) -> String {
+pub fn written(ms: u64) -> String {
     let (day, rest) = (ms / 86_400_000 + 719_468, ms % 86_400_000);
     // Counted from a first of March, so that a leap day is the last of its year.
     let (era, day) = (day / 146_097, day % 146_097);

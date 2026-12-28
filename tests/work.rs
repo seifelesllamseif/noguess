@@ -12,7 +12,7 @@ fn look(ours: &Ours, id: &str, v: u8, found: Value, says: Value, pages: &[(&str,
     ours.act(id, json!({ "do": "look", "v": v }))
 }
 fn web(ours: &Ours, found: Value, says: Value, pages: &[(&str, &str)]) {
-    let links: Vec<String> = ["others", "support", "against", "answers"].iter().flat_map(|kind| found[kind].as_array().into_iter().flatten()).map(|f| format!("{{\"url\":{}}}", f["url"])).collect();
+    let links: Vec<String> = ["others", "support", "against", "answers", "signs"].iter().flat_map(|kind| found[kind].as_array().into_iter().flatten()).map(|f| format!("{{\"url\":{}}}", f["url"])).collect();
     let search = |id: &str| json!({ "type": "assistant", "message": { "content": [{ "type": "tool_use", "id": id, "name": "WebSearch", "input": { "query": id } }] } });
     let result = |id: &str| json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": id, "content": format!("Links: [{}]", links.join(",")) }] } });
     ours.claude(&[search("one"), result("one"), search("two"), result("two")], &found.to_string());
@@ -135,6 +135,49 @@ fn what_people_say_against_an_app_that_does_it_already_speaks_for_the_idea() {
     // What nobody wrote there is not said, nor is anything where it finds nothing in them.
     let other = ours.create("Practise a first date");
     assert_eq!(look(&ours, &other, 1, found, line("Nobody answers"), &pages).unwrap()["versions"][0]["research"]["support"], json!([]));
+}
+
+#[test]
+fn what_is_new_goes_by_the_day_it_was_written_and_is_a_line_of_the_idea_from_then_on() {
+    let ours = Ours::new("lately");
+    let id = ours.create("Lend tools in our house");
+    let today = ours.get(&id)["versions"][0]["at"].as_str().unwrap()[..10].to_string();
+    let (month, law) = (&today[..7], format!("https://9.9.9.9/{}/law", today.replace('-', "/")));
+    let sign = |part: &str, text: &str, url: &str, when: &str, against: bool| json!({ "part": part, "text": text, "url": url, "when": when, "against": against });
+    let found = |signs: &[Value]| json!({ "signs": signs, "land": "DE", "typed": ["borrow a drill", ""] });
+    let first = found(&[sign("who", "The city pays", &law, month, false), sign("nowhere", "They ask", "https://9.9.9.9/asks", month, false), sign("why", "An old one", "https://9.9.9.9/old", month, false), sign("why", "Nobody lends any more", "https://9.9.9.9/ends", month, true),
+        sign("why", "Older still", "https://9.9.9.9/2019/05/09/x", month, false), sign("why", "Who knows when", "https://9.9.9.9/when", "", false), sign("risk", "A lending app closed", "https://9.9.9.9/shut", month, false)]);
+    let says = json!({ "lines": [{ "n": 1, "quote": "pays for tools that neighbours share", "text": "Berlin pays for tools that neighbours share." }, { "n": 2, "quote": "where can I borrow a drill", "text": "Somebody asks where to borrow a drill." }, { "n": 3, "quote": "an old one", "text": "An old one." }, { "n": 7, "quote": "we close our doors", "text": "A lending app closed.", "against": true }] });
+    let pages = [(law.as_str(), page("Berlin pays for tools that neighbours share")), ("https://9.9.9.9/asks", page("where can I borrow a drill")), ("https://9.9.9.9/old", page(&format!("{{\"datePublished\":\"2003-01-15\",\"dateModified\":\"{today}\"}}an old one"))),
+        ("https://9.9.9.9/ends", page(&format!("<meta property=\"article:published_time\" content=\"{today}T01:00:00Z\">they buy"))), ("https://9.9.9.9/shut", page(&format!("<script>{{\"datePublished\":\"{today}\"}}</script>We close our doors")))];
+    let pages: Vec<_> = pages.iter().map(|(at, says)| (*at, says.as_str())).collect();
+    let looks = |found: Value, says: &Value, pages: &[(&str, &str)]| { web(&ours, found, says.clone(), pages); ours.act(&id, json!({ "do": "now", "v": 1 })) };
+    let now = |found: Value| looks(found, &says, &pages);
+    assert_eq!(now(first.clone()).unwrap_err(), "Nobody read it yet");
+    // A page that stands there already is that line from then on.
+    let ends = json!({ "part": "risk", "text": "They buy", "basis": "said", "url": "https://9.9.9.9/ends" });
+    ours.change(&id, |idea| idea["versions"][0]["sheet"] = json!({ "next": [], "points": [{ "part": "who", "text": "One house", "basis": "guess" }, ends] }));
+    let idea = now(first).unwrap();
+    let is = |idea: &Value, v: usize| idea["versions"][v]["sheet"]["points"].clone();
+    let first_day = format!("{month}-01");
+    assert_eq!(is(&idea, 0), json!([{ "part": "who", "text": "One house", "basis": "guess" }, { "part": "risk", "text": "They buy", "basis": "said", "url": "https://9.9.9.9/ends", "now": true, "date": today },
+        { "part": "who", "text": "Berlin pays for tools that neighbours share.", "basis": "found", "url": law, "date": today, "quote": "pays for tools that neighbours share", "now": true },
+        { "part": "why", "text": "Somebody asks where to borrow a drill.", "basis": "guess", "url": "https://9.9.9.9/asks", "date": first_day, "now": true },
+        { "part": "risk", "text": "A lending app closed.", "basis": "found", "url": "https://9.9.9.9/shut", "date": today, "quote": "we close our doors", "against": true, "now": true }]), "what has no day is a guess, and what is old is none, whenever somebody changed it");
+    let made = &idea["versions"][0]["now"];
+    assert_eq!((&made["land"], &made["typed"], idea["versions"].as_array().unwrap().len()), (&json!("de"), &json!(["borrow a drill"]), 1));
+    // Another look puts nothing there twice, and takes nothing away.
+    let again = now(found(&[sign("who", "The city pays", &law, month, false)])).unwrap();
+    assert_eq!(is(&again, 0), is(&idea, 0));
+    assert_eq!(is(&now(found(&[])).unwrap(), 0), is(&idea, 0));
+    // What was a guess is found once its page says so, and one that was found is no guess again where it does not open.
+    let (asks, law) = (page(&format!("<meta property=\"article:published_time\" content=\"{today}\">where can I borrow a drill")), sign("who", "The city pays", &law, month, false));
+    let idea = looks(found(&[sign("why", "They ask", "https://9.9.9.9/asks", month, false), law]), &json!({ "lines": [{ "n": 1, "quote": "where can I borrow a drill", "text": "Somebody asks for a drill." }] }), &[("https://9.9.9.9/asks", &asks)]).unwrap();
+    let (was, all) = (is(&again, 0), is(&idea, 0));
+    assert_eq!((all.as_array().unwrap().len(), &all[2], &all[3]), (5, &was[2], &json!({ "part": "why", "text": "Somebody asks for a drill.", "basis": "found", "url": "https://9.9.9.9/asks", "date": today, "quote": "where can I borrow a drill", "now": true })));
+    // The ways it could go along with that know which lines are new, and since when.
+    ours.work(&id, json!({ "do": "turn", "v": 1, "part": "now" }), json!({ "directions": [{ "title": "T", "change": "c", "text": "t", "cost": "x" }] })).unwrap();
+    assert!(ours.read("told").contains(&format!("Berlin pays for tools that neighbours share. [found, NEW: {today}]\n")), "{}", ours.read("told"));
 }
 
 #[test]

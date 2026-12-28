@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react"
 import { briefed, unplanned, version, type Around, type Idea, type Live, type Part, type Project, type Row, type Spot, type State, type Version, type Visit } from "@/idea"
-import { ASKED, COPY, FOUND, PLAN, SUM, TRY, WORK, answers, finds, isAI, isAsk, isOver, news, todo, type All, type Does, type Given, type Todo } from "@/next"
+import { ASKED, COPY, FOUND, NOW, PLAN, SUM, TRY, WORK, answers, finds, isAI, isAsk, isOver, news, todo, type All, type Does, type Given, type Todo } from "@/next"
 import { called, code, missing } from "@/words"
 import { readPrefs, setPref } from "@/prefs"
 import { tell } from "@/alerts"
@@ -28,13 +28,14 @@ const DOING = {
   dig: ["Looking the numbers up", "Looked the numbers up"],
   brief: ["Writing the brief", "The brief is ready"],
   copy: ["Trying to copy it", "Tried to copy it"],
+  now: ["Looking for what is new", "Looked for what is new"],
 } as const
 export type Work = keyof typeof DOING
 export const doing = (what: Work) => DOING[what][0]
 /** Those whose result is a version of its own. */
 export const grows = (what?: Work) => what === "say" || what === "answer" || what === "take" || what === "use" || what === "hear" || what === "tried"
 /** What the card shows after a work that has it to itself meanwhile: what came of it. */
-const AFTER: Partial<Record<Work, string>> = { look: FOUND, try: TRY, places: TRY, count: SUM, dig: SUM, brief: PLAN, copy: COPY }
+const AFTER: Partial<Record<Work, string>> = { look: FOUND, try: TRY, places: TRY, count: SUM, dig: SUM, brief: PLAN, copy: COPY, now: NOW }
 
 export interface Job { what: Work; since: number; idea: { id: string; name: string }; v: number; /** Which direction. */ n?: number }
 export type Card = "change" | "options"
@@ -215,7 +216,7 @@ const leaving = (e: BeforeUnloadEvent) => e.preventDefault()
 /** Has the AI do something with the version the person is at, one thing at a time. Says whether it worked. */
 export async function run(what: Work, more: { n?: number; answers?: ReturnType<typeof answers> } & Record<string, unknown> = {}, on = now.idea, v = on?.current): Promise<boolean> {
   if (!on || !v || now.job) return false
-  const mine = stopping = new AbortController(), again = () => void run(what, more, on, v), from = [TRY, SUM, PLAN, COPY].find((it) => it === now.step) ?? null
+  const mine = stopping = new AbortController(), again = () => void run(what, more, on, v), from = [TRY, SUM, PLAN, COPY, NOW].find((it) => it === now.step) ?? null
   // What they answered goes along with whatever makes a new version: it would stay behind with this one.
   const own = more.answers ?? [], told = grows(what) ? answers(version(on, v), given({ ...now, idea: on }, v)).filter(({ q }) => !own.some((a) => a.q === q)) : []
   was = "", nth = 0

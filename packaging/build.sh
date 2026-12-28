@@ -10,11 +10,16 @@ rustup component add rust-src
 # For Linux the linker Rust brings, the same one everywhere: it packs the list of addresses to fill in at the start, 28 KB of it, and
 # keeps one of two functions that came out the same. Where a function keeps its frame, the tables for cleaning up after a crash say so once,
 # and not at each step in it: 39 KB of them less.
-case "$1" in *-musl) export RUSTFLAGS="-C linker=rust-lld -C link-arg=--pack-dyn-relocs=relr -C link-arg=--icf=all -C force-frame-pointers=yes" ;; esac
-# In code that is not ours the place a crash would name is left out, which is 33 KB of file names. Ours still says where.
+# For a Mac it leaves out where each function begins, 5 KB that help who has the names of them.
+case "$1" in
+  *-musl) export RUSTFLAGS="-C linker=rust-lld -C link-arg=--pack-dyn-relocs=relr -C link-arg=--icf=all -C force-frame-pointers=yes" ;;
+  *-darwin) export RUSTFLAGS="-C link-arg=-Wl,-no_function_starts" ;;
+esac
+# In code that is not ours the place a crash would name is left out, which is 33 KB of file names, and so is how its types are printed for
+# whoever writes it, 5 KB. Ours still says where.
 RUSTC_BOOTSTRAP=1 cargo build --release --locked --target "$1" \
   -Zbuild-std=std,panic_unwind -Zbuild-std-features=panic-unwind,optimize_for_size \
-  -Zprofile-rustflags --config "profile.release.package.'*'.rustflags=['-Zlocation-detail=none']"
+  -Zprofile-rustflags --config "profile.release.package.'*'.rustflags=['-Zlocation-detail=none','-Zfmt-debug=none']"
 made="target/noguess-$1"
 mkdir -p "$made"
 cp "target/$1/release/noguess" LICENSE "$made"

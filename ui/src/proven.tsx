@@ -40,7 +40,7 @@ type Lies = keyof typeof LIES
 
 /** A line as a seed: full where someone else says it, half where it is only their own word, and a ring while nothing holds it. */
 const Seed = ({ is }: { is: Kind }) => <><circle r={is === "shown" ? 0.86 : 0.72} className={is} />{is === "said" && <path d="M-.72 0a.72 .72 0 0 0 1.44 0Z" />}</>
-const Sign = ({ is }: { is: Kind }) => <svg viewBox="-1 -1 2 2" aria-hidden className="lines size-3.5 shrink-0"><Seed is={is} /></svg>
+export const Sign = ({ is }: { is: Kind }) => <svg viewBox="-1 -1 2 2" aria-hidden className="lines size-3.5 shrink-0"><Seed is={is} /></svg>
 
 const ARM = 118, DROP = 88
 /** One pan on its strings. Each seed in it lies in a gap of the row below. */

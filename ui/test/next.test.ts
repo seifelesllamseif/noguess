@@ -62,6 +62,7 @@ test("the AI asks, searches, and then it is up to the person", () => {
   assert.equal(does({ ...of(asked, looked, again, v(4, 3, { sheet })), map: { folder: "/x", v: 1 } as Idea["map"] }, used), "try", "it is being built already");
   assert.equal(does(of(asked, looked, again, v(4, 3, { sheet, copy })), used), "try", "one night is enough");
   assert.equal(does(of(asked, looked, again, v(4, 3, { sheet, copy }), v(5, 4, { sheet })), used, COPY), "try", "for what grew out of it too");
+  assert.equal(does(of(asked, looked, v(3, 2, { sheet: { ...sheet, points: [...sheet.points, { ...point("why", "It is new"), basis: "found", now: true }] } })), done), "found", "what is new is no sign that they worked the search in");
   const known = { ...sheet, points: sheet.points.concat(point("what", "a"), point("instead", "b"), point("why", "c"), point("hard", "d")).map((p) => ({ ...p, basis: "said" as const })) };
   assert.equal(does(of(looked, v(3, 2, { sheet: known })), used), "copy", "nothing is left to ask, and it was never copied");
   assert.equal(does(of(looked, v(3, 2, { sheet: known, copy })), used), "build");

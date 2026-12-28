@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Check, ChevronDown, Ellipsis, Square } from "lucide-react"
 import { cn } from "@/cn"
-import { STATES, copied as cloned, counted, research, unplanned, type State } from "@/idea"
+import { STATES, copied as cloned, counted, looked, research, unplanned, type State } from "@/idea"
 import { GoButton, Slide, Zoom } from "@/bar"
 import { Build } from "@/build"
 import { Canvas, fitAll, mapKey, stay, viewport } from "@/canvas"
@@ -13,9 +13,10 @@ import { Nomiss } from "@/flower"
 import { Auto, Next } from "@/forward"
 import "@/glass"
 import { Guest } from "@/guest"
-import { Abacus, CircleHelp, Copy, Download, FileDown, Globe, Hammer, ImageDown, Invite, Maximize, Notice, OF_STATE, PanelLeft, PencilLine, Plus, Power, Redo2, Route, Settings, SlidersHorizontal, SunMoon, Undo2 } from "@/icons"
+import { Abacus, CircleHelp, Clock, Copy, Download, FileDown, Globe, Hammer, ImageDown, Invite, Maximize, Notice, OF_STATE, PanelLeft, PencilLine, Plus, Power, Redo2, Route, Settings, SlidersHorizontal, SunMoon, Undo2 } from "@/icons"
+import { tells } from "@/lately"
 import { grows, swaps } from "@/motion"
-import { COPY, SUM, TRY, dayOf, finds, isOver } from "@/next"
+import { COPY, NOW, SUM, TRY, dayOf, finds, isOver } from "@/next"
 import { Cat, Company } from "@/nod"
 import { SIZE, type Option } from "@/options"
 import { Palette, type Action } from "@/palette"
@@ -79,24 +80,25 @@ function Page() {
   /** Where it can go is known in a moment. Until then it shows that it opens, and keeps the focus, which it gets back later. */
   const hand = () => { const { id } = idea!; if (asking === id) return; setAsking(id); void toBuild().finally(() => setAsking((is) => is === id ? "" : is)) }
   const found = finds(idea && v ? research(idea, v) : undefined), open = v?.questions?.filter(({ q }) => !given(now)[q]).length ?? 0
-  const sum = idea && v && counted(idea, v)?.numbers, clone = idea && v && cloned(idea, v), it = idea?.try, opens = (step: string) => () => { play("up"); set({ step, card: null, part: null, wrong: null }) }
+  const sum = idea && v && counted(idea, v)?.numbers, clone = idea && v && cloned(idea, v), fresh = idea && v && looked(idea, v), it = idea?.try, opens = (step: string) => () => { play("up"); set({ step, card: null, part: null, wrong: null }) }
   const tools: Option[] = !idea || !v ? [] : [
     { does: "change", label: "Change it", line: "Any part of it", icon: PencilLine, keys: "say edit write", run: change, on: card === "change", off: !!job },
     { does: "ask", label: "Ask me", line: open ? `${open} to answer` : "What matters most", icon: CircleHelp, keys: "questions", run: ask, off: !!job },
     { does: "turn", label: "Directions", line: v.directions?.length ? "Three others" : "Other ways to go", icon: Route, keys: "other ways turn", run: () => void run("turn"), off: !!job },
     { does: "look", label: "Web", line: found ? `${found} found` : "What is out there", icon: Globe, keys: "search research look", run: () => { if (found) set({ tab: "web", card: null }); else void run("look") }, off: !!job },
+    { does: "now", label: "Why now", line: fresh ? tells(v).line : "What is new", icon: Clock, keys: "trend timing new lately news", run: fresh ? opens(NOW) : () => void run("now"), off: !v.sheet || !!job && !fresh },
     { does: "copy", label: "Copycat", line: clone ? `Lacks ${lacks(v)}` : "Can it be copied?", icon: Cat, keys: "copy clone moat hard defend unique overnight", run: clone ? opens(COPY) : () => void run("copy"), off: !v.sheet || !!job && !clone },
     { does: "count", label: "Numbers", line: sum ? comesTo(range(sum), sum.unit) : "How big it could be", icon: Abacus, keys: "count sum money market size price", run: sum ? opens(SUM) : () => void run("count"), off: !v.sheet || !!job && !sum },
     { does: "try", label: "Try it", line: !it ? "A small real test" : !it.since ? "See what to try" : isOver(it) ? "What happened?" : `Day ${dayOf(it)} of ${it.days}`, icon: Notice, keys: "test experiment validate real people", run: it ? opens(TRY) : () => void run("try"), off: !it && (!!job || !guesses(v)) },
     { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy || !!job && unplanned(idea, v), on: asking === idea.id || !!now.building },
   ]
-  const tiles: Action[] = job ? [] : tools.slice(0, 7).filter((t) => !t.off)
+  const tiles: Action[] = job ? [] : tools.slice(0, -1).filter((t) => !t.off)
   const actions: Action[] = [
     { label: "New idea", icon: Plus, keys: "start another", run: () => void show(null) },
     { label: "Bring in from nomiss", icon: Nomiss, keys: "project map folder import open", run: () => void bringIn() },
     ...(!idea ? [] : [
       ...(job ? [{ label: "Stop", icon: Square, keys: "cancel", run: stop }] : []),
-      ...tools.slice(7).filter((t) => !t.off),
+      ...tools.slice(-1).filter((t) => !t.off),
       { label: "Share", icon: Invite, keys: "invite people link send access", run: () => setSharing(true) },
       { label: "Export", icon: Download, keys: "pdf png svg save download print picture", run: () => setExporting(true) },
       { label: AS.md, icon: Copy, keys: "export text", run: () => send("md") },

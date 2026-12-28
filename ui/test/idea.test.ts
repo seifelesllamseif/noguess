@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { aged, briefed, compare, confirmed, copied, fills, lanes, left, proven, research, stands, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
+import { aged, briefed, compare, confirmed, copied, fills, lanes, left, looked, proven, research, signs, stands, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
@@ -20,6 +20,15 @@ test("a brief stands for what grew out of its version, until one is written ther
   assert.deepEqual(tried.versions.map((x) => copied(tried, x)?.id), [1, 1, 3, undefined], "and so does the night in which somebody copied it");
   tried.versions[0].copy = { ...night, at: "2026-12-27T09:00:00.000Z" }; tried.versions[1].at = "2026-12-27T08:00:00.000Z";
   assert.deepEqual(tried.versions.map((x) => copied(tried, x)?.id), [1, undefined, 3, undefined], "but not one that ended after it grew out of that version");
+});
+
+test("what is new is so for a year, in what grew out of that version too", () => {
+  const line = (text: string, date: string, more: Partial<Point> = {}): Point => ({ part: "why", text, basis: "found", date, now: true, ...more }), at = Date.parse("2026-12-28T09:00:00Z");
+  const sheet: Sheet = { next: [], points: [line("spring", "2026-04-02"), line("last week", "2026-12-20"), line("not new", "2026-12-21", { now: undefined }), line("a year ago", "2025-12-28"), line("before that", "2025-12-20"), line("no day", "2026-19-39")] };
+  assert.deepEqual(signs(v(1, null, { sheet }), at).map((p) => p.text), ["last week", "spring", "a year ago"]);
+  assert.deepEqual([signs(v(1, null)), sheet.points[0].text], [[], "spring"], "the lines stay in their order");
+  const now = { at: "2026-12-27T09:00:00.000Z" }, idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null, { now }), v(2, 1, { at: "2026-12-28T09:00:00.000Z" }), v(3, 1, { at: "2026-12-26T09:00:00.000Z" }), v(4, null)] };
+  assert.deepEqual(idea.versions.map((x) => looked(idea, x)?.id), [1, 1, undefined, undefined], "but not in one that grew before that");
 });
 
 test("how much is proven is counted as the engine counts it, line by line", () => {

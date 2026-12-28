@@ -166,7 +166,7 @@ pub fn add(before: Option<&Value>, mut found: Value) -> Value {
 type Of<'a> = Option<(&'static str, &'a str)>;
 
 /// The first three lines of a list that say something.
-fn three(all: &Value) -> Vec<&str> {
+pub fn three(all: &Value) -> Vec<&str> {
     list(all).iter().map(text).filter(|x| !x.is_empty()).take(3).collect()
 }
 
@@ -421,6 +421,19 @@ pub fn copied(v: &mut Value, raw: &Value) -> Result<Value, String> {
     }
     all.retain(|p| p["night"] != true || p["part"] != "hard" || p["basis"] != "guess" || lacks.iter().any(|line| line["text"] == p["text"]));
     Ok(json!({ "at": now(), "prompt": prompt, "morning": morning, "lacks": lacks }))
+}
+
+/// What is new about it (think::lately) are lines of it from then on. Nothing goes for them, and a page that stands there already is not there
+/// twice: what was a guess is what was found, once it can be read.
+pub fn dated(v: &mut Value, signs: &Value) -> Result<(), String> {
+    let all = v.pointer_mut("/sheet/points").and_then(Value::as_array_mut).ok_or("Nobody read it yet")?;
+    let had = all.len();
+    for sign in list(signs) {
+        let at = all[..had].iter().position(|p| p["url"] == sign["url"]).unwrap_or(all.len());
+        if at == all.len() { all.push(sign.clone()) } else if all[at]["basis"] == "guess" && sign["basis"] == "found" { all[at] = sign.clone() }
+        (all[at]["now"], all[at]["date"]) = (true.into(), sign["date"].clone());
+    }
+    Ok(())
 }
 
 /// What the news does not touch stays as it was, word for word and with its source: a model says only what is new, what that takes the place

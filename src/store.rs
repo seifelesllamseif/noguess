@@ -163,7 +163,7 @@ pub fn receive(Brought { folder, name, text: says, points: all, open, next, rese
             }
             is.push(p);
         }
-        for x in known { if x["part"] == "hard" && told_as(idea, x).is_none() && !there(&all, x) { is.push(x.clone()) } }
+        for x in known { if (x["part"] == "hard" || x["now"] == true) && told_as(idea, x).is_none() && !there(&all, x) { is.push(x.clone()) } }
         // One that it was told of, or asked before, and that is not open any more was answered here.
         let new: Vec<Value> = open.into_iter().filter(|new| !was_asked(idea, text(&new["q"])) && !list(&idea["open"]).iter().any(|had| same(text(&had["q"]), text(&new["q"])))).collect();
         let still = flat(&says) == flat(text(&from["text"])) && is.len() == known.len() && is.iter().all(|p| known.contains(p));

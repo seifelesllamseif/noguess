@@ -32,6 +32,8 @@ export type Point = {
   against?: true
   /** A guess of the night in which somebody copied it (`copy`), which the next one may take back. */
   night?: true
+  /** It is new, and why now is the time for it, or why it is not: it happened, or was said, on its `date`. */
+  now?: true
 }
 export type Sheet = { points: Point[]; next: string[] }
 
@@ -107,6 +109,8 @@ export type Version = {
   research?: Research
   numbers?: Numbers
   copy?: Copy
+  /** When somebody looked for what is new about it, and where one can look further. What they found are lines of the sheet. */
+  now?: Pick<Research, "at" | "land" | "typed">
   /** What to build first, for whoever builds it. */
   brief?: Plan[]
   /** Made from what a search found: its lines do not tell, all of it may be left out. */
@@ -214,8 +218,14 @@ export const research = (idea: Idea, v: Version): Research | undefined => roots(
 /** Its numbers, in the same way, and the version they were counted for. */
 export const counted = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.numbers)
 
-/** How far somebody got who copied it, in the same way. What that night showed is not in a version that was made before it was over. */
-export const copied = (idea: Idea, v: Version) => { const of = roots(idea, v).find((x) => x.copy); return of && (of === v || of.copy!.at <= v.at) ? of : undefined }
+/** What put lines of its own into a version is not in one that was made before that was over. */
+const had = (idea: Idea, v: Version, what: "copy" | "now") => { const of = roots(idea, v).find((x) => x[what]); return of && (of === v || of[what]!.at <= v.at) ? of : undefined }
+/** How far somebody got who copied it, in the same way. */
+export const copied = (idea: Idea, v: Version) => had(idea, v, "copy")
+/** Whether somebody looked for what is new about it, in the same way. */
+export const looked = (idea: Idea, v: Version) => had(idea, v, "now")
+/** What is new about it, the newest first: after a year it is not. */
+export const signs = (v: Version, now = Date.now()) => (v.sheet?.points ?? []).filter((p) => p.now && now - Date.parse(p.date!) < 366 * 864e5).sort((a, b) => b.date!.localeCompare(a.date!))
 
 /** Its brief, in the same way. */
 export const briefed = (idea: Idea, v: Version) => roots(idea, v).find((x) => x.brief?.length)

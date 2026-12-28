@@ -472,11 +472,12 @@ pub fn told_as(idea: &Value, p: &Value) -> Option<bool> {
     as_guess(idea, home(p), text(&p["text"]))
 }
 
-/// The version a map is from, as that was told it: what is a guess changes within one too, and a night puts other guesses there (idea::copied).
+/// The version a map is from, as that was told it: what is a guess changes within one too, a night puts other guesses there (idea::copied), and
+/// what is new comes to it (idea::dated).
 fn as_told(idea: &Value) -> Result<Value, String> {
     let mut was = version(idea, idea["map"]["v"].as_i64().unwrap_or(0))?.clone();
     let Some(all) = was.pointer_mut("/sheet/points").and_then(Value::as_array_mut) else { return Ok(was) };
-    all.retain(|p| p["part"] != "hard" || told_as(idea, p).is_some());
+    all.retain(|p| p["part"] != "hard" && p["now"] != true || told_as(idea, p).is_some());
     for line in told(idea, HARD).iter().filter_map(|told| text(told).strip_prefix(SURE)) {
         if !all.iter().any(|p| p["part"] == "hard" && bare(text(&p["text"])) == line) { all.push(idea::lack(line)) }
     }

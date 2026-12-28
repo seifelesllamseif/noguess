@@ -1,6 +1,6 @@
 //! What Claude is asked, and how its answer is read. What it says of a source is checked before it counts: `settle` in idea.rs.
-use crate::helpers::{flat, link, list, now, push, tell, text};
-use crate::idea::{FINDS, PARTS, amount, asked, each, finds, is_part, line, mark, nth, points, rework, settle};
+use crate::helpers::{flat, link, list, now, now_ms, push, tell, text, written};
+use crate::idea::{FINDS, PARTS, amount, asked, each, finds, is_part, line, mark, nth, points, rework, settle, three};
 use crate::run::{On, Seen, ask, bare};
 use crate::{store, web};
 use serde_json::{Map, Value};
@@ -65,7 +65,8 @@ fn data(v: &Value, said: &[Value], found: Option<&Value>, open: &[Value]) -> Str
     if v["sheet"].is_object() {
         let lines: Vec<String> = points(v).iter().enumerate().map(|(n, p)| {
             let part = PARTS.iter().find(|(part, _)| p["part"] == *part).map_or("", |(_, name)| name);
-            format!("{}. {part}: {} [{}]", n + 1, text(&p["text"]), text(&p["basis"]))
+            let new = if p["now"] == true { format!(", NEW: {}", text(&p["date"])) } else { String::new() };
+            format!("{}. {part}: {} [{}{new}]", n + 1, text(&p["text"]), text(&p["basis"]))
         }).collect();
         out += &format!("\nWHAT IS KNOWN AND WHAT IS A GUESS:\n{}\n", lines.join("\n"));
     }
@@ -120,9 +121,11 @@ pub fn questions(v: &Value, found: Option<&Value>, open: &[Value], on: &On) -> R
     Ok(asked.map(|q| json!({ "q": text(&q["q"]), "options": list(&q["options"]).iter().map(text).filter(|o| !o.is_empty()).take(4).collect::<Vec<_>>() })).collect())
 }
 
-/// Three ways it could go on: the whole idea, or with a `part` that one of it, where all the rest stays as it is.
+/// Three ways it could go on: the whole idea, or with a `part` that one of it, where all the rest stays as it is. With "now" they go along with
+/// what is new.
 pub fn directions(v: &Value, found: Option<&Value>, part: &str, on: &On) -> Result<Value, String> {
     let how = match PARTS.iter().find(|(key, _)| *key == part) {
+        None if part == "now" => "Offer three ways the idea could go along with what is new: the lines marked NEW. Each takes up what one or two of them say and names it, so that the idea is easier to make or more wanted just now than it is today, and keeps what they care about. Where a line speaks against the idea, one way goes around that. Make them truly different from each other, one of them bolder than they would dare.".into(),
         None => "Offer three directions the idea could take from here. Each keeps what they care about and changes one or two things. Make them truly different from each other, one of them bolder than they would dare.".into(),
         Some((_, name)) => format!("They want to change one part of the idea and no other: \"{name}\". Offer three other answers to that part alone. All that is said of the other parts stays as it is, but for a word that has to follow. Make the three truly different from each other and from what stands there now, one of them bolder than they would dare."),
     };
@@ -153,11 +156,10 @@ Search the web for what the world already says about this idea: what else does t
   "against": [{{ "text": "...", "url": "https://..." }}],
   "gap": "in one sentence what nobody seems to do yet, never what you could not find out; or an empty string",
   "answers": [{{ "q": "a question from LOOK UP, word for word", "text": "...", "url": "https://...", "against": true where that speaks against the idea }}],
-  "land": "the two letters of the country it is for, or us",
-  "typed": ["one to three things people there type into a search engine when they have the problem, each in one to three words"] }}
+  {TYPED} }}
 At most five in each list."#);
     let more = if asked.is_empty() { "nothing more".into() } else { asked.join("\n") };
-    let (raw, all, searches) = search(&how, &format!("{}\n\nLOOK UP too:\n<data>\n{more}\n</data>", data(v, list(&v["words"]), None, &[])), text(&v["text"]), on, |raw| {
+    let (raw, all, searches) = search(&how, &format!("{}\n\nLOOK UP too:\n<data>\n{more}\n</data>", data(v, list(&v["words"]), None, &[])), text(&v["text"]), on, &|raw| {
         FINDS.iter().flat_map(|kind| list(&raw[kind]).iter().map(move |f| {
             let (url, mut find) = (link(text(&f["url"])), json!({ "text": text(&f["text"]), "url": link(text(&f["url"])) }));
             match *kind {
@@ -168,12 +170,15 @@ At most five in each list."#);
             (if *kind == "answers" && f["against"] == true { "against" } else { *kind }, find)
         })).collect()
     })?;
-    let typed: Vec<&str> = list(&raw["typed"]).iter().map(text).filter(|words| !words.is_empty()).take(3).collect();
-    let mut found = json!({ "at": now(), "others": [], "support": [], "against": [], "gap": text(&raw["gap"]), "answers": [], "searches": searches, "land": land(&raw), "typed": typed });
+    let mut found = json!({ "at": now(), "others": [], "support": [], "against": [], "gap": text(&raw["gap"]), "answers": [], "searches": searches, "land": land(&raw), "typed": three(&raw["typed"]) });
     if on.spent.get() > 0 { found["tokens"] = on.spent.get().into() }
     for (kind, f) in all { push(&mut found[kind], f) }
     Ok(found)
 }
+
+/// Where and by which words one can look further.
+const TYPED: &str = r#""land": "the two letters of the country it is for, or us",
+  "typed": ["one to three things people there type into a search engine when they have the problem, each in one to three words"]"#;
 
 /// The country an idea is for, by its two letters.
 fn land(raw: &Value) -> String {
@@ -185,7 +190,7 @@ type Finds = Vec<(&'static str, Value)>;
 
 /// Asks with the web at hand. `pick` takes what is said of pages out of the answer: what no search brought back is left out, and the rest is
 /// looked for on its page. Gives how many searches it made, too.
-fn search(how: &str, prompt: &str, idea: &str, on: &On, pick: impl Fn(&Value) -> Finds) -> Result<(Value, Finds, usize), String> {
+fn search(how: &str, prompt: &str, idea: &str, on: &On, pick: &dyn Fn(&Value) -> Finds) -> Result<(Value, Finds, usize), String> {
     let searched = RefCell::new(vec![]);
     let seen = |now: &Seen| { searched.replace(now.searched.clone()); if let Some(seen) = on.seen { seen(now) } };
     let (raw, pages) = ask(how, prompt, &On { gone: on.gone, seen: Some(&seen), spent: on.spent }, true)?;
@@ -198,6 +203,39 @@ fn search(how: &str, prompt: &str, idea: &str, on: &On, pick: impl Fn(&Value) ->
     check(&mut all, idea, &land(&raw), on);
     if on.gone.load(Ordering::Relaxed) { return Err("cancelled".into()) }
     Ok((raw, all, times))
+}
+
+/// How many new things are kept.
+const NEW: usize = 4;
+
+/// What is new about the idea, as lines of it: when something was said is told by its address or its page (`check`), and what is older than a year
+/// is left out. Gives where to look further, too.
+pub fn lately(v: &Value, on: &On) -> Result<(Value, Value), String> {
+    let (today, year) = (now(), written(now_ms() - 365 * 86_400_000));
+    let (today, year) = (&today[..10], &year[..10]);
+    let how = format!(r#"{HOW}
+
+Today is {today}. They ask: why now, and not some years ago or later? Search the web for what is new about this idea, from the last twelve months: four searches at the most, in the language of the place it is for, too.
+- What counts is something that happened: a law, a price, a tool or a habit that changed and makes it possible, easier or more wanted; people who say these days that they have this very problem; and just as hard, what says that it is too late or that the wish for it is over.
+- What was so before is no news, and neither is an old page that was only changed lately. Nothing found is a find: leave the list empty.
+- Each has a link you saw in the results. Never make one up. Say what that one page shows, not what you conclude from it.
+{}
+{{ "signs": [{{ "part": the part it is about, one of {}, "text": "what is new, in under 20 words", "when": "the month it happened or was said, as {}", "url": "https://...", "against": true where it speaks against the idea }}],
+  {TYPED} }}
+At most six, the newest first."#, the_parts(), one_of(), &today[..7]);
+    let (raw, found, _) = search(&how, &data(v, list(&v["words"]), None, &[]), text(&v["text"]), on, &|raw| {
+        list(&raw["signs"]).iter().map(|f| ("new", json!({ "part": if is_part(&f["part"]) { text(&f["part"]) } else { "why" }, "text": text(&f["text"]), "url": link(text(&f["url"])), "when": f["when"], "against": f["against"] }))).collect()
+    })?;
+    let (mut points, mut new) = (vec![], vec![]);
+    for (kind, mut f) in found {
+        // Where nobody can tell its day it is as new as Claude says, which is a guess.
+        if f["date"].is_null() && re!(r"^20\d\d-(?:0[1-9]|1[0-2])$").is_match(text(&f["when"])) { (f["date"], f["quote"]) = (format!("{}-01", text(&f["when"])).into(), Value::Null) }
+        if new.len() == NEW || !(year..=today).contains(&text(&f["date"])) { continue }
+        points.push(json!({ "part": f["part"], "find": new.len() + 1, "against": kind == "against" || f["against"] == true }));
+        new.push(f);
+    }
+    let lines = settle(&json!({ "points": points }), &[], Some(&json!({ "support": new })))["points"].take();
+    Ok((lines, json!({ "at": now(), "land": land(&raw), "typed": three(&raw["typed"]) })))
 }
 
 const COUNT: &str = r#"Turn the idea into one sum they can check with a pocket calculator, so that they see which number it hangs on. It is worked out for them: never say what comes out.
@@ -245,7 +283,7 @@ They turned the idea into a sum. Each of THE NUMBERS is still a guess. Search th
 - Each has a link you saw in the results. Never make one up. Nothing found is a find: leave it out.
 {{ "answers": [{{ "n": the number's place in THE NUMBERS, "text": "what that one page says, with its number and of whom, in under 20 words", "url": "https://...", "low": 6, "high": 14 what it makes of the number here, as in THE NUMBERS: both are the page's own where it is about this very thing, such as a price there, else one of the two is }}] }}"#);
     let all: Vec<String> = open.iter().enumerate().map(|(n, it)| format!("{}. {}", n + 1, amount(it))).collect();
-    let (_, found, _) = search(&how, &format!("{}\n\nTHE NUMBERS:\n<data>\n{}\n</data>", data(v, list(&v["words"]), None, &[]), all.join("\n")), text(&v["text"]), on, |raw| {
+    let (_, found, _) = search(&how, &format!("{}\n\nTHE NUMBERS:\n<data>\n{}\n</data>", data(v, list(&v["words"]), None, &[]), all.join("\n")), text(&v["text"]), on, &|raw| {
         list(&raw["answers"]).iter().filter_map(|f| {
             let n = open.get(nth(&f["n"])?)?;
             Some(("answers", json!({ "q": n["name"], "text": text(&f["text"]), "url": link(text(&f["url"])), "low": f["low"], "high": f["high"], "percent": n["percent"] })))
@@ -386,7 +424,11 @@ fn check(all: &mut Finds, idea: &str, land: &str, on: &On) {
     });
     on.spent.set(on.spent.get() + read.iter().map(|(_, spent)| spent).sum::<u64>());
     let page = |f: &Value| pages.iter().find(|(_, url, _)| f["url"] == *url).map(|(.., page)| page);
-    for (_, f) in all.iter_mut() { if let Some(date) = page(f).and_then(|page| page.date.clone()) { f["date"] = date.into() } }
+    for (kind, f) in all.iter_mut() {
+        // What is new goes by the day it was written, and not by the last one somebody touched it.
+        let date = if *kind == "new" { web::day(text(&f["url"])).or(page(f).and_then(|page| page.born.clone())) } else { page(f).and_then(|page| page.date.clone()) };
+        if let Some(date) = date { f["date"] = date.into() }
+    }
     for said in read.iter().flat_map(|(raw, _)| list(&raw["lines"])) {
         let Some((kind, f)) = nth(&said["n"]).and_then(|n| all.get_mut(n)) else { continue };
         let [quote, says, name] = ["quote", "text", "name"].map(|what| flat(text(&said[what])));
@@ -394,7 +436,7 @@ fn check(all: &mut Finds, idea: &str, land: &str, on: &On) {
         f["quote"] = quote.into();
         if !says.is_empty() { f["text"] = says.into() }
         if *kind == "others" && !name.is_empty() { f["name"] = name.into() }
-        if *kind == "answers" && said["against"] == true { *kind = "against" }
+        if ["answers", "new"].contains(kind) && said["against"] == true { *kind = "against" }
         if said["unknown"] == true { f["unknown"] = true.into() }
     }
     all.retain(|(_, f)| f["text"] != COMPLAIN);

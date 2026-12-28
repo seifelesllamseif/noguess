@@ -1,14 +1,15 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Check, ChevronDown, LoaderCircle, Minus, X } from "lucide-react"
 import { cn } from "@/cn"
-import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
+import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, looked, research, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
 import { Field, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
+import { From } from "@/details"
 import { RING } from "@/film/flower.ts"
 import { Flower, Nomiss, PLACES, Petal } from "@/flower"
 import { FileText, Folder, Globe, ListChecks, Maximize, PencilLine, Search, Undo2, UserRound } from "@/icons"
 import { LONG, fades, grows, lands, pops, sends, sized, still, swaps } from "@/motion"
-import { ALL, COPY, FOUND, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
+import { ALL, COPY, FOUND, NOW, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
 import { Button } from "@/parts/button"
 import { usePrefs } from "@/prefs"
 import { Fold } from "@/settings"
@@ -53,7 +54,7 @@ export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room
 export const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
 
 /** What a card is at in place of its text: a step that is still there. */
-export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === COPY ? copied(idea, v) : step === ALL ? v.sheet : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
+export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === COPY ? copied(idea, v) : step === NOW ? looked(idea, v) : step === ALL ? v.sheet : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
 
 /** Which petal is pointed at, and what it is to press one: the words of a part do both too. */
 interface Pointing { pointed: number | null; onPoint: (i: number | null) => void; onPick: (p: Part) => void }
@@ -166,7 +167,7 @@ export const Source = ({ url }: { url: string }) => (
 )
 
 const LINE = "text-[15px] leading-6 text-pretty wrap-anywhere"
-function Line({ v, point, n, opens }: { v: Version; point: Point; n: number; opens?: { on: boolean; turn: () => void; more: React.ReactNode } }) {
+export function Line({ v, point, n, opens }: { v: Version; point: Point; n: number; opens?: { on: boolean; turn: () => void; more: React.ReactNode } }) {
   const { job, idea, me } = useNow(), [writing, setWriting] = useState(false), [why, setWhy] = useState(""), quite = useRef<HTMLButtonElement>(null)
   // What was opened gives the focus back.
   useEffect(() => { if (!writing && document.activeElement === document.body) quite.current?.focus({ preventScroll: true }) }, [writing])
@@ -189,7 +190,8 @@ function Line({ v, point, n, opens }: { v: Version; point: Point; n: number; ope
   const rest = <>
       {!writing && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {point.basis === "found" ? <Source url={point.url!} /> : may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
+            {point.now ? <From {...point} url={point.url!} /> : point.basis === "found" && <Source url={point.url!} />}
+            {point.basis === "found" ? null : may ? <Verdict right={right} quite={quite} said={!!mine?.said} by={!GUEST && point.by ? point.by : undefined} onRight={press} onQuite={() => setWriting(true)} />
               : <span className={cn(MARK, "relative")}>{point.by && !GUEST ? <Face name={point.by} className="size-4" /> : <Petal fill={guess ? 0 : 1} className="size-3.5 text-foreground" />}<span key={guess ? "guess" : "said"} ref={swaps}>{says}</span></span>}
             {!guess && point.against && <span className={MARK}><Minus className="size-3.5" />Speaks against it</span>}
             {!GUEST && point.basis !== "found" && <Agreed all={[...v.words.filter((w) => w.asked === RIGHT && w.said === point.text && w.by), ...heard.filter((h) => !h.said)] as Heard[]} but={point.by} />}

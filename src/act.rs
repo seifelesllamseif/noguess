@@ -1,7 +1,7 @@
 //! Everything that happens to an idea, as the page asks for it.
 use crate::handover::{beside, hand, spot};
 use crate::helpers::{self, list, push, text};
-use crate::idea::{self, STATES, add, agree, brief, briefed, confirm, copied, each_mut, finds, grow, numbers, research, version, version_mut};
+use crate::idea::{self, STATES, add, agree, brief, briefed, confirm, copied, dated, each_mut, finds, grow, numbers, research, version, version_mut};
 use crate::local::{choose, install, nomiss, place, short};
 use crate::run::{On, Seen};
 use crate::think::{self, Made};
@@ -200,6 +200,10 @@ pub fn act(id: &str, body: &Value, gone: &AtomicBool, say: &dyn Fn(Value)) -> Re
         "copy" => {
             let raw = think::copy(v, found, &on)?;
             puts("copy", &|idea| copied(version_mut(idea, n)?, &raw))
+        }
+        "now" => {
+            let (signs, made) = think::lately(v, &on)?;
+            puts("now", &|idea| { dated(version_mut(idea, n)?, &signs)?; Ok(made.clone()) })
         }
         "line" => change(id, |idea| {
             let all = brief(idea, version(idea, n)?).to_vec();

@@ -31,12 +31,13 @@ const raw = into ? { lang: into, lines: Object.fromEntries(Object.entries(lines)
   : shape.includes("WHAT THEY TRY") ? { who: [{ name: "Tool Library Kent", why: "They have lent for years", url }] }
   : shape.includes('"works"') ? { first: "One neighbour asks for a drill, and one who has it answers.", not: ["Payments between neighbours", "A map of who has what", "Ratings"], works: "Ten things are lent in four weeks." }
   : shape.includes('"morning"') ? { prompt: "An app where the people of one building lend each other tools.", morning: ["The app", "A name and a logo"], lacks: said.includes("NOTHING OF OURS") ? [] : [["Forty flats that trust the list", "a year", "Ask the caretaker to sign it"], ["The word of the landlord", "months", "Write to the landlord"]].map(([text, takes, first]) => ({ text, takes, first })) }
+  : shape.includes('"signs"') ? { signs: said.includes("NOTHING NEW") ? [] : [[150, "why", "The city pays for tools that neighbours share."], [12, "risk", "A big shop lends drills for a euro.", true], [20, "who", "Cellars in new houses are half as big."]].map(([days, part, text, against]) => { const day = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); return { part, text, when: day.slice(0, 7), url: "https://" + day + ".example/a", against }; }), land: "gb", typed: ["borrow a drill", "tool library"] }
   : shape.includes('"others"') ? { others: [{ name: "Lendly", text: "Lends tools between neighbours.", url }], support: [], against: [], gap: "", answers: [], land: "gb", typed: ["borrow a drill", "tool library"] }
   : shape.includes('"title"') ? { title: "Only tools", change: "It starts with tools only.", name, text: "Neighbours in one building lend each other tools, and nothing else.", ...sheet } : { name, ...sheet };
 const slowly = said.includes("SLOWLY"), text = JSON.stringify(raw), out = (...all) => console.log(all.map((e) => JSON.stringify(e)).join("\\n")), event = (event) => ({ type: "stream_event", event });
 const search = (id, query) => ({ type: "assistant", message: { content: [{ type: "tool_use", id, input: { query } }] } }), found = (tool_use_id, all) => ({ type: "user", message: { content: [{ type: "tool_result", tool_use_id, content: all.map((n) => "https://" + n + ".example/a").join(" ") }] } });
-if (raw.others || raw.answers || shape.includes("WHAT THEY TRY")) out(search("a", "tools lent between neighbours"), search("b", "why lending apps failed"), search("c", "what a shared shed costs"), found("a", ["one", "two", "three", "four", "five"]), ...(slowly ? [] : [found("b", ["one"]), found("c", ["one"])]));
-const words = text.match(/\\S+\\s*/g), much = !slowly ? words.length : raw.others || raw.answers ? 0 : words.length / 2;
+if (raw.others || raw.answers || raw.signs || shape.includes("WHAT THEY TRY")) out(search("a", "tools lent between neighbours"), search("b", "why lending apps failed"), search("c", "what a shared shed costs"), found("a", raw.signs?.map((f) => f.url.slice(8, 18)) ?? ["one", "two", "three", "four", "five"]), ...(slowly ? [] : [found("b", ["one"]), found("c", ["one"])]));
+const words = text.match(/\\S+\\s*/g), much = !slowly ? words.length : raw.others || raw.answers || raw.signs ? 0 : words.length / 2;
 if (process.argv.includes("--include-partial-messages")) out(event({ type: "message_start" }), ...words.slice(0, much).map((text) => event({ type: "content_block_delta", delta: { type: "text_delta", text } })));
 setTimeout(() => out({ type: "result", result: text }), slowly ? 60000 : 300);
 `, { mode: 0o755 });
@@ -131,7 +132,7 @@ const titled = (page, name) => page.locator(".node [role=group]:not(.leaving *)"
 /** Waits until `is` holds: only a busy computer needs long. */
 const until = async (is, what) => { for (const since = Date.now(); !await (async () => is())().catch(() => false); await sleep(50)) assert.ok(Date.now() - since < 30000, what); };
 /** One of the things to do with the idea: on its wire at the card, or behind the dots of the toolbar in a small window. */
-const CAN = ["Change it", "Ask me", "Directions", "Web", "Copycat", "Numbers", "Try it", "Build it"];
+const CAN = ["Change it", "Ask me", "Directions", "Web", "Why now", "Copycat", "Numbers", "Try it", "Build it"];
 const more = async (page, what) => { if (await button(page, "More").count()) await button(page, "More").click(); await button(page, what).click(); };
 /** On to the window where it is built, by way of what is built first. */
 const toBuild = async (page) => { const brief = page.getByRole("group", { name: /^The brief/ }); if (!await brief.count()) await more(page, "Build it"); await brief.getByRole("button", { name: /^Build it/ }).click(); await page.getByRole("dialog").waitFor(); };
@@ -381,6 +382,7 @@ async function screens(name, options, which) {
     await press("Look them up"); await press(/a page says something of it/); await page.getByText("In a tool library").waitFor(); await look("a number from the web");
     for (const part of ["To start", "The market"]) { await page.getByRole("radio", { name: part }).click(); await look(`the numbers, ${part}`); } await press("Close");
     await press("Copycat"); await page.getByRole("heading", { name: "A copy lacks two things" }).waitFor(); await sleep(400); await look("a copy of one night"); await press("Forty flats that trust the list"); await look("what a copy lacks"); await press("That night"); await look("that night again"); await press("Close");
+    await press("Why now"); await page.getByRole("heading", { name: "3 new things to check" }).waitFor(); await look("what is new"); await press("That’s right", page.getByRole("group", { name: "Why now" }).locator("ul:not([inert])")); await page.getByRole("heading", { name: "1 new thing against it" }).waitFor(); await look("what is new and right"); await press("Close");
     await press("Try it"); await page.getByText("I’ll try it", { exact: true }).first().waitFor(); await look("what to try");
     await press("Right if: change it"); await page.keyboard.type(" Or two."); await look("what counts as yes"); await page.keyboard.press("Enter"); await press(/^(1 )?I’ll try it/); await page.getByText("Day 1 of 7").first().waitFor(); await sleep(300); await look("a try under way");
     await press(/Find real places$/); await page.getByRole("link", { name: "Tool Library Kent" }).waitFor(); await look("who to go to");
@@ -407,7 +409,7 @@ async function keyboard() {
     seen.add(at.name);
     ({ on } = at);
   }
-  for (const name of ["Change it Any part of it", "Ask me 2 to answer", "Three others", "Web 4 found", "Copycat Can it be copied?", "Build it nomiss or a PDF", "Check 1 guess Space", "Auto", "Export", "Share", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools 31% proven", "31% proven", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
+  for (const name of ["Change it Any part of it", "Ask me 2 to answer", "Three others", "Web 4 found", "Why now What is new", "Copycat Can it be copied?", "Build it nomiss or a PDF", "Check 1 guess Space", "Auto", "Export", "Share", "Open", "Compare", "Search", "Settings", "Help", "New idea", "Go this way", "More about Ask, never list", "Version 2 Only tools 31% proven", "31% proven", "Why they would switch"]) assert.ok(seen.has(name), `Tab does not reach ${name}: ${[...seen]}`);
   await page.route(/api\/projects\?id=/, async (route) => { await sleep(300); await route.continue(); }); // where it can be built is not always known at once
   for (const name of ["Open", "Share", "Search", "Settings", "Help", "Compare"]) {
     await button(page, name).focus();
@@ -886,9 +888,9 @@ async function wiring() {
       apart: on.every(([o, c]) => o === e || Math.max(c.left - b.right, b.left - c.right, c.top - b.bottom, b.top - c.bottom) > 5) && past.every((p) => off(p, b) > 1),
     }));
   });
-  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Copycat", "Numbers", "Try it", "Build it"].map((name) => says(name, "right"));
+  const says = (name, side) => ({ name, side, seen: true, wired: true, apart: true }), beside = ["Change it", "Ask me", "Web", "Why now", "Copycat", "Numbers", "Try it", "Build it"].map((name) => says(name, "right"));
   assert.deepEqual(new Set((await look()).map((o) => JSON.stringify(o))), new Set([...beside, says("Three others", "below")].map((o) => JSON.stringify(o))));
-  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 8, "they do not come back"); };
+  const back = async () => { await still(page); await sleep(300); await until(async () => (await look()).filter((o) => o.seen && o.wired && o.apart).length === 9, "they do not come back"); };
   // One thing at a time: the card has all the room, and gives it back.
   const middle = async () => { const { x, width } = await card.boundingBox(), t = await page.locator(TOOLS).boundingBox(); return Math.abs(x + width / 2 - t.x - t.width / 2); };
   await page.keyboard.press("Space");
@@ -2207,6 +2209,41 @@ async function copying() {
   await page.getByRole("group", { name: "Version 5, Only tools" }).waitFor(); assert.deepEqual(saved("copying").versions.at(-1).words.at(-1), { asked: "What is hard to copy", said: "We know every caretaker" });
 }
 
+/** What is new about it lies in a sea, each where its day is: it lifts the idea or lets it down, and one of them is read at a time. Where nobody could read its page it is a guess, which only floats there. */
+async function timing() {
+  const page = await open("timing", { reducedMotion: "reduce" }), sent = [], now = () => saved("timing").versions[0], card = page.getByRole("group", { name: "Why now" }), seeds = card.locator(".sea > button"), tile = page.getByRole("navigation", { name: "What you can do with it" }).getByRole("button", { name: /^Why now/ });
+  const CITY = "The city pays for tools that neighbours share.", SHOP = "A big shop lends drills for a euro.", CELLARS = "Cellars in new houses are half as big.", signs = () => now().sheet.points.filter((p) => p.now).map((p) => `${p.text} ${p.basis}`), read = async () => (await card.locator("ul:not([inert]) > li").allInnerTexts()).map((line) => line.split("\n")[0]);
+  /** How far down the idea swims, and that where it says something of them all: nothing moves here, so the water lies still at once. */
+  const deep = () => card.locator(".sea > .flower").evaluate((e) => parseFloat(e.style.getPropertyValue("--y"))), says = async (what) => { await card.getByRole("heading", { name: what, exact: true }).waitFor(); await still(page); return deep(); };
+  page.on("request", (r) => { if (r.method() === "POST") sent.push(JSON.parse(r.postData())); });
+  assert.match(await tile.innerText(), /^Why now\s+What is new$/);
+  // Stopped half way there is nothing of it.
+  await rewrite(page, "timing", (v) => { v.text += " SLOWLY"; }); await tile.click(); await page.getByText("why lending apps failed").waitFor(); await button(page, "Stop").click(); await tile.waitFor(); assert.deepEqual([now().now, signs()], [undefined, []]);
+  // They lie in the order of their days, apart from each other as a finger needs it, and the newest is read first.
+  await rewrite(page, "timing", (v) => { v.text = v.text.replace(" SLOWLY", ""); }); sent.length = 0; await tile.click(); const calm = await says("3 new things to check");
+  assert.deepEqual([sent, signs()], [[{ do: "now", v: 1 }], [`${CITY} guess`, `${SHOP} guess`, `${CELLARS} guess`]]);
+  const lie = await seeds.evaluateAll((all) => all.map((e) => ({ is: e.ariaLabel, on: e.ariaPressed, x: e.getBoundingClientRect().left, wide: e.offsetWidth })));
+  assert.deepEqual([lie.map((e) => [e.is, e.on]), await read()], [[[CITY, "false"], [CELLARS, "false"], [SHOP, "true"]], [SHOP]]); assert.ok(lie.every((e, i) => e.wide >= 24 && (!i || e.x - lie[i - 1].x > e.wide - 1)), `they lie on each other: ${JSON.stringify(lie)}`);
+  assert.equal(await card.getByRole("link", { name: /Trends$/ }).getAttribute("href"), "https://trends.google.com/trends/explore?date=today%205-y&geo=GB&q=borrow%20a%20drill,tool%20library");
+  // A press reads another. What they call right lifts the idea, and what speaks against it lets it down again.
+  await seeds.first().click(); await still(page); assert.deepEqual([await read(), await seeds.evaluateAll((all) => all.map((e) => e.ariaPressed))], [[CITY], ["true", "false", "false"]]);
+  await card.locator("ul:not([inert])").getByRole("button", { name: "That’s right" }).click(); const up = await says("1 new thing for it"); assert.ok(up < calm - 5, `it does not lift it: ${[calm, up]}`); assert.equal(signs()[0], `${CITY} said`);
+  // Where things may move they fall in one after the other, and in the end it swims as high.
+  await page.keyboard.press("Escape"); await tile.waitFor(); await page.emulateMedia({ reducedMotion: "no-preference" });
+  const high = await tile.evaluate(async (e) => { e.click(); while (!document.querySelector(".sea > button")) await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); return [...document.querySelectorAll(".sea > *")].map((e) => parseFloat(e.style.getPropertyValue("--y"))); });
+  assert.ok(Math.abs(high[0] - calm) < 1 && high[3] < 0, `all of it is there at once: ${high}`); await until(async () => Math.abs(await deep() - up) < 0.5, "it does not come up"); await page.emulateMedia({ reducedMotion: "reduce" });
+  await rewrite(page, "timing", (v) => { const shop = v.sheet.points.find((p) => p.text === "A big shop lends drills for a euro."); if (shop) Object.assign(shop, { basis: "found", quote: "a drill for a euro" }); });
+  assert.match(await tile.innerText(), /1 for, 1 against$/); await tile.click(); const down = await says("1 new thing for it, 1 against"); assert.ok(Math.abs(down - calm) < 1, `it does not let it down: ${[calm, up, down]}`); assert.equal(await card.locator("ul:not([inert])").getByRole("button", { name: "That’s right" }).count(), 0, "what a page says is theirs to call right");
+  // Another look puts nothing there twice, and what they said stays.
+  await button(page, "Look again").click(); await until(() => sent.filter((it) => it.do === "now").length === 2, "it does not look again"); await says("1 new thing for it, 1 against"); assert.deepEqual(signs(), [`${CITY} said`, `${SHOP} found`, `${CELLARS} guess`]);
+  // It leads to ways that go along with that.
+  await button(page, "Follow what is new").click(); await until(() => JSON.stringify(sent.at(-1)) === JSON.stringify({ do: "turn", v: 1, part: "now" }), "it asks for any way"); await button(page, "More about A cupboard for all").waitFor();
+  // After a year it is not new any more, and there may be nothing.
+  await rewrite(page, "timing", (v) => { for (const p of v.sheet.points) if (p.now) p.date = "2020-02-16"; v.text += " NOTHING NEW"; }); assert.match(await tile.innerText(), /Nothing new yet$/);
+  await tile.click(); await says("Nothing new speaks for it yet"); await button(page, "Look again").click(); await until(() => sent.filter((it) => it.do === "now").length === 3, "it does not look again"); await says("Nothing new speaks for it yet");
+  assert.deepEqual([await seeds.count(), await card.locator("li").count(), await button(page, "Follow what is new").count()], [0, 0, 0]);
+}
+
 /** Something to try out in the real world: only the person begins it, says what came of it, and drops it. What they write about it is not lost. */
 async function trying() {
   const page = await open("trying"), next = page.locator(TOOLS).getByRole("button").nth(1), now = () => saved("trying"), begun = (daysAgo) => has(page, "trying", { try: trial(daysAgo) });
@@ -2383,7 +2420,7 @@ const small = (width) => ({ viewport: { width, height: 700 }, hasTouch: true });
 const LOOKS = { light: {}, dark: { colorScheme: "dark" }, phone: small(390), narrow: { ...small(320), colorScheme: "dark" } };
 const CHECKS = {
   ...Object.fromEntries(Object.entries(LOOKS).flatMap(([name, options]) => ["idea", "real", "work", "watch", "share", "read", "bars", "sends", "moves"].map((which) => [`${name} ${which}`, () => screens(name, options, which)]))),
-  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, planning, scoring, trying, starting,
+  keyboard, stepping, "going on": going_on, fading, kept, going, halves, wiring, quiet, proving, saving, naming, turning, pulling, tying, pinching, filling, placed, mirrored, exporting, speaking, beginning, living, helping, showing, choosing, panels, printing, updating, moving, folder, opening, watching, editing, sharing, sounding, counting, copying, timing, planning, scoring, trying, starting,
 };
 const asked = process.argv.slice(2), failed = [], left = Object.entries(CHECKS).filter(([name]) => !asked.length || asked.includes(name) || asked.includes(name.split(" ")[0]));
 // As many at once as this computer has cores: more of them only wait for each other, until one takes too long.
