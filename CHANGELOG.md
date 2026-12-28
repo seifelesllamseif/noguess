@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
-## 0.1.4
+## 0.1.4 (2026-12-28)
 
 - **Stop it where you see it.** A button at the top right ends noguess, as in nomiss, and the AI with it. It was only in the search. Start noguess again and the page goes on where it was, and in a terminal it says how to stop it there.
 - **It starts where you are.** Type `noguess` inside a project with a nomiss map, and it opens the idea behind that project. Anywhere else it starts with the list of your ideas. Until now it opened the last one you had looked at, wherever you were.
