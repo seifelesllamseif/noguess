@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
-## 0.1.5
+## 0.1.5 (2026-12-29)
 
 - **Straight to a score.** Write your idea and press **Score it**. noguess reads it, asks you up to three questions, searches the web meanwhile and shows a score from 0 to 100, with what to do next. That takes about a minute, and there it stops.
 - **You see what the score is made of.** Each petal fills with what is known and has a number of its own, and the score is their average. No AI gives it. A guess counts nothing, your own word half, each web page and each other person one, and what people really did two: you tried it, or you saw it. Of what speaks against a part only the strongest line counts. It takes the place of how much is proven, so an idea you have may show another number now.
