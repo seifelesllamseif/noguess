@@ -1,19 +1,19 @@
 import { useRef, useState } from "react"
-import { roots, type Idea, type Try } from "@/idea"
+import type { Idea, Try } from "@/idea"
 import { Field } from "@/ask"
 import { CopyIt } from "@/details"
 import { Petal } from "@/flower"
 import { Check, ChevronLeft, Notice, X } from "@/icons"
 import { swaps } from "@/motion"
-import { TRY, dayOf, isOver, some } from "@/next"
+import { dayOf, isOver, some } from "@/next"
 import { Button } from "@/parts/button"
 import { play } from "@/sound"
 import { Answers, BIG, Head } from "@/step"
-import { current, failed, give, quick, run, set, useLine, useNow } from "@/store"
+import { failed, leaveStep, quick, run, useLine, useNow } from "@/store"
 import { Tip } from "@/tip"
 import { KEYS, Own, side } from "@/version"
 
-/** The smallest thing to do in the real world that shows whether a guess is right: one that is proposed, the one that is under way, and what came of it. */
+/** The smallest thing to do in the real world that shows whether something of the idea is right: one that is proposed, the one that is under way, and what came of it. */
 export function Trying({ idea }: { idea: Idea }) {
   const it = idea.try!, [text] = useLine(`tried ${it.do}`, ""), [says, setSays] = useState(isOver(it) || !!text), at = !it.since ? it.do : says ? "says" : "goes"
   return <div key={at} ref={swaps} role="group" aria-label="Try it" aria-live="polite" dir={side(it.do)}>{!it.since ? <Proposed it={it} /> : says ? <Happened it={it} onBack={() => setSays(false)} /> : <UnderWay it={it} onSays={() => setSays(true)} />}</div>
@@ -21,20 +21,21 @@ export function Trying({ idea }: { idea: Idea }) {
 
 /** What counts as yes and as no is theirs to put right, until it begins. */
 function Proposed({ it }: { it: Try }) {
-  const { idea, job } = useNow(), [yes, keepYes] = useLine(`yes ${it.do}`, it.yes), [no, keepNo] = useLine(`no ${it.do}`, it.no)
+  const { job } = useNow(), [yes, keepYes] = useLine(`yes ${it.do}`, it.yes), [no, keepNo] = useLine(`no ${it.do}`, it.no)
   // What stands there as they begin is what counts, sent or not.
   const as = (says: string, text: string) => document.querySelector<HTMLTextAreaElement>(`[aria-label="${says}"]`)?.value.trim() || text
-  // From then on it asks what happened, also where one was put off in a version before.
-  const start = () => { play("go"); roots(idea!, current(idea)!).forEach((x) => give({ [TRY]: undefined }, x.id)); void quick("start", { it: it.at, yes: as("Right if", yes), no: as("Wrong if", no) }).catch(failed) }
+  const start = () => { play("go"); void quick("start", { it: it.at, yes: as("Right if", yes), no: as("Wrong if", no) }).catch(failed) }
   return <>
     <Head sign={<Notice />} name={<>{some(it.days, "day")}{it.costs && <>, <bdi>{it.costs}</bdi></>}</>} />
     <h2 className={BIG}>{it.do}</h2>
-    <p className="mb-3 flex items-start gap-2 leading-6"><Petal i={KEYS.indexOf(it.part)} fill={0} className="mt-1" /><span className="sr-only">The guess: </span><span className="min-w-0 flex-1 text-pretty wrap-anywhere">{it.about}</span></p>
+    <p className="mb-3 flex items-start gap-2 leading-6"><Petal i={KEYS.indexOf(it.part)} fill={0} className="mt-1" /><span className="sr-only">What it tests: </span><span className="min-w-0 flex-1 text-pretty wrap-anywhere">{it.about}</span></p>
     <Counts says="Right if" sign={<Check className="text-success" />} text={yes} onChange={keepYes} />
     <Counts says="Wrong if" sign={<X className="text-destructive" />} text={no} onChange={keepNo} />
     <div className="mt-3"><Answers yes all={[
-      { says: "I’ll try it", does: start, keys: "Space" }, { says: "Another one", does: () => void run("try"), off: !!job },
-      { says: "Not now", aside: true, does: () => { play("tap"); give({ [TRY]: { how: "skip" } }); set({ step: null }) } },
+      { says: "I’ll try it", does: start, keys: "Space" },
+      // Three were found at once, and come round again.
+      { says: "Another one", aside: true, does: () => { play("tap"); if (it.more?.length) void quick("drop", { it: it.at }).catch(failed); else void run("try") }, off: !it.more?.length && !!job },
+      { says: "Not now", aside: true, does: leaveStep },
     ]} /></div>
   </>
 }
@@ -59,7 +60,7 @@ function UnderWay({ it, onSays }: { it: Try; onSays: () => void }) {
     {it.who.length > 0 && <ul aria-label="Who to ask" className="my-3 grid gap-1.5">{it.who.map(({ name, why, url }) => <li key={name} className="text-pretty wrap-anywhere">
       {url ? <a href={url} target="_blank" rel="noreferrer" data-hit className="rounded-sm font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50">{name}</a> : <span className="font-medium">{name}</span>} <span className="text-muted-foreground">{why}</span>
     </li>)}</ul>}
-    <Answers all={[{ says: "What happened?", does: () => { play("up"); onSays() } }, { says: it.who.some((w) => w.url) ? "Find others" : "Find real places", does: () => void run("places", { it: it.at }), off: !!job }]} />
+    <Answers all={[{ says: "What happened?", does: () => { play("up"); onSays() }, keys: "Space" }, ...(it.looked || it.who.some((w) => w.url) ? [] : [{ says: "Find real places", does: () => void run("places", { it: it.at }), off: !!job }])]} />
   </>
 }
 
@@ -76,7 +77,7 @@ function Happened({ it, onBack }: { it: Try; onBack: () => void }) {
     <Answers all={[
       { says: it.yes, does: () => tell(it.yes), off }, { says: it.no, does: () => tell(it.no), off },
       { says: "Something else", on: !!text.trim(), open: writes, does: () => setWrites(!writes), opens: <div className="pb-1"><Field label="In your own words" action="Send" focus={writes} value={text} busy={off} onAway={() => { setWrites(false); here.current!.querySelector<HTMLElement>("[aria-expanded]")!.focus({ preventScroll: true }) }} onChange={keep} onSend={() => tell(text.trim())} /></div> },
-      { says: "I did not do it", aside: true, does: () => { play("tap"); give({ [TRY]: { how: "skip" } }); void quick("drop", { it: it.at }).catch(failed) } },
+      { says: "I did not do it", aside: true, does: () => { leaveStep(); void quick("drop", { it: it.at }).catch(failed) } },
     ]} />
   </div>
 }

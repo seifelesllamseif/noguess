@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { LOOKS } from "@/acts"
 import { cn } from "@/cn"
-import { copied, type Idea, type Point, type Version } from "@/idea"
+import { copied, stale, type Idea, type Point, type Version } from "@/idea"
 import { Seconds } from "@/ask"
 import { CopyIt } from "@/details"
 import { Flower } from "@/flower"
@@ -11,7 +11,7 @@ import { Cat } from "@/nod"
 import { Button } from "@/parts/button"
 import { play } from "@/sound"
 import { Head } from "@/step"
-import { doing, run, set, useLive, useNow, type Job } from "@/store"
+import { doing, full, run, set, useLive, useNow, type Job } from "@/store"
 import { Tip } from "@/tip"
 import { Points, said, side } from "@/version"
 
@@ -33,7 +33,7 @@ export function Copycat({ idea, v, job }: { idea: Idea; v: Version; job: Job | n
   return (
     <div ref={here} role="group" aria-label="Copycat" aria-live={night ? "off" : "polite"} data-day={!dark || undefined} data-woke={was.current.woke || undefined} className="copycat numbers">
       <Head sign={night ? <Flower working /> : <Cat />} name={night ? <span role="status" className="shimmer text-sm">{doing("copy")}</span> : of === v ? "Copycat" : `Copycat of version ${of!.id}`}>
-        {night ? <Seconds since={job.since} /> : <Tip label="Try it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Try it again" disabled={!!busy} onClick={() => void run("copy")}><RefreshCw /></Button></Tip>}
+        {night ? <Seconds since={job.since} /> : stale(idea, v, of!, had!.at) && <Tip label="Try it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Try it again" disabled={!!busy} onClick={() => void run("copy")}><RefreshCw /></Button></Tip>}
       </Head>
       <div className={cn("night", night ? "min-h-72" : "min-h-0") /* room for all that comes, before it is there */}>
         <div inert={!dark} className="typed">
@@ -58,7 +58,7 @@ export function Copycat({ idea, v, job }: { idea: Idea; v: Version; job: Job | n
       {!night && <div ref={swaps}>
         <h2 key={lacks(v)} ref={swaps} className="plain mt-3 mb-2.5">A copy lacks {lacks(v)}</h2>
         <Points v={v} part="hard" more={more} asks="What can they not copy?" />
-        <Button variant="outline" size="sm" data-hit disabled={!!busy} onClick={() => { set({ step: null }); void run("turn", { part: "hard" }) }} className="mt-3.5 h-auto min-h-7 max-w-full whitespace-normal"><Route />Make it harder to copy</Button>
+        {!full(v) && <Button variant="outline" size="sm" data-hit disabled={!!busy} onClick={() => { set({ step: null }); void run("turn", { part: "hard" }) }} className="mt-3.5 h-auto min-h-7 max-w-full whitespace-normal"><Route />Make it harder to copy</Button>}
       </div>}
     </div>
   )

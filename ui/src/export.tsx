@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { cn } from "@/cn"
-import { BRIEF, PARTS, briefed, compare, counted, fills, research, roots, since, version, type Count, type Find, type Idea, type Numbers, type Part, type Piece, type Point, type Version } from "@/idea"
+import { BRIEF, KNOWN, PARTS, briefed, compare, counted, fills, research, roots, since, version, type Count, type Find, type Idea, type Numbers, type Part, type Piece, type Point, type Version } from "@/idea"
 import { called, into, missing, own, type Label } from "@/words"
 import { Seconds, Wrong } from "@/ask"
 import { bloom } from "@/bloom"
@@ -54,7 +54,7 @@ function points(part: Part, from: Version, to: Version): (Point & { kind: Piece[
 const tried = (v: Version) => v.words.filter((w) => w.tried)
 const asked = (idea: Idea, v: Version) => [...(idea.try?.since ? [idea.try.do] : []), ...(v.sheet?.next ?? []), ...idea.open.map((o) => o.q)]
 /** What a petal says, in words. */
-const state = (fill: number | null): Label => fill === null ? "Nothing said yet" : !fill ? "A guess" : fill < 1 ? "Partly known" : "Known"
+const state = (fill: number | null): Label => fill === null ? "Nothing said yet" : !fill ? "A guess" : fill < KNOWN ? "Partly known" : "Known"
 
 // The picture: the flower with its names, the idea in its words, and what is known of each part. All of it is drawn by hand, so that a PNG and an SVG are the same.
 const PAPER = { bg: "#ffffff", ink: "#171717", muted: "#6b6b6b", line: "#e5e5e5", new: "#15803d", gone: "#c02626" }
@@ -102,8 +102,8 @@ function write(lines: Bit[][], x: number, y: number, size: number, step: number,
 }
 
 const LEAF = path(RING.map((v, i) => (i === 1 || i === 3 ? v : v - RING[0])) as Shape), LONG = RING[5] - RING[0]
-/** A petal that stands on its foot: full as far as it is known, an outline for a guess, dashed where nothing is said. */
-const leaf = (fill: number | null, line: number, ink = C.ink) => `<path d="${LEAF}" fill="${ink}" fill-opacity="0.06" stroke="${ink}" stroke-width="${line}"${fill === null ? ` stroke-opacity="0.5" stroke-dasharray="${line * 2.4} ${line * 2.2}"` : ""}/>${fill ? `<path d="${LEAF}" fill="${ink}" transform="scale(${fill})"/>` : ""}`
+/** A petal that stands on its foot: full as far as it is known, twice as much being twice as large, an outline for a guess, dashed where nothing is said. */
+const leaf = (fill: number | null, line: number, ink = C.ink) => `<path d="${LEAF}" fill="${ink}" fill-opacity="0.06" stroke="${ink}" stroke-width="${line}"${fill === null ? ` stroke-opacity="0.5" stroke-dasharray="${line * 2.4} ${line * 2.2}"` : ""}/>${fill ? `<path d="${LEAF}" fill="${ink}" transform="scale(${+Math.sqrt(fill).toFixed(3)})"/>` : ""}`
 /** As a sign, in a box of `size`. */
 const sign = (fill: number | null, x: number, y: number, size: number, ink?: string) => `<g transform="translate(${x + size / 2} ${y + size / 2}) scale(${size / 13}) translate(0 ${LONG / 2})">${leaf(fill, 1.05, ink)}</g>`
 
@@ -115,7 +115,7 @@ function petals(cx: number, cy: number, known: (number | null)[], on: Tongue[], 
     const lines = on.flatMap(({ t }, n) => wrap([{ text: t(PARTS[key]), kind: "same" }], room, 14, 500).map((l) => ({ text: l.map((b) => b.text).join("").trim(), n })))
     const line = (j: number) => Math.abs(up) < 0.1 ? y + 5 + (j - (lines.length - 1) / 2) * 18 : up > 0 ? y - (lines.length - 1 - j) * 18 : y + 10 + j * 18
     return `<g transform="translate(${cx} ${cy}) rotate(${turn}) scale(${k}) translate(0 ${-foot})">${leaf(known[i], 0.26)}</g>`
-      + lines.map(({ text, n }, j) => `<text x="${x}" y="${line(j)}" font-size="14" font-weight="500" text-anchor="${Math.sin(a) < 0 ? "end" : "start"}" fill="${known[i] === 1 && !n ? C.ink : C.muted}">${esc(text)}</text>`).join("")
+      + lines.map(({ text, n }, j) => `<text x="${x}" y="${line(j)}" font-size="14" font-weight="500" text-anchor="${Math.sin(a) < 0 ? "end" : "start"}" fill="${(known[i] ?? 0) >= KNOWN && !n ? C.ink : C.muted}">${esc(text)}</text>`).join("")
   }).join("")
 }
 

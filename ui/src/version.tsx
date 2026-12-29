@@ -1,48 +1,53 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "@/cn"
-import { PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, looked, research, there, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
+import { KNOWN, PARTS, RIGHT, briefed, compare, confirmed, copied, counted, fills, finds, looked, research, score, there, type Heard, type Part, type Piece, type Point, type Version } from "@/idea"
 import { Field, Home, ROW, Rolling, Seconds, Typed, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { From } from "@/details"
 import { RING } from "@/film/flower.ts"
 import { Flower, Nomiss, PLACES, Petal } from "@/flower"
-import { ArrowUpRight, Check, ChevronDown, FileText, Folder, Globe, ListChecks, LoaderCircle, Maximize, Minus, PencilLine, Search, Undo2, UserRound, X } from "@/icons"
-import { LONG, fades, grows, lands, pops, sends, sized, still, swaps } from "@/motion"
-import { ALL, COPY, FOUND, NOW, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
+import { ArrowUpRight, Check, ChevronDown, FileText, Folder, Globe, ListChecks, LoaderCircle, Maximize, Minus, PencilLine, UserRound, X } from "@/icons"
+import { fades, grows, pops, sized, still, swaps } from "@/motion"
+import { ALL, COPY, NOW, PLAN, SUM, TRY, WORK, asks, marks } from "@/next"
 import { Button } from "@/parts/button"
 import { usePrefs } from "@/prefs"
 import { Fold } from "@/settings"
 import { play } from "@/sound"
 import { Step } from "@/step"
-import { GUEST, answer, begin, bringIn, choose, doing, failed, given, leaveStep, quick, run, set, show, take, takeBack, useKept, useLine, useLive, useNow, type Job } from "@/store"
+import { GUEST, answer, begin, bringIn, choose, doing, failed, leaveStep, quick, run, scoring, set, show, take, takeBack, useKept, useLine, useLive, useNow, type Job } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 
 export interface Room { w: number; stacked: boolean; /** The largest the flower may be. */ most: number }
-const COLUMN = 426
+/** How wide the flower's side of the card is. */
+const column = ({ w }: Room) => Math.max(408, Math.min(492, Math.round(w * 0.52)))
 /** The least room the flower needs, with its names, and how high the card is at least: one step after the other changes nothing around it. */
 export const HIGH = 350, LEAST = 448
 /** Half of what the flower measures up to the names, in its drawing of 48 by 48. */
 const OUT = RING[5] + 1
-const tight = ({ w }: Room) => w < 500
-/** Where the flower stands on the open card. On a phone it leaves room for the longest name beside it, 90 px, and is `small` and without names over what the person is to do. */
-export const SPOT = (room: Room, small = false) => { const { w, stacked, most } = room, size = small ? 132 : Math.round(Math.min(most, w * 0.63, ((w / 2 - 96) * 48) / OUT)); return { size, x: (stacked ? w : COLUMN - 4) / 2 - size / 2, y: small ? 18 : tight(room) ? 44 : 48 } }
+const tight = ({ w }: Room) => w < 500, slim = ({ w }: Room) => w < 330
+/** Where the flower stands on the open card, its petals `out` as far as there is something in its middle. It leaves room for the longest name beside it, which is longer with its number, and is in the middle of the card's height with the name above it. On a phone it is `small` and without names over what the person is to do. */
+export const SPOT = (room: Room, small = false, out = 0) => {
+  const { w, stacked, most } = room, mid = (stacked ? w : column(room) - 4) / 2, name = tight(room) ? out && !slim(room) ? 112 : 96 : out ? 130 : 108, size = small ? 132 : Math.round(Math.min(most, w * 0.63, ((mid - name) * 48) / (OUT + out)))
+  return { size, x: mid - size / 2, y: small ? 18 : tight(room) ? 44 : stacked ? 48 : Math.round(HIGH / 2 + 13 - size / 2) }
+}
 
 export const KEYS = Object.keys(PARTS) as Part[]
 export const said = (v: Version) => v.sheet?.points ?? []
 export const guesses = (v: Version) => said(v).filter((p) => p.basis === "guess").length
 
-/** The parts of an idea, each at the tip of its petal, and that of the stem beside it: they grow and shrink with the flower they are on. Where some petals are lit, only their names are. */
-export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room: Room; lit?: number[]; pointed: number | null; onPick?: (p: Part) => void }) {
+/** The parts of an idea, each at the tip of its petal, and that of the stem beside it: they grow and shrink with the flower they are on, and with a score each says its own. Where some petals are lit their names stand out, or are the `only` ones. */
+export function Names({ v, room, lit = [], pointed, out = 0, only, onPick }: { v: Version; room: Room; lit?: number[]; pointed: number | null; out?: number; only?: boolean; onPick?: (p: Part) => void }) {
   const { part } = useNow(), known = fills(v.sheet), share = (n: number) => `${(n / 48) * 100}%`
   return <div ref={swaps} className="absolute inset-0 animate-in fill-mode-backwards animation-delay-100 animation-duration-300 fade-in-0">{KEYS.map((key, i) => {
-    const stem = PLACES[i].turn === 180, to = stem ? -90 : PLACES[i].turn, turn = (to * Math.PI) / 180, across = stem ? 4.2 : Math.abs(Math.sin(turn)) * OUT, top = share(stem ? 30 : 17 - Math.cos(turn) * OUT), on = pointed === i || lit.includes(i)
+    if (only && !lit.includes(i)) return
+    const stem = PLACES[i].turn === 180, to = stem ? -90 : PLACES[i].turn, turn = (to * Math.PI) / 180, across = stem ? 4.2 : Math.abs(Math.sin(turn)) * (OUT + out), top = share(stem ? 30 + out : 17 - Math.cos(turn) * (OUT + out)), on = pointed === i || lit.includes(i)
     const side = to < 0 ? "-translate-y-1/2 text-end" : to > 0 ? "-translate-y-1/2 text-start" : "-translate-x-1/2 -translate-y-full"
     // Its petal is larger then, and moves it away.
-    const look = cn("absolute rounded-md py-1 text-[13px] leading-4 font-medium whitespace-pre transition-[color,background-color,transform] duration-300 ease-soft motion-reduce:transition-none", tight(room) ? "px-1" : "px-1.5", side, lit.length ? lit.includes(i) ? "text-foreground" : "text-muted-foreground" : known[i] === 1 ? "text-foreground" : "text-muted-foreground")
+    const look = cn("absolute rounded-md py-1 font-medium whitespace-pre transition-[color,background-color,transform] duration-300 ease-soft motion-reduce:transition-none", slim(room) ? "px-[4px] text-[12px] leading-[14px]" : tight(room) ? "px-[4px] text-[13px] leading-[16px]" : "px-[6px] text-[14px] leading-[18px]", side, (lit.length ? lit.includes(i) : (known[i] ?? 0) >= KNOWN) ? "text-foreground" : "text-muted-foreground")
     const style = { top, [to < 0 ? "right" : "left"]: share(24 + across), transform: on ? `translate(${Math.sin(turn) * 5}px, ${-Math.cos(turn) * 5}px)` : undefined }
-    // On two lines when it is long, so that its box is no wider than its words.
-    const name = PARTS[key].replace(/^(.{8,}?) (?=.{5})/, "$1\n")
+    // On more lines when it is long, so that its box is no wider than its words, nor than the room there is.
+    const name = <>{PARTS[key].replace(slim(room) && to && !stem ? /(?=.{10})(.{1,9}) /g : /^(.{8,}?) (?=.{5})/, "$1\n")}{out > 0 && <b className="font-bold text-foreground tabular-nums"> {Math.round((known[i] ?? 0) * 100)}</b>}</>
     return onPick
       ? <button key={key} type="button" data-hit aria-pressed={part === key} data-pointed={pointed === i || undefined} onClick={() => onPick(key)} style={style} className={cn(look, "pointer-events-auto outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-muted aria-pressed:text-foreground data-pointed:text-foreground")}>{name}</button>
       : <span key={key} style={style} className={look}>{name}</span>
@@ -53,7 +58,7 @@ export function Names({ v, room, lit = [], pointed, onPick }: { v: Version; room
 export const face = (el: HTMLElement | null) => { const size = sized(el), gone = swaps(el); return () => { size?.(); gone() } }
 
 /** What a card is at in place of its text: a step that is still there. */
-export const stepOf = ({ step, idea, job }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === COPY ? copied(idea, v) : step === NOW ? looked(idea, v) : step === ALL ? v.sheet : step === FOUND || asks(v, given()).some(({ q }) => q === step)) ? step : null
+export const stepOf = ({ step, idea, job, goes }: ReturnType<typeof useNow>, v: Version) => step && idea && (step === WORK ? goes[idea.id] || job?.idea.id === idea.id : step === TRY ? idea.try : step === SUM ? counted(idea, v) : step === PLAN ? briefed(idea, v) : step === COPY ? copied(idea, v) : step === NOW ? looked(idea, v) : step === ALL ? score(idea, v) !== null : asks(v).some(({ q }) => q === step)) ? step : null
 
 /** Which petal is pointed at, and what it is to press one: the words of a part do both too. */
 interface Pointing { pointed: number | null; onPoint: (i: number | null) => void; onPick: (p: Part) => void }
@@ -65,9 +70,9 @@ export function Opened({ v, room, spot, step, job, ...points }: { v: Version; ro
   return (
     <div data-size={`open${v.id}`} ref={face} style={{ width: room.w, minHeight: room.stacked ? undefined : LEAST }}
       className={cn("pointer-events-none absolute top-0 left-0 animate-in fill-mode-backwards animation-delay-100 animation-duration-300 fade-in-0 *:pointer-events-auto", !room.stacked && "flex")}>
-      <div className="pointer-events-none! shrink-0" style={room.stacked ? { height: spot.y + spot.size + 14 } : { width: COLUMN, height: HIGH }} />
+      <div className="pointer-events-none! shrink-0" style={room.stacked ? { height: spot.y + spot.size + 14 } : { width: column(room), height: HIGH }} />
       {/* Not `relative`: what goes stays where it was on the card, while what comes finds its own middle. */}
-      <div className={cn("min-w-0", !room.stacked ? "flex-1 self-center py-10 pe-10" : tight(room) ? "px-4 pb-5" : "px-8 pb-8")}>
+      <div className={cn("min-w-0", !room.stacked ? "flex-1 self-center py-10 ps-2 pe-8" : tight(room) ? "px-4 pb-5" : "px-8 pb-8")}>
         <div key={idea ? part ?? (step === WORK && job?.what === "copy" ? COPY : step) ?? "text" : from ? "from" : "new"} ref={swaps} dir={idea && !(step && !part) ? side(v.text) : undefined}>
           {!idea ? from ? <FromNomiss /> : <NewIdea /> : part ? <OnePart v={v} part={part} /> : step ? <Step idea={idea} v={v} step={step} job={job} /> : <Words v={v} job={job} {...points} />}
         </div>
@@ -111,14 +116,16 @@ export function Said({ v, pieces, pointed = null, onPoint, onPick, className }: 
     const i = KEYS.indexOf(part)
     return <mark data-part={i} data-hit={onPick && ""} onClick={onPick && (() => onPick(part))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))}>{children}</mark>
   }, [!!onPick])
-  return <p ref={lands} dir={side(text)} data-marked={keys.length ? pointed ?? "" : undefined} className={cn("said", className)}>{keys.length || pieces ? <Marked pieces={bits} fresh Key={Key} /> : text}</p>
+  return <p dir={side(text)} data-marked={keys.length ? pointed ?? "" : undefined} className={cn("said", className)}>{keys.length || pieces ? <Marked pieces={bits} fresh Key={Key} /> : text}</p>
 }
 
+/** A text that is higher than that is cut, in px. */
+const LONG = 320
 /** What it is called and what it says. What is new in a version is marked as it comes, and the mark goes by itself. A long text ends where one has seen what it is about. */
 function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing) {
   const { idea, fresh } = useNow(), before = fresh === v.id ? idea!.versions.find((x) => x.id === v.parent) : undefined
   const pieces = useMemo(() => before && compare(before.text, v.text).filter((p) => p.kind !== "gone"), [before?.text, v.text])
-  const web = research(idea!, v), found = web ? web.others.length + web.support.length + web.against.length + web.answers.length : 0
+  const found = finds(research(idea!, v)).length
   const left = (v.sheet?.next.length ?? 0) + idea!.open.length, open = guesses(v), doesNow = useLive().at === "next" ? "Picking what to find out next" : doing("read")
   const text = useRef<HTMLDivElement>(null), [long, setLong] = useState(false)
   useLayoutEffect(() => {
@@ -127,10 +134,8 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
     room.observe(said)
     return () => room.disconnect()
   }, [])
-  /** One after the other, as Next does. */
-  const check = () => { const all = asks(v, given()).filter((a) => a.point); set({ step: (all.find(({ q }) => !given()[q]) ?? all[0]).q }) }
-  const chip = (tab: "parts" | "next" | "web" | "heard", icon: React.ReactNode, label: string, n: number, go = () => set({ tab }), of?: number) => n > 0 && (
-    <Button variant="outline" size="sm" data-hit onClick={go}>{icon}{label}<span dir="ltr" className="flex text-muted-foreground"><Rolling n={n} />{of && <>&nbsp;of {of}</>}</span></Button>
+  const chip = (tab: "parts" | "next" | "web" | "heard", icon: React.ReactNode, label: string, n: number, of?: number) => n > 0 && (
+    <Button variant="outline" size="sm" data-hit onClick={() => set({ tab })}>{icon}{label}<span dir="ltr" className="flex text-muted-foreground"><Rolling n={n} />{of && <>&nbsp;of {of}</>}</span></Button>
   )
   return <>
     <h2 key={idea!.name} ref={swaps} dir={side(idea!.name)} className={cn(NAME, "along")}>{idea!.name}</h2>
@@ -140,8 +145,8 @@ function Words({ v, job, ...points }: { v: Version; job: Job | null } & Pointing
     <div className="relative mt-5 min-h-7">
       <div key={job?.what === "read" ? "reading" : v.sheet ? "read" : "not"} ref={swaps} className="flex flex-wrap items-center gap-2 max-sm:gap-1 max-sm:[&_button]:px-2 max-[374px]:[&_svg]:hidden">
         {job?.what === "read" ? <p role="status" className="flex min-h-7 items-center gap-2 text-sm"><span key={doesNow} ref={swaps} className="shimmer">{doesNow}</span><Seconds since={job.since} /></p>
-          : !v.sheet ? !GUEST && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("read")}><Search />Find the guesses</Button>
-          : <>{chip("parts", <Petal fill={0} className="size-3.5" />, "Guesses", open, GUEST ? undefined : check, said(v).length)}{chip("next", <ListChecks />, "To find out", left)}{chip("web", <Globe />, "Web", found)}{chip("heard", <UserRound />, GUEST ? "Your answers" : "Answers", idea!.heard?.length ?? 0)}</>}
+          : !v.sheet ? !GUEST && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={scoring}>Score it</Button>
+          : <>{chip("parts", <Petal fill={0} className="size-3.5" />, "Guesses", open, said(v).length)}{chip("next", <ListChecks />, "To find out", left)}{chip("web", <Globe />, "Web", found)}{chip("heard", <UserRound />, GUEST ? "Your answers" : "Answers", idea!.heard?.length ?? 0)}</>}
       </div>
     </div>
   </>
@@ -174,7 +179,7 @@ export function Line({ v, point, n, opens }: { v: Version; point: Point; n: numb
   const guess = point.basis === "guess", heard = idea!.heard?.filter((h) => h.about === point.text) ?? [], mine = GUEST ? heard[0] : undefined
   // A guest only says that it is right: it is known once the person took that in.
   const right = GUEST ? mine?.said === "" : point.basis === "said" && confirmed(v, point), may = GUEST ? guess && !!me?.answers : guess || right
-  const says = guess ? "A guess" : point.by ? GUEST ? "You said" : `${point.by} said` : GUEST ? "Known" : point.from === "try" ? "You tried it" : point.from ? "Its map says" : "You said"
+  const says = guess ? "A guess" : point.by ? GUEST ? "You said" : `${point.by} said` : GUEST ? "Known" : point.from === "try" ? "You tried it" : point.from === "seen" ? "You saw it" : point.from ? "Its map says" : "You said"
   const failed = (e: Error) => setWhy(e.message)
   const press = () => {
     setWhy("")
@@ -291,7 +296,7 @@ function NewIdea() {
   const here = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), typing = useRef(0)
   const write = (words: string) => { clearInterval(typing.current); typing.current = 0; keep(words) }
   useEffect(() => () => clearInterval(typing.current), [])
-  const start = () => { const words = typing.current ? EXAMPLE : text.trim(); write(words); setBusy(true); sends(here.current!.querySelector("textarea")!); void begin(words).then(() => keep(null), (e: Error) => { failed(e); setBusy(false) }) }
+  const start = () => { const words = typing.current ? EXAMPLE : text.trim(); write(words); setBusy(true); void begin(words).then(() => keep(null), (e: Error) => { failed(e); setBusy(false) }) }
   const focus = () => here.current!.querySelector("textarea")!.focus()
   const example = () => {
     let n = 0
@@ -312,7 +317,7 @@ function NewIdea() {
   const does = [() => void bringIn(), () => file.current!.click(), example], art = [<Nomiss />, [0, 1, 2, 3].map((n) => <i key={n} style={{ "--n": n } as React.CSSProperties} />), <Flower fills={[1, 1, 1, 1, 1, 1, 1]} open />]
   return (
     <div ref={here} className="composer">
-      <h2 className="sr-only">What is the idea?</h2>
+      <h2 className="sr-only">What is your idea?</h2>
       <div inert={!!text} className="fan">
         {BEGINNINGS.map(([name], i) => (
           <button key={name} type="button" data-hit data-at={at === i || undefined} style={{ "--i": i } as React.CSSProperties} onClick={() => { play("pick", i + 1); setAt(null); does[i]() }}
@@ -322,7 +327,7 @@ function NewIdea() {
         ))}
         <input ref={file} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = "" }} />
       </div>
-      <Field label="Your idea" hint={at === null ? "What is the idea?" : BEGINNINGS[at][1]} action="Start" value={text} most={MOST} busy={busy} onChange={write} onSend={start} />
+      <Field label="Your idea" hint={at === null ? "What is your idea?" : BEGINNINGS[at][1]} action="Score it" says value={text} most={MOST} busy={busy} onChange={write} onSend={start} />
     </div>
   )
 }

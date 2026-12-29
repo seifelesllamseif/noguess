@@ -34,19 +34,23 @@ logged in.
   <img src="docs/assets/demo.webp" alt="An idea is typed in, and its words fly to their place beside a flower of six petals, which shows what is known of it and what is only a guess. The dot under the flower thinks, reads, writes and smiles. One guess is called right and its petal fills. Of three directions one is pulled into place, and the idea grows through five versions. Lena opens the link on a phone, signs and answers the last guess, and the answer lands on the page. The flower is full, and folds into the star of nomiss" width="100%">
 </p>
 
-## Think it through, for as long as it takes
+## From an idea to its score, and on from there
 
-noguess is for the time before there is a project. Change the idea, let it ask you what
-matters, look at other directions, see what the web says. Each change is a version that
-grows out of the one before, and you can go back to any of them and turn another way.
+noguess is for the time before there is a project. Write your idea and press **Score it**. It
+sorts what you said from what is still a guess, asks you up to three questions while it searches
+the web, and ends at a score with what to do next. From there you go where you like: change the
+idea, look at other ways, try it for real or build it. Each change is a version that grows out
+of the one before, and you can go back to any of them and turn another way.
 
 **Each line says where it comes from.** It is yours when your own words are behind it, and
 found when the page behind its link says so: noguess opens it and looks. All else is a guess:
 call it right, put it right, or leave it one. "I don't know" is an answer too.
 
-**The score is counted, not given.** No AI rates your idea. How much of it is proven stands in the
-flower, and is counted from its lines: a guess counts nothing, your own word half, and a web page,
-someone else or a real try all of it. What speaks against the idea takes as much away.
+**The score is counted, not given.** No AI rates your idea. Its score, from 0 to 100, is how full
+its flower is. Your own word fills a petal a little, a web page or someone else more, and what
+people really did the most: they paid, they came, they tried it. What speaks against the idea takes
+from that, and a guess fills nothing. Under 40 it is still shaky, from 40 it is worth a real try,
+and from 60 it is ready to build. All three ways on are open to you at any score.
 
 **Can it be copied overnight?** An AI builds an app in a night, so noguess plays that night through:
 somebody takes your idea to one, with a single prompt. What they still lack in the morning is what
@@ -61,8 +65,8 @@ smallest thing to try out there, with what would show you are wrong written down
 
 **The flower shows how much is known.** Its six petals are the problem, who it is for, what it
 is, what they use today, why they would switch and what must be true, and its stem is what is hard
-to copy: an outline while they are guesses, full once they are known. Nod, the cat under it, shows
-what the AI is doing, and does not mind being poked.
+to copy. Each is an outline while it is a guess, and fills with what is known. Nod, the cat under
+it, shows what the AI is doing, and does not mind being poked.
 
 | noguess is | noguess is not |
 |---|---|
@@ -76,7 +80,8 @@ what the AI is doing, and does not mind being poked.
 - **One small program.** Under 0.8 MB to download, about 1 MB on disk with its page in it, and
   2 MB of memory while it runs. It needs no runtime and no packages.
 - **Small answers.** An answer reads about 2,000 tokens, writes about 1,000 and takes about
-  eight seconds. A web search is the large one: about 250,000 tokens and a minute.
+  eight seconds. The way from an idea to its score is the large one, for its web search: about
+  130,000 tokens and a minute.
   [What it uses, measured](docs/usage.md#what-it-uses).
 - **Claude cannot reach your files.** noguess runs the Claude Code you have, through your own
   login, with web search or no tools at all and none of your settings.
@@ -97,10 +102,9 @@ what the AI is doing, and does not mind being poked.
    noguess
    ```
 
-3. **Write your idea** and press Enter. It sorts what you said from what is still a guess.
-   Then press Space for whatever comes next: a guess to check, a question, a web search,
-   something to try. Or turn on **Auto**, and the AI goes on by itself and asks only what you
-   alone know.
+3. **Write your idea** and press **Score it**. Answer its questions, or say "I don't know",
+   and the score is there in a minute or two. Or turn on **Auto** and leave: it goes there by
+   itself.
 
 <details>
 <summary><strong>Want your AI to do the install?</strong></summary>

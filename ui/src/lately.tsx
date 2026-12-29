@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { aged, fills, looked, signs, stands, type Idea, type Point, type Version } from "@/idea"
+import { aged, fills, looked, signs, stale, stands, type Idea, type Point, type Version } from "@/idea"
 import { Trends } from "@/details"
 import { Flower } from "@/flower"
 import { Clock, RefreshCw, Route } from "@/icons"
 import { still, swaps } from "@/motion"
 import { some } from "@/next"
 import { Button } from "@/parts/button"
-import { Sign } from "@/proven"
+import { Sign } from "@/score"
 import { play } from "@/sound"
 import { Head } from "@/step"
-import { run, set, useNow } from "@/store"
+import { full, run, set, useNow } from "@/store"
 import { Tip } from "@/tip"
 import { Line, said } from "@/version"
 
@@ -88,17 +88,17 @@ function Sea({ v, at, onPick }: { v: Version; at?: Point; onPick: (p: Point) => 
 
 /** Why now: what is new about the idea in the last year, one thing at a time, and the ways it could go along with that. */
 export function Lately({ idea, v }: { idea: Idea; v: Version }) {
-  const { job } = useNow(), all = signs(v), [picked, pick] = useState<string>(), at = all.find((p) => p.text === picked) ?? all[0], { yes, no } = tells(v)
+  const { job } = useNow(), all = signs(v), [picked, pick] = useState<string>(), at = all.find((p) => p.text === picked) ?? all[0], { yes, no } = tells(v), of = looked(idea, v)!
   const says = yes || no ? `${some(yes || no, "new thing")} ${yes ? "for" : "against"} it${yes && no ? `, ${no} against` : ""}` : all.length ? `${some(all.length, "new thing")} to check` : "Nothing new speaks for it yet"
   return (
     <div role="group" aria-label="Why now" aria-live="polite" className="numbers">
-      <Head sign={<Clock />} name="Why now"><Tip label="Look again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Look again" disabled={!!job} onClick={() => void run("now")}><RefreshCw /></Button></Tip></Head>
+      <Head sign={<Clock />} name="Why now">{stale(idea, v, of, of.now!.at) && <Tip label="Look again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Look again" disabled={!!job} onClick={() => void run("now")}><RefreshCw /></Button></Tip>}</Head>
       <Sea v={v} at={at} onPick={(p) => pick(p.text)} />
       <h2 key={says} ref={swaps} className="plain mt-3 mb-2">{says}</h2>
       {at && <div className="panes">{all.map((p) => <ul key={p.text} inert={p !== at}><Line v={v} point={p} n={said(v).indexOf(p)} /></ul>)}</div>}
       <div className="mt-3.5 flex flex-wrap items-center gap-2 [&>a:first-child]:-ms-2.5">
-        {at && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => { set({ step: null }); void run("turn", { part: "now" }) }}><Route />Follow what is new</Button>}
-        <Trends {...looked(idea, v)!.now} size="sm" />
+        {at && !full(v) && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => { set({ step: null }); void run("turn", { part: "now" }) }}><Route />Follow what is new</Button>}
+        <Trends {...of.now} size="sm" />
       </div>
     </div>
   )

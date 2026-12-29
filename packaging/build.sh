@@ -7,14 +7,17 @@ set -eu
 cd "$(dirname "$0")/.."
 rustup target add "$1"
 rustup component add rust-src
+# A crash in one request is caught, and the rest goes on. One while the things of that request are being cleared away ends the program: nothing
+# of ours does that, and without a way out of there it is 40 KB less on Linux and 33 KB on a Mac.
 # For Linux the linker Rust brings, the same one everywhere: it packs the list of addresses to fill in at the start, 28 KB of it, and
 # keeps one of two functions that came out the same. Where a function keeps its frame, the tables for cleaning up after a crash say so once,
 # and not at each step in it: 39 KB of them less. All that prints in C is there for one line, which what cleans up after a crash says
 # before it gives up where it cannot: it gives up without that, 10 KB less.
 # For a Mac it leaves out where each function begins, 5 KB that help who has the names of them.
+export RUSTFLAGS="-Zpanic-in-drop=abort"
 case "$1" in
-  *-musl) export RUSTFLAGS="-C linker=rust-lld -C link-arg=--pack-dyn-relocs=relr -C link-arg=--icf=all -C force-frame-pointers=yes -C link-arg=--defsym=fprintf=abort -C link-arg=--defsym=snprintf=abort" ;;
-  *-darwin) export RUSTFLAGS="-C link-arg=-Wl,-no_function_starts" ;;
+  *-musl) RUSTFLAGS="$RUSTFLAGS -C linker=rust-lld -C link-arg=--pack-dyn-relocs=relr -C link-arg=--icf=all -C force-frame-pointers=yes -C link-arg=--defsym=fprintf=abort -C link-arg=--defsym=snprintf=abort" ;;
+  *-darwin) RUSTFLAGS="$RUSTFLAGS -C link-arg=-Wl,-no_function_starts" ;;
 esac
 # In code that is not ours the place a crash would name is left out, which is 33 KB of file names, and so is how its types are printed for
 # whoever writes it, 5 KB. Ours still says where.

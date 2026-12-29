@@ -31,12 +31,12 @@ export const Nomiss = ({ className }: { className?: string }) => (
 /** How much of a part is known, from 0 to 1; null where nothing is said about it. */
 type Fill = number | null
 
-/** Full as far as it is known. The rest is a pale petal, or an outline where there is room for one: dashed while nothing is said. */
+/** Full as far as it is known: twice as much is twice as large. The rest is a pale petal, or an outline where there is room for one: dashed while nothing is said. */
 const Leaf = ({ d, fill }: { d: string; fill: Fill }) => (
   <g className="leaf" data-none={fill === null || undefined}>
     <path className="pale" d={d} />
     <path className="line" d={d} />
-    <path className="full" d={d} style={{ transform: `scale(${fill ?? 0})` }} />
+    <path className="full" d={d} style={{ transform: `scale(${Math.sqrt(fill ?? 0)})` }} />
   </g>
 )
 
@@ -46,7 +46,7 @@ const order = (i: number) => ({ "--i": i }) as React.CSSProperties
 const BUDS: Fill[] = PLACES.map(() => 0)
 
 /** The logo as the idea itself: each petal is one part of it, and so is the stem. */
-export function Flower({ fills = BUDS, open, late, working, lit = [], className, alive, onPick, onPoint }: {
+export function Flower({ fills = BUDS, open, late, working, lit = [], out = 0, className, alive, onPick, onPoint }: {
   fills?: Fill[]
   /** Its dot is Nod. */
   alive?: boolean
@@ -57,6 +57,8 @@ export function Flower({ fills = BUDS, open, late, working, lit = [], className,
   working?: boolean
   /** The petals it is about just now. */
   lit?: number[]
+  /** Its petals are so much further out, to have room for something in its middle. */
+  out?: number
   className?: string
   onPick?: (i: number) => void
   onPoint?: (i: number | null) => void
@@ -77,13 +79,13 @@ export function Flower({ fills = BUDS, open, late, working, lit = [], className,
     <svg ref={svg} aria-hidden viewBox="0 0 48 48" fill="currentColor" data-open={open || undefined} data-picked={!!lit.length || undefined} style={late ? { "--wait": "0.42s" } as React.CSSProperties : undefined} className={cn("flower size-5 shrink-0 overflow-visible", className)}>
       <g transform={`translate(24 ${y})`}>
         {PLACES.map(({ turn, foot, d }, i) => (
-          <g key={i} transform={`rotate(${turn}) translate(0 ${-foot})`} data-hit={onPick && ""} data-lit={lit.includes(i) || undefined} style={order(i)} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
+          <g key={i} data-hit={onPick && ""} data-lit={lit.includes(i) || undefined} style={{ ...order(i), transform: `rotate(${turn}deg) translateY(${-foot - out}px)` }} onClick={onPick && (() => onPick(i))} onPointerEnter={onPoint && ((e) => { if (e.pointerType !== "touch") onPoint(i) })} onPointerLeave={onPoint && (() => onPoint(null))} className={cn("petal", onPick && "cursor-pointer")}>
             <Leaf d={d} fill={fills[i]} />
           </g>
         ))}
       </g>
       {/* Another one for each change: it lands when the petals have. */}
-      {alive ? <Home at={`translate(24 ${STANDS}) scale(${LIVES})`} /> : <circle key={fills.join()} cx="24" cy={dot.y} r={dot.r} className="dot" />}
+      {alive ? <Home at={`translate(24px, ${STANDS + out}px) scale(${LIVES})`} /> : <circle key={fills.join()} cx="24" cy={dot.y + out} r={dot.r} className="dot" />}
     </svg>
   )
 }

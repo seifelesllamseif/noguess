@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { LOOKS } from "@/acts"
-import { finds, isAsk, some } from "@/next"
+import { finds } from "@/idea"
+import { ALL, isAsk, some } from "@/next"
 import { lives, mascot, type Mood } from "@/mascot"
 import { usePrefs } from "@/prefs"
 import { current, knows, learns, useLive, useNow } from "@/store"
 
-/** Where he lives, in a drawing: a unit of it is half as wide as he is. */
+/** Where he lives, in a drawing: a unit of it is half as wide as he is. He goes along where that is another place. */
 export function Home({ at }: { at?: string }) {
   const ref = useRef<SVGGElement>(null), { mascot: kind } = usePrefs()
   useLayoutEffect(() => { if (kind !== "off") mascot.looks(kind) }, [kind])
   useLayoutEffect(() => lives(ref.current!), [])
-  return <g ref={ref} transform={at} />
+  return <g ref={ref} style={{ transform: at }} className="lives" />
 }
 
 const oval = (x: number, y: number, wide: number, tall = wide) => `M${x - wide} ${y}a${wide} ${tall} 0 1 0 ${2 * wide} 0a${wide} ${tall} 0 1 0 ${-2 * wide} 0Z`
@@ -33,8 +34,9 @@ export function Company() {
     const had = was.current, now = { idea: idea?.id, v: v?.id, versions: idea?.versions.length ?? 0, web: v?.research }
     was.current = now
     if (had.idea !== now.idea || !had.versions) return
-    if (now.versions > had.versions) mascot.does("glad", `Version ${v!.id} is here`)
-    else if (now.v === had.v && now.web !== had.web && JSON.stringify(now.web) !== JSON.stringify(had.web)) mascot.does(finds(now.web) ? "glad" : "oops", finds(now.web) ? `Found ${some(finds(now.web), "thing")}` : "Nothing there")
+    // The score says for itself what is there.
+    if (now.versions > had.versions) mascot.does("glad", step === ALL ? undefined : `Version ${v!.id} is here`)
+    else if (now.v === had.v && now.web !== had.web && JSON.stringify(now.web) !== JSON.stringify(had.web)) { const n = finds(now.web).length; mascot.does(n ? "glad" : "oops", n ? `Found ${some(n, "thing")}` : "Nothing there") }
   }, [idea])
   // The first question of all is shown to them: from then on they know where to look.
   const asks = isAsk(step)

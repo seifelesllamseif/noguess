@@ -55,7 +55,7 @@ export function Brief({ idea, v }: { idea: Idea; v: Version }) {
       </div>
       {not.length > 0 && <><Name sign={<X />}>{BRIEF.not}</Name><ul className="flex flex-wrap gap-1.5">{not.map(thing)}</ul></>}
       {works && <><Name sign={<Check className="text-success" />}>{BRIEF.works}</Name>{own(works)}</>}
-      <div className="mt-3"><Answers yes all={[{ says: "Build it", does: go, keys: "Space" }, { says: "Write it again", does: () => void run("brief"), off: !!job }]} /></div>
+      <div className="mt-3"><Answers yes all={[{ says: "Build it", does: go, keys: "Space" }, { says: "Write it again", does: () => void run("brief"), off: !!job || of === v && !of.ruled }]} /></div>
     </div>
   )
 }

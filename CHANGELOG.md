@@ -4,8 +4,17 @@ What changed in each release, newest first. Each release on GitHub carries its s
 
 ## 0.1.5
 
+- **Straight to a score.** Write your idea and press **Score it**. noguess reads it, asks you up to three questions, searches the web meanwhile and shows a score from 0 to 100, with what to do next. That takes about a minute, and there it stops.
+- **You see what the score is made of.** Each petal fills with what is known and has a number of its own, and the score is their average. No AI gives it. A guess counts nothing, your own word half, each web page and each other person one, and what people really did two: you tried it, or you saw it. Of what speaks against a part only the strongest line counts. It takes the place of how much is proven, so an idea you have may show another number now.
+- **Three ways on, and one that fits.** Under 40 look at **Other ways**, which were called **Directions**. From 40 on **Try it for real**, and from 60 on **Build it**. The one that fits is black, and Space begins it. The other two are open to you at any score.
+- **Auto goes all the way.** It begins by itself, and a question nobody answers for twenty seconds counts as "I don't know". So you come back to a score and not to a question, and it changes nothing after that.
+- **No question comes twice.** What you answered, or do not know, is not asked again in other words, and the guesses are no longer gone through one by one. An answer as short as "Me" counts as your own.
+- **Press as often as you like.** **Web**, **Why now** and **Ask me** show what is there, and ask the AI again only when there is something new to ask it. **Other ways** keeps those before, up to nine. **Try it for real** brings three at once, so that another one needs no waiting, and can be about what you said yourself, not only about a guess.
+- **A find says what its page says.** The AI does not put it in other words any more. What it makes of it stands beside it as a guess, with the link.
+- **A slow connection does not cost you the score.** noguess waits longer for the pages a search found. Where it could check none of them, none counts. The score says so, and one press checks the same pages again, without another search.
+- **Half the tokens for a web search.** Five searches find as much as ten did, with about 120,000 tokens instead of 250,000.
 - **Delete an idea.** Point at one in the list on the left and press the bin. It asks first, because there is no way back. The project it is built in stays as it is, and a link you shared ends.
-- **Stopping the AI leaves the idea you look at alone.** When it was at work for another one, stopping it opened that one's step here.
+- **Two ideas stay apart.** When the AI was at work for another idea, stopping it opened that one's step here. A second one you want scored says now what it waits for, and stopping it leaves the first alone.
 
 ## 0.1.4 (2026-12-28)
 

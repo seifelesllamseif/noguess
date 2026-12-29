@@ -1,16 +1,18 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { aged, briefed, compare, confirmed, copied, fills, lanes, left, looked, proven, research, signs, stands, there, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
+import { aged, briefed, compare, confirmed, copied, fills, lanes, left, looked, quiet, research, score, searched, signs, stale, stands, there, tokens, type Idea, type Plan, type Point, type Research, type Sheet, type Version } from "../src/idea.ts";
 
 const v = (id: number, parent: number | null, more: Partial<Version> = {}): Version =>
   ({ id, parent, at: "", title: "", change: "", text: "", words: [], ...more });
 const found: Research = { at: "", others: [], support: [], against: [], gap: "", answers: [] };
+const of = (...versions: Version[]): Idea => ({ id: "i", name: "", state: "shaping", current: 1, open: [], versions });
 
 test("research counts for what grew out of its version, not for a branch beside it", () => {
-  const idea: Idea = { id: "i", name: "", state: "shaping", current: 1, open: [], versions: [v(1, null), v(2, 1, { research: found }), v(3, 2), v(4, 1)] };
+  const idea = of(v(1, null), v(2, 1, { research: found }), v(3, 2), v(4, 1), v(5, 3, { words: [{ asked: "Which direction?", said: "Tools only" }] }));
   assert.equal(research(idea, idea.versions[2]), found);
   assert.equal(research(idea, idea.versions[3]), undefined);
+  assert.equal(research(idea, idea.versions[4]), undefined, "nor for another way, which is another idea");
 });
 
 test("a brief stands for what grew out of its version, until one is written there", () => {
@@ -41,12 +43,35 @@ test("a link opens its page at the words that show it", () => {
   assert.equal(opens("as it is", url + "#part"), "part|as%20it%20is", "a place it leads to already stays");
 });
 
-test("how much is proven is counted as the engine counts it, line by line", () => {
-  for (const is of JSON.parse(readFileSync(new URL("proven.json", import.meta.url), "utf8")) as (Sheet & { what: string; proven: number })[]) assert.equal(proven(is).percent, is.proven, is.what);
+test("the score is counted as the engine counts it", () => {
+  type Case = Partial<Sheet> & { what: string; versions?: (Omit<Version, "research"> & { research?: Partial<Research> })[]; score: number | null };
+  for (const { what, points, versions, score: is } of JSON.parse(readFileSync(new URL("score.json", import.meta.url), "utf8")) as Case[]) {
+    // One with only lines was searched for, and nothing was found.
+    const idea = of(...(versions ?? [v(1, null, { sheet: { points: points!, next: [] }, research: found })]).map((x): Version => ({ ...x, research: x.research && { ...found, ...x.research } })));
+    assert.equal(score(idea, idea.versions.at(-1)!), is, what);
+  }
   const line = (more: Partial<Point>): Point => ({ part: "risk", text: "", basis: "said", ...more });
-  assert.deepEqual([line({}), line({ from: "map" }), line({ from: "try" }), line({ by: "Lena" }), line({ basis: "found" }), line({ basis: "guess", against: true }), line({ against: true })].map(stands), ["said", "said", "shown", "shown", "shown", "guess", "against"]);
-  const { all, sum, percent } = proven({ next: [], points: [line({}), line({ basis: "found", against: true })] });
-  assert.deepEqual([all.filter((is) => is === "none").length, sum, percent], [6, 0, 0], "each part nothing is said about is one more, and it is never less than nothing");
+  assert.deepEqual([line({}), line({ from: "map" }), line({ from: "try" }), line({ from: "seen" }), line({ by: "Lena" }), line({ basis: "found" }), line({ basis: "guess", against: true }), line({ against: true })].map(stands), ["said", "said", "shown", "shown", "shown", "shown", "guess", "against"]);
+});
+
+test("they are asked about what they said nothing of, once", () => {
+  const line = (part: Point["part"], more: Partial<Point> = {}): Point => ({ part, text: part, basis: "said", ...more }), sheet = (...points: Point[]) => ({ sheet: { points, next: [] } });
+  const one = v(1, null, { ...sheet(line("problem"), line("who", { basis: "guess" }), line("what", { basis: "found" }), line("why", { by: "Lena" })), questions: [{ q: "a", options: [], part: "risk", done: true }, { q: "b", options: [], part: "hard" }] });
+  assert.deepEqual(quiet(of(one), one), ["who", "what", "instead", "why", "hard"], "what a page or someone else says is not their own word, and an open question is no answer");
+  const two = v(2, 1, sheet(line("problem"), line("hard"))), way = v(3, 2, { ...sheet(line("problem"), line("hard")), words: [{ asked: "Which direction?", said: "Tools only" }] });
+  assert.deepEqual(quiet(of(one, two), two), ["who", "what", "instead", "why"], "it was asked in the version before");
+  assert.deepEqual(quiet(of(one, two, way), way), ["who", "what", "instead", "why", "risk"], "another way is another idea");
+  assert.deepEqual(quiet(of(v(1, null, { asked: true })), v(1, null, { asked: true })), [], "nothing more came to mind");
+});
+
+test("asking for the same once more brings something only for a new version, or on another day", () => {
+  const at = "2026-12-29T09:00:00", later = new Date("2026-12-29T18:00:00"), web = { ...found, support: [{ text: "Many do", url: "" }] };
+  const one = v(1, null, { research: web }), two = v(2, 1, { used: true }), three = v(3, 2), idea = of(one, two, three);
+  assert.ok(!stale(idea, one, one, at, later) && !stale(idea, two, one, at, later), "that what was found is worked in is no change of theirs");
+  assert.ok(stale(idea, three, one, at, later) && stale(idea, one, one, at, new Date("2026-12-30T01:00:00")));
+  const waits = (...all: Version[]) => searched(of(...all), all.at(-1)!)?.waits;
+  assert.deepEqual([waits(one), waits(one, two), waits(one, two, three), waits(one, v(2, 1)), waits(v(1, null, { research: found })), waits(v(1, null))], [true, false, false, true, false, undefined]);
+  assert.equal(waits(one, two, v(3, 2, { research: web })), true, "a second search");
 });
 
 test("what was found and is not in the idea is listed, what speaks against it first", () => {
@@ -94,6 +119,6 @@ test("a second way out of a version starts its own line", () => {
 
 test("what is a guess is seen, and what was said to be right with a press can be taken back", () => {
   const one = v(1, null, { words: [{ said: "for students" }, { asked: "Is this right?", said: "In exam weeks" }], sheet: { points: [{ part: "who", text: "Students", basis: "said" }, { part: "who", text: "In exam weeks", basis: "said" }, { part: "why", text: "It is near", basis: "guess" }], next: [] } });
-  assert.deepEqual(fills(one.sheet), [null, 1, null, null, 0, null, null]);
+  assert.deepEqual(fills(one.sheet), [null, 0.5, null, null, 0, null, null], "their own word is half of it, however often they say it");
   assert.deepEqual(one.sheet!.points.map((p) => confirmed(one, p)), [false, true, false]);
 });

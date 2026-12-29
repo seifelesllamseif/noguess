@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { cn } from "@/cn"
-import { PARTS, aged, compare, fills, left, proven, research, tokens, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
+import { PARTS, aged, compare, fills, finds, left, score, searched, stale, tokens, type Find, type Heard, type Idea, type Research, type Version } from "@/idea"
 import { Field, Wrong } from "@/ask"
 import { Face } from "@/avatar"
 import { Flower, Logo, Petal } from "@/flower"
@@ -11,9 +11,9 @@ import { Button, buttonLook } from "@/parts/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/parts/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/parts/dropdown-menu"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/parts/tabs"
-import { Percent } from "@/proven"
+import { Scored } from "@/score"
 import { Segmented } from "@/settings"
-import { GUEST, answer, current, go, hear, quick, run, set, takeBack, useLine, useNow, type Kind, type Tab } from "@/store"
+import { GUEST, answer, current, go, hear, quick, run, scoring, search, set, takeBack, useLine, useNow, type Kind, type Tab } from "@/store"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 import { KEYS, Marked, Points, Remark, Said, Source, guesses, side } from "@/version"
@@ -32,7 +32,7 @@ const Row = ({ title, kind, children }: { title: ReactNode; kind?: Kind; childre
 
 /** What the dialog shows of a version, tab by tab: what it holds, how much that is, and what can be done with all of it. A tab with nothing in it is not there. */
 function useTabs(idea: Idea, v: Version) {
-  const { job } = useNow(), web = research(idea, v), found = web ? web.others.length + web.support.length + web.against.length + web.answers.length : 0
+  const { job } = useNow(), on = searched(idea, v), web = on?.v.research, found = finds(web).length
   // What a guest is shown nobody works in from here.
   const out = web && !GUEST ? left(web, v) : []
   const next = v.sheet?.next ?? [], heard = idea.heard ?? []
@@ -44,14 +44,14 @@ function useTabs(idea: Idea, v: Version) {
       {next.map((q) => <Ask key={q} q={q} label={GUEST ? "Your answer" : "What did you find?"} />)}
       {idea.open.map(({ q, how, looked }) => <Ask key={q} q={q} label="Your answer" note={how === "look up" && !looked ? <><Globe />For the next web search</> : undefined} drop />)}
     </> },
-    { tab: "ways", label: "Directions", icon: Route, n: v.directions?.length, there: !!v.directions?.length, body: () => v.directions!.map((way, i) => (
+    { tab: "ways", label: "Other ways", icon: Route, n: v.directions?.length, there: !!v.directions?.length, body: () => v.directions!.map((way, i) => (
       <Row key={way.title} title={way.title}>
         <p dir={side(way.text)} className={cn(READ, "max-w-[42rem]")}>{way.text}</p>
         <p className="flex max-w-[42rem] items-start gap-2.5 leading-6 text-muted-foreground"><Scale className="mt-1 size-4 shrink-0" /><span className="sr-only">What it costs: </span><span dir={side(way.cost)} className="along text-pretty">{way.cost}</span></p>
         <Go says="Go this way" onGo={() => run("take", { n: i, title: way.title })} room={256} disabled={!!job} className="mt-1 w-fit" />
       </Row>
     )) },
-    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <>{web && <Trends {...web} />}<Button variant="ghost" disabled={!!job} onClick={() => void run("look")} className="text-muted-foreground"><RefreshCw />Search again</Button><Button disabled={!!job} onClick={() => void run("use")}>Work it in</Button></>}</>, body: () => web && <>
+    { tab: "web", label: "Web", icon: Globe, n: found, there: found > 0, action: <><span className="whitespace-nowrap text-muted-foreground tabular-nums">{web && took(web)}</span>{!GUEST && <>{web && <Trends {...web} />}{stale(idea, v, on!.v, web!.at) && <Button variant="ghost" disabled={!!job} onClick={search} className="text-muted-foreground"><RefreshCw />Search again</Button>}{on!.waits && <Button disabled={!!job} onClick={scoring}>Work it in</Button>}</>}</>, body: () => web && <>
       {[true, false].map((not) => KINDS.map(([kind, title]) => { const list = (web[kind] as Find[]).filter((f) => out.includes(f) === not); return list.length > 0 && <Row key={kind + not} kind={kind} title={<span className="flex flex-wrap gap-x-2.5"><span>{title}</span>{not && <span className="text-[13px] font-normal tracking-normal text-muted-foreground">not worked in</span>}</span>}><Finds list={list} /></Row> }))}
       {web.gap && <Row title="What nobody seems to do yet"><p dir={side(web.gap)} className={cn(READ, "max-w-[42rem]")}>{web.gap}</p></Row>}
     </> },
@@ -198,7 +198,7 @@ function Path({ idea, v }: { idea: Idea; v: Version }) {
       <DropdownMenu>
         <DropdownMenuTrigger ref={grows} aria-label={`Version ${v.id}, show another`} aria-current="page" className={cn(CRUMB, "shrink-0")}><span key={v.id} ref={swaps} className="tabular-nums">Version {v.id}</span><ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
         <DropdownMenuContent sideOffset={6} className="max-h-[min(32rem,var(--available-height))] w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-44">
-          {idea.versions.toReversed().map((x) => <DropdownMenuItem key={x.id} aria-current={x === v || undefined} onClick={() => go(x.id)} className="items-start text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground"><Flower fills={fills(x.sheet)} /><span style={{ minWidth: `${idea.versions.at(-1)!.id}`.length + "ch" }} className="text-end text-muted-foreground tabular-nums">{x.id}</span><span dir={side(x.title)} className="along min-w-0 flex-1 pe-4 text-pretty">{x.title}</span>{x.sheet && <Percent n={proven(x.sheet).percent} />}{x === v && <Check className="mt-0.5" />}</DropdownMenuItem>)}
+          {idea.versions.toReversed().map((x) => <DropdownMenuItem key={x.id} aria-current={x === v || undefined} onClick={() => go(x.id)} className="items-start text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground"><Flower fills={fills(x.sheet)} /><span style={{ minWidth: `${idea.versions.at(-1)!.id}`.length + "ch" }} className="text-end text-muted-foreground tabular-nums">{x.id}</span><span dir={side(x.title)} className="along min-w-0 flex-1 pe-4 text-pretty">{x.title}</span><Scored n={score(idea, x)} />{x === v && <Check className="mt-0.5" />}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="ms-auto flex shrink-0 ps-1">

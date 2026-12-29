@@ -25,18 +25,47 @@ it works from then on, and it stays the same when you start noguess again.
 
 One noguess runs for one folder of ideas. Start a second, and it says where the first is.
 
-## Thinking an idea through
+## From an idea to its score
 
-Write the idea as roughly as you have it, in any language, and press Enter. Shift and Enter
-begin a new line. Or take one of the cards behind the bar: **Your notes** reads a text file,
-**From nomiss** begins with a project you have, and **An example** shows how rough it may be.
+Write the idea as roughly as you have it, in any language, and press **Score it** or Enter. Shift
+and Enter begin a new line. Or take one of the cards behind the bar: **Your notes** reads a text
+file, **From nomiss** begins with a project you have, and **An example** shows how rough it may be.
 
-noguess sorts what you said from what is still a guess and shows it as a flower. Each of its six
-petals is a part of the idea: the problem, who it is for, what it is, what they use today,
-why they would switch and what must be true. Its stem is the seventh: what is hard to copy. A
-petal is an outline while its part is a guess, and full once it is known. Press one to read its
-lines, each with where it comes from. **That's right** settles a guess, and pressed again it takes
-that back; **Not quite** lets you say what is true instead.
+Then it goes one way, with an end:
+
+1. It reads your idea and sorts what you said from what is still a guess.
+2. It asks you up to three questions, those that only you can answer, and searches the web
+   meanwhile. A bar shows how many are left.
+3. It weighs up what you said and what it found, and shows [the score](#the-score) with what to
+   do next.
+
+| Score | What it says | What fits then |
+|---|---|---|
+| Under 40 | Still shaky | **Other ways** |
+| 40 to 59 | Worth a real try | **Try it for real** |
+| 60 and up | Ready to build | **Build it** |
+
+What fits is filled in black, on the score and beside the idea, and **Space** begins it. The other
+two are open to you at any score. After that nothing goes on by itself, and no question comes twice.
+
+- **1**, **2** and **3** pick an answer. Or write your own.
+- **I don't know** is an answer too: the AI takes the likeliest one as a guess and looks for it.
+  Hold Space for a moment and you see it fill up; a tap answers nothing.
+- Escape closes what is open. The AI goes on meanwhile, and the bar says at what.
+
+Turn on **Auto** and it begins by itself. Stay, and it waits for your answers. Leave, and after
+twenty seconds without you an open question counts as "I don't know", so that you come back to a
+score. There it stops: it changes nothing after that, and never hands over to nomiss by itself.
+On an older version it waits until you go on from there. **Stop** ends what it is doing and turns
+Auto off.
+
+## The flower
+
+noguess shows an idea as a flower. Each of its six petals is a part of it: the problem, who it is
+for, what it is, what they use today, why they would switch and what must be true. Its stem is the
+seventh: what is hard to copy. A petal is an outline while its part is a guess, and fills with what
+is known. Press one to read its lines, each with where it comes from. **That's right** settles a
+guess, and pressed again it takes that back; **Not quite** lets you say what is true instead.
 
 Nod, the cat under the flower, does what the AI does: he thinks, searches, reads and writes.
 When you are new here he shows you once where it goes on, as a mouse with his name on it.
@@ -44,35 +73,24 @@ He is glad when there is an answer or a new version, and says nothing about the 
 Pet him, give him a high five when he holds up a paw, carry him off or throw him: he goes back to
 his flower. In Settings he is a cat, a dot with a face, or only a dot that stays still.
 
-Then press **Space**, or the button it stands on, for whatever comes next. noguess goes from
-one thing to the next: each guess, each question, your answers worked in, a web search, what
-it found, whether it can be copied, and one thing to try out. The card shows one at a time.
+## What you can do with it
 
-- **1**, **2** and **3** pick an answer, and Enter calls a guess right.
-- **I don't know** is an answer too: the AI takes the likeliest one as a guess and looks for
-  it with the next web search.
-- **Skip** leaves it open, and a guess you skip stays one. Hold Space for a moment and you see
-  Skip fill up; a tap skips nothing.
-- Escape closes what is open, and it stays closed until you press Space again.
-
-Turn on **Auto** and the AI goes on by itself, and waits where only you can answer. It asks
-twice, searches twice and copies the idea once at most, shows you one thing to try but begins none,
-and never hands over to nomiss by itself. On an older version it waits until you go on from there. **Stop** ends
-what it is doing and turns Auto off.
-
-You can also go your own way, in any order and as often as you like. What you can do hangs on
-wires around the idea, and goes back behind it while a guess or a question is open. In a small
-window it is under the three dots of the bar.
+All of it in any order and as often as you like. It hangs on wires around the idea, and goes back
+behind it while a question is open. In a small window it is under the three dots of the bar.
+Pressing something again shows what is there already. It is made anew only once something has
+changed, so nothing is lost and no tokens are spent for the same answer.
 
 - **Change it.** Press the part you would change, there or on the flower, and write what it
   should be, or let the AI show you three other ways for that part alone. Without a part, say
   what you would change in your own words.
-- **Ask me.** The few questions whose answers would change the idea most, starting from its
-  guesses. Pick an answer or write your own. Where you have not said what you want from the idea
-  yourself, such as to earn, to be known, to use it or to help someone, one asks that, and
-  **Numbers** counts it.
-- **Directions.** Three other ways it could go, one of them bold, each with what it would
-  cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way.
+- **Ask me.** Up to three more questions, about the parts you said nothing of yet. None comes
+  twice, and once you said something about every part it tells you so. Where you have not said what
+  you want from the idea yourself, such as to earn, to be known, to use it or to help someone, one
+  asks that, and **Numbers** counts it.
+- **Other ways.** Three other ways it could go, one of them bold, each with what it would
+  cost you. Press one to turn it over and read the whole of it. Pull its handle to go that way: that
+  is another idea, and gets a score of its own. **Three others** finds more, up to nine, and the
+  arrows go back to those before.
 - **Web.** What does this already, what speaks for the idea, what speaks against it and
   what nobody seems to do yet. noguess then opens the pages itself: each find has the words of its
   page which show it, how old that is, and a link that opens the page at those words, marked. Where
@@ -81,8 +99,8 @@ window it is under the three dots of the bar.
   complain about there is among the finds.
   **Work it in** puts right what the search shows to be wrong. It takes back nothing you
   said, and what it leaves out comes first under **Web**, what speaks against the idea
-  before the rest. **Search again** looks anew once the idea has changed, and **Google Trends**
-  opens with what people type in when they have the problem.
+  before the rest. **Search again** looks anew once the idea has changed, or on another day, and
+  **Google Trends** opens with what people type in when they have the problem.
 - **Why now.** What is new about it in the last year: a law, a price or a tool that changed, people who
   say these days that they have this problem, and what says that it is too late. Each find falls into
   a small sea at its own day, and lifts your idea or lets it down. Press one to read it, with its link
@@ -90,7 +108,7 @@ window it is under the three dots of the bar.
   page does not open, it says **Check it on** and is a guess, which only floats there until you have
   looked and call it right. The finds are lines of your idea like all others, and after a year they leave the sea.
   **Follow what is new** shows three ways your idea could go along with them, and the two arrows look
-  again. It never looks by itself.
+  again, once the idea has changed or on another day. It never looks by itself.
 - **Copycat.** Somebody copies your idea in one night, with one prompt to an AI. You see what they
   type and what they have in the morning, and then what they lack: at most two things that take
   years, trust, a permit, a place or data nobody else has. Each is a guess of what is hard to copy.
@@ -107,9 +125,10 @@ window it is under the three dots of the bar.
   is how many people have the problem, how many of them it fits, and how many would be there after a
   year. **Look them up** searches the web for the numbers that are guesses. When your idea has
   changed it can be counted again, and what you set yourself stays as you set it.
-- **Try it.** Some guesses no search settles. This gives you the smallest thing to do out there
-  for the one your idea hangs on most: what to do, the words to go there with, and who to ask.
-  What would show it is right, and what wrong, is set before you begin, and yours to change.
+- **Try it for real.** Some things no search settles. This gives you the smallest thing to do out
+  there for the one your idea hangs on most: what to do, the words to go there with, and who to ask.
+  **Another one** shows the next of three. What would show it is right, and what wrong, is set
+  before you begin, and yours to change.
   **Find real places** searches the web for groups, shops and places where those people are, each
   with its link. When its days are over noguess asks what happened, and your answer makes the
   next version. One is under way at a time, and you can drop it.
@@ -118,9 +137,9 @@ window it is under the three dots of the bar.
   of it in your own words, and put into the box what was left out after all. **Build it** there hands
   it to [nomiss](#going-on-with-nomiss), or gives you [a PDF](#exporting-it).
 
-No AI rates your idea. What there is to say about it is counted: [how much of it is
-proven](#how-much-is-proven), who of those you shared it with calls a line right, each asked without
-knowing what the others said, and what your numbers come to. An idea is **Shaping**, **Parked**,
+No AI rates your idea. What there is to say about it is counted: [its score](#the-score), who of
+those you shared it with calls a line right, each asked without knowing what the others said, and
+what your numbers come to. An idea is **Shaping**, **Parked**,
 **Dropped** or **Building** because you say so, and a dropped one is kept until you
 [delete it](#your-files).
 
@@ -129,6 +148,7 @@ knowing what the others said, and what your numbers come to. An idea is **Shapin
 | A line says | It means | Checked in code |
 |---|---|---|
 | **You said** | It is in your own words | The words it stands on are in what you wrote |
+| **You saw it** | People really did it, and you tell of it: they paid, waited, came or asked for it | The same |
 | **Lena said** | Someone you shared the idea with said it | The same, in their words |
 | **You tried it** | It came out of what you tried | The same, in your words of what happened |
 | **Its map says** | It came with a project from nomiss | The same, in the words of its map |
@@ -148,24 +168,43 @@ A find says **Check it on**, and **not checked** in what you export, when nogues
 it on its page. Some sites refuse every program that is no browser, some want a login, a PDF is
 not read, and without `curl` on your computer no page is. What rests on such a find stays a
 guess, and so does a line that only says something is not known. Open the link, and call it
-right yourself. One whose page is no longer there is left out.
+right yourself. One whose page is no longer there is left out. Where no page at all could be
+checked, as on a very slow connection, the score says **None of these counts yet**. Press that, and
+the same pages are looked at once more, without another search.
 
-## How much is proven
+## The score
 
-This stands in the middle of the flower, at every version and beside your other ideas. Each line
-counts, and so does each part of the idea that nothing is said about yet:
+It stands in the middle of the flower, at every version and beside your other ideas, and is the
+average of the seven parts. Each of those has its own number at its petal, from 0 to nearly 100. No
+AI gives any of them. They are counted from the lines of the part, and not each line weighs the same:
 
-| | |
+| What a line stands on | Weighs |
 |---|---|
-| A guess, or nothing said yet | 0 |
-| Your own word | ½ |
-| A web page says it, someone else does, or it came out of what you tried | 1 |
-| It is no guess, and speaks against the idea | −1 |
+| A guess | 0 |
+| Your own word, however often you say it | ½ |
+| A web page that says it, or someone you shared the idea with: each once for a part | 1 |
+| What people really did: you tried it, or you saw it | 2 |
 
-What that comes to, of as many as there are, is the number. It says how sure the idea is, not how
-good. Press it and it lies on scales, what is for the idea on one side and what is against it on the
-other: press a side to read its lines. Your own word alone gets an idea to 50% at most: for the rest
-you have to look, ask or try.
+What speaks for a part is held against the strongest line that speaks against it, and against
+another ½ that nobody can know:
+
+| What there is for a part | Its number |
+|---|---|
+| Nothing, or only guesses | 0 |
+| Your own word | 50 |
+| A page that says it | 67 |
+| A page and your own word | 75 |
+| A real try that worked | 80 |
+| A page that says it, and one that speaks against it | 40 |
+| Only what speaks against it | 0 |
+
+What does the same already is what they use today, and speaks against the idea there. Ten of those
+count no more than one.
+
+So your own word alone gets an idea to 50 at most: for the rest you have to look, ask or try. The
+score says how much of it holds, not whether you will make it. There is none before the web was
+searched, and another way needs one of its own. Press it to see what the web says and the three ways
+on, and press a petal to see what its number is made of.
 
 ## Versions
 
@@ -177,7 +216,7 @@ come along. Hold Shift and draw a line across some wires to tie those too, and d
 a tie to take it off. Your browser keeps them the way you left them.
 
 Opened large, with the button in its corner, a version shows all it holds: its guesses, what
-to find out next, its directions, what the web said, your own words so far, what changed
+to find out next, its other ways, what the web said, your own words so far, what changed
 since any other version, and how many tokens Claude used for it.
 
 ## Sharing it
@@ -185,9 +224,8 @@ since any other version, and how many tokens Claude used for it.
 Press **Share**, then **Copy link**, and send it. Whoever opens it signs with a name and
 sees the version you are at with its guesses, what was found and what is still open. They
 can call a guess right, say what is true instead, or tell you what they think of all of it.
-They do not see what you wrote word for word, its numbers, its brief, the night somebody copied it,
-how much of it is proven, what you are trying, the other versions, your other ideas or what somebody
-else said.
+They do not see what you wrote word for word, its score, its numbers, its brief, the night somebody
+copied it, what you are trying, the other versions, your other ideas or what somebody else said.
 
 What they say waits under your idea, with their name on it, until you press **Work them
 in** or **Let them go**.
@@ -243,31 +281,31 @@ changes, and handing the idea over there again, or bringing the project in, link
 ## What it uses
 
 Each answer is a call of its own to Claude, through the login you have, with the idea and what
-is known of it. Measured with 0.1.2, and **Why now** with 0.1.3, on two short ideas, the tokens as
-the average of both:
+is known of it. Measured on short ideas, the tokens as the average:
 
 | | Tokens in | Tokens out | Time |
 |---|---|---|---|
-| The first look at an idea | 1,500 | 790 | 4 to 9 s |
-| **Change it**, or answers worked in | 2,200 | 1,300 | 8 to 12 s |
-| **Ask me** | 1,600 | 540 | 3 to 7 s |
-| **Directions** | 1,700 | 860 | 5 to 10 s |
-| **Web** | 232,000 | 17,000 | 54 s |
-| What the web said worked in | 3,500 | 1,700 | 11 to 14 s |
+| From an idea to its score, all in all | 114,000 | 14,000 | 56 to 79 s |
+| Its first look at the idea, with what it asks you | 1,900 | 1,000 | 5 to 11 s |
+| **Web** | 109,000 | 10,000 | 34 to 45 s |
+| What the web said and you answered, worked in | 3,000 | 2,400 | 11 to 21 s |
+| **Change it** | 2,200 | 1,300 | 8 to 12 s |
+| **Ask me** | 2,800 | 450 | 3 to 7 s |
+| **Other ways** | 2,900 | 860 | 6 to 10 s |
 | **Why now** | 78,000 | 7,400 | 23 to 29 s |
 | **Copycat** | 1,700 | 550 | 5 to 7 s |
 | **Numbers** | 2,500 | 1,400 | 4 to 17 s |
 | **Look them up** | 75,000 | 5,600 | 17 to 24 s |
-| **Try it** | 1,800 | 1,200 | 8 to 12 s |
+| **Try it for real**, three of them | 3,400 | 1,900 | 12 to 18 s |
 | **Find real places** | 55,000 | 4,000 | 14 to 16 s |
 | **What happened?** | 2,300 | 1,100 | 6 to 11 s |
 | The brief, under **Build it** | 2,100 | 620 | 5 s |
 
 On a Claude plan they count towards what the plan allows; with an API key Anthropic bills them.
-A web search is the large one: Claude is asked for eight searches, ten at the most, and reads
-what they bring back. These made ten and twelve, and two thirds of their tokens are those of the
-smaller model that does the searching. What yours took is in the window of a version: its tokens,
-and under **Web** how many searches the last one made and what they took.
+A web search is the large one: Claude is asked for five searches, six at the most, and reads
+what they bring back. Three quarters of its tokens are those of the smaller model that does the
+searching. What yours took is in the window of a version: its tokens, and under **Web** how many
+searches the last one made and what they took.
 
 A longer idea with more said about it takes more each time, but what does not change is not
 written again: a change gives back only the lines it touches.

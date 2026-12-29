@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { cn } from "@/cn"
-import { counted, type Count, type Idea, type Version } from "@/idea"
+import { counted, stale, version, type Count, type Idea, type Version } from "@/idea"
 import { From } from "@/details"
 import { Abacus, Globe, RefreshCw } from "@/icons"
 import { fades, pops } from "@/motion"
@@ -74,7 +74,7 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
   return (
     <div role="group" aria-label="The numbers" className="numbers">
       <Head sign={<Abacus />} name={of === v ? "The numbers" : `The numbers of version ${of.id}`}>
-        <Tip label="Count it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Count it again" disabled={!!job} onClick={() => void run("count")}><RefreshCw /></Button></Tip>
+        {stale(idea, v, had.v ? version(idea, had.v) : of, had.at) && <Tip label="Count it again" offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label="Count it again" disabled={!!job} onClick={() => void run("count")}><RefreshCw /></Button></Tip>}
       </Head>
       <h2 dir={dir} className="mt-1 mb-3 text-[15px] leading-6 text-pretty text-muted-foreground wrap-anywhere">{sum.title}</h2>
       {parts.length > 1 && <Segmented label="Which numbers" value={part} onChange={(to) => { setPart(to); setOpen(undefined) }} options={parts} className="flex flex-wrap *:[button]:flex-auto" />}
@@ -86,7 +86,7 @@ export function Sum({ idea, v }: { idea: Idea; v: Version }) {
           {body[is]()}
         </section>)}
       </div>
-      {all.some((n) => n.basis === "guess" && !n.url) && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("dig")} className="mt-3"><Globe />Look them up</Button>}
+      {!had.looked && all.some((n) => n.basis === "guess" && !n.url) && <Button variant="outline" size="sm" data-hit disabled={!!job} onClick={() => void run("dig")} className="mt-3"><Globe />Look them up</Button>}
     </div>
   )
 }

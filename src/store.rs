@@ -1,7 +1,7 @@
 //! The ideas: a file each, in a folder of the person's own, changed one at a time.
 use crate::handover::{Brought, bare, heard, same, told_as, was_asked};
 use crate::helpers::{flat, held, list, now, parse, push, secret, tell, text};
-use crate::idea::{MAPPED, fills, grow, hold, mark, points, proven, version};
+use crate::idea::{MAPPED, fills, grow, hold, mark, points, score, version};
 use crate::local::place;
 use serde_json::{Map, Value};
 use std::cmp::Reverse;
@@ -78,7 +78,7 @@ pub fn all() -> Value {
     all.sort_by_cached_key(|idea| Reverse(list(&idea["versions"]).last().map(|v| text(&v["at"]).to_string())));
     all.iter().map(|idea| {
         let now = version(idea, idea["current"].as_i64().unwrap_or(0)).unwrap_or(&Value::Null);
-        json!({ "id": idea["id"], "name": idea["name"], "state": idea["state"], "fills": fills(now), "proven": proven(now), "folder": if idea["map"]["off"] == true { &Value::Null } else { &idea["map"]["folder"] } })
+        json!({ "id": idea["id"], "name": idea["name"], "state": idea["state"], "fills": fills(now), "score": score(idea, now), "folder": if idea["map"]["off"] == true { &Value::Null } else { &idea["map"]["folder"] } })
     }).collect()
 }
 

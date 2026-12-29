@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/cn"
 import { Ends } from "@/ask"
-import { STATES, copied as cloned, counted, looked, research, unplanned, type State } from "@/idea"
+import { STATES, copied as cloned, counted, finds, looked, quiet, searched, stale, unplanned, type State } from "@/idea"
 import { GoButton, Slide, Zoom } from "@/bar"
 import { Build } from "@/build"
 import { Canvas, fitAll, mapKey, stay, viewport } from "@/canvas"
@@ -16,7 +16,7 @@ import { Guest } from "@/guest"
 import { Abacus, Check, ChevronDown, CircleHelp, Clock, Copy, Download, Ellipsis, FileDown, Globe, Hammer, ImageDown, Invite, Maximize, Notice, OF_STATE, PanelLeft, PencilLine, Plus, Power, Redo2, Route, Settings, SlidersHorizontal, Square, SunMoon, Undo2 } from "@/icons"
 import { tells } from "@/lately"
 import { grows, swaps } from "@/motion"
-import { COPY, NOW, SUM, TRY, dayOf, finds, isOver } from "@/next"
+import { COPY, NOW, SUM, asks, dayOf, endOf, isOver, trying } from "@/next"
 import { Cat, Company } from "@/nod"
 import { SIZE, type Option } from "@/options"
 import { Palette, type Action } from "@/palette"
@@ -30,11 +30,11 @@ import { Share } from "@/share"
 import { play } from "@/sound"
 import { Sidebar } from "@/sidebar"
 import { Swap } from "@/swap"
-import { GUEST, around, ask, atWork, back, bringIn, current, end, forth, given, leaveStep, load, run, set, setState, show, stop, toBuild, useNow } from "@/store"
+import { GUEST, around, ask, atWork, back, bringIn, current, end, forth, full, given, leaveStep, load, next, run, scoring, search, set, setState, show, stop, toBuild, tries, useNow } from "@/store"
 import { comesTo, range } from "@/sum"
 import { toggleTheme, useDark } from "@/theme"
 import { MOD, Quiet, REDO, SHIFT, Tip } from "@/tip"
-import { guesses } from "@/version"
+import { stepOf } from "@/version"
 import { World, roomFor } from "@/world"
 
 const MIN = "noguess-min"
@@ -56,8 +56,8 @@ function Page() {
   const beside = min || width < 768 ? 0 : 312
   // What can be done with the idea is on wires around its card, with words where that keeps enough room for its own. In a small window it is in the toolbar.
   const free = width - beside, roomy = width >= 640 && free >= 580, wide = free >= 1016, kit = SIZE[wide ? "wide" : "small"]
-  // Its card is a little smaller rather than high and narrow.
-  const left = free - (idea && roomy ? kit.w + kit.far : 0) - (width < 640 ? 24 : 80), room = idea && roomy && free >= 780 ? Math.max(720, left) : left
+  // A step has the room of what is at its side else. The card is a little smaller rather than high and narrow.
+  const steps = !!v && !part && !!stepOf(now, v), left = free - (idea && roomy && !steps ? kit.w + kit.far : 0) - (width < 640 ? 24 : 80), room = idea && roomy && free >= 780 ? Math.max(720, left) : left
   // On a phone the sidebar covers all of it.
   const under = !min && isPhone()
   // Not in an effect: those of what is in here run first, and place the map by it.
@@ -79,18 +79,18 @@ function Page() {
   const toggle = () => setMin((m) => !m), change = () => set({ card: card === "change" ? null : "change", wrong: null })
   /** Where it can go is known in a moment. Until then it shows that it opens, and keeps the focus, which it gets back later. */
   const hand = () => { const { id } = idea!; if (asking === id) return; setAsking(id); void toBuild().finally(() => setAsking((is) => is === id ? "" : is)) }
-  const found = finds(idea && v ? research(idea, v) : undefined), open = v?.questions?.filter(({ q }) => !given(now)[q]).length ?? 0
-  const sum = idea && v && counted(idea, v)?.numbers, clone = idea && v && cloned(idea, v), fresh = idea && v && looked(idea, v), it = idea?.try, opens = (step: string) => () => { play("up"); set({ step, card: null, part: null, wrong: null }) }
+  const web = idea && v && searched(idea, v), found = finds(web?.v.research).length, open = v ? asks(v).filter(({ q }) => !given(now)[q]).length : 0
+  const sum = idea && v && counted(idea, v)?.numbers, clone = idea && v && cloned(idea, v), fresh = idea && v && looked(idea, v), it = idea && v && trying(idea, v), to = next(now), fit = to ? endOf(to) : undefined, opens = (step: string) => () => { play("up"); set({ step, card: null, part: null, wrong: null }) }
   const tools: Option[] = !idea || !v ? [] : [
     { does: "change", label: "Change it", line: "Any part of it", icon: PencilLine, keys: "say edit write", run: change, on: card === "change", off: !!job },
-    { does: "ask", label: "Ask me", line: open ? `${open} to answer` : "What matters most", icon: CircleHelp, keys: "questions", run: ask, off: !!job },
-    { does: "turn", label: "Directions", line: v.directions?.length ? "Three others" : "Other ways to go", icon: Route, keys: "other ways turn", run: () => void run("turn"), off: !!job },
-    { does: "look", label: "Web", line: found ? `${found} found` : "What is out there", icon: Globe, keys: "search research look", run: () => { if (found) set({ tab: "web", card: null }); else void run("look") }, off: !!job },
+    { does: "ask", label: "Ask me", line: open ? `${open} to answer` : quiet(idea, v).length ? "What matters most" : "You said it all", icon: CircleHelp, keys: "questions", run: ask, off: !!job },
+    { does: "turn", label: "Other ways", line: v.directions?.length ? "Three others" : "Three directions", icon: Route, keys: "directions turn", run: () => void run("turn"), off: !!job || full(v), fits: fit === "turn" },
+    { does: "look", label: "Web", line: found ? `${found} found` : web ? "Nothing found" : "What is out there", icon: Globe, keys: "search research look", run: () => { if (found) set({ tab: "web", card: null }); else if (web) search(); else scoring() }, off: !!job || !!web && !found && !stale(idea, v, web.v, web.v.research!.at) },
     { does: "now", label: "Why now", line: fresh ? tells(v).line : "What is new", icon: Clock, keys: "trend timing new lately news", run: fresh ? opens(NOW) : () => void run("now"), off: !v.sheet || !!job && !fresh },
     { does: "copy", label: "Copycat", line: clone ? `Lacks ${lacks(v)}` : "Can it be copied?", icon: Cat, keys: "copy clone moat hard defend unique overnight", run: clone ? opens(COPY) : () => void run("copy"), off: !v.sheet || !!job && !clone },
     { does: "count", label: "Numbers", line: sum ? comesTo(range(sum), sum.unit) : "How big it could be", icon: Abacus, keys: "count sum money market size price", run: sum ? opens(SUM) : () => void run("count"), off: !v.sheet || !!job && !sum },
-    { does: "try", label: "Try it", line: !it ? "A small real test" : !it.since ? "See what to try" : isOver(it) ? "What happened?" : `Day ${dayOf(it)} of ${it.days}`, icon: Notice, keys: "test experiment validate real people", run: it ? opens(TRY) : () => void run("try"), off: !it && (!!job || !guesses(v)) },
-    { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy || !!job && unplanned(idea, v), on: asking === idea.id || !!now.building },
+    { does: "try", label: "Try it for real", short: "Try it", line: !it ? "A small real test" : !it.since ? "See what to try" : isOver(it) ? "What happened?" : `Day ${dayOf(it)} of ${it.days}`, icon: Notice, keys: "test experiment validate people", run: tries, off: !it && (!!job || !v.sheet?.points.length), fits: fit === "try" },
+    { does: "build", label: "Build it", line: "nomiss or a PDF", icon: Hammer, keys: "nomiss hand over map pdf", run: hand, off: !v.sheet || busy || !!job && unplanned(idea, v), on: asking === idea.id || !!now.building, fits: fit === "build" },
   ]
   const tiles: Action[] = job ? [] : tools.slice(0, -1).filter((t) => !t.off)
   const actions: Action[] = [
@@ -136,7 +136,7 @@ function Page() {
   const leaves = cn("transition-[opacity,translate] duration-300 ease-spring motion-reduce:transition-none", !idea && "pointer-events-none opacity-0 motion-safe:translate-y-3")
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
-      <Canvas inert={under} onBackground={() => { if (card || part) set({ card: null, part: null }) }}><h1 className="sr-only">{idea?.name ?? "noguess"}</h1><World key={scene} room={roomFor(room, idea || from ? 0 : high)} tools={roomy ? tools : undefined} wide={wide} /></Canvas>
+      <Canvas inert={under} onBackground={() => { if (card || part) set({ card: null, part: null }) }}><h1 className="sr-only">{idea?.name ?? "noguess"}</h1><World key={scene} room={roomFor(room, steps, idea || from ? 0 : high)} tools={roomy ? tools : undefined} wide={wide} /></Canvas>
 
       <Sidebar min={min} onToggle={toggle} onSearch={() => setFinding(true)} settings={settings} onSettings={() => setSettings((s) => !s)} />
       <SettingsPanel open={settings && !min} onClose={() => setSettings(false)} />
@@ -174,7 +174,7 @@ function Page() {
           <GoButton label={`Go to version ${v?.id}`} />
           <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
           <Next />
-          <Slide on={!!job}><Button variant="ghost" onClick={stop} className="px-3 max-[24.3rem]:w-8 max-[24.3rem]:px-0"><Square className="size-3 fill-current" /><span className="max-[24.3rem]:sr-only">Stop</span></Button></Slide>
+          <Slide on={!!job}><Button variant="ghost" onClick={(e) => e.detail < 2 && stop()} className="px-3 max-[24.3rem]:w-8 max-[24.3rem]:px-0"><Square className="size-3 fill-current" /><span className="max-[24.3rem]:sr-only">Stop</span></Button></Slide>
           <Auto />
           {!roomy && <Slide on={!job}><Tip label="What you can do with it"><Button variant="ghost" size="icon" aria-label="More" aria-expanded={card === "options"} onClick={() => set({ card: card === "options" ? null : "options", wrong: null })} className="text-muted-foreground"><Ellipsis /></Button></Tip></Slide>}
           <span className="max-sm:hidden"><Slide on={!!(before || after)}><span className="flex items-center gap-1"><Separator orientation="vertical" className="mx-1 h-6 self-center!" />

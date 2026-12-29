@@ -40,10 +40,11 @@ fn get(url: &str, gone: &AtomicBool) -> Option<(String, String)> {
         url = url.bytes().map(|b| if b.is_ascii_graphic() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
         // It goes to the address that was looked at: by the next moment the name could lead somewhere else.
         let at = place(&url)?;
+        // On some connections it takes long to get through to any page. One that says nothing for a while then is not waited for.
         // The rate ends what an older curl reads on and on, since it knows no size but the one a page tells.
-        let args = ["-q", "-gs", "--proto", "=http,https", "--noproxy", "*", "--resolve", &at, "-A", "Mozilla/5.0", "--connect-timeout", "5", "--max-time", "10", "--limit-rate", "1M",
+        let args = ["-q", "-gs", "--proto", "=http,https", "--noproxy", "*", "--resolve", &at, "-A", "Mozilla/5.0", "--connect-timeout", "10", "--speed-limit", "1", "--speed-time", "8", "--max-time", "20", "--limit-rate", "1M",
             "--max-filesize", "4000000", "-w", r"\n%{http_code}\t%{redirect_url}\t%{content_type}", "--url", &url];
-        let said = run("curl", &args, "", Duration::from_secs(15), gone, &mut |_| {}).ok()?;
+        let said = run("curl", &args, "", Duration::from_secs(25), gone, &mut |_| {}).ok()?;
         let (page, end) = said.rsplit_once('\n')?;
         let mut end = end.splitn(3, '\t');
         let (code, on, kind) = (end.next()?, end.next()?, end.next()?.to_lowercase());

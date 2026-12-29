@@ -18,12 +18,12 @@ const MARKS: [sign: ReactNode, name: string, means: string][] = [
   [<Petal key="1" fill={1} />, "Known", "Somebody said so"],
   [<Petal key="2" fill={0} />, "A guess", "Nobody said so yet"],
   [<Petal key="3" fill={null} />, "Not said", "Nothing about it yet"],
-  [DASHED, "A direction", "A way it could go"],
+  [DASHED, "Another way", "It could go there"],
   ...(Object.keys(STATES) as State[]).map((s): [ReactNode, string, string] => { const Sign = OF_STATE[s]; return [<Sign key={s} />, STATES[s], STANDS[s]] }),
 ]
 const KEYS: [string, ...string[][]][] = [
   ["Go on", ["Space"]],
-  ["Skip a question", ["Hold Space"]],
+  ["I don’t know", ["Hold Space"]],
   ["Search", [MOD, "K"]],
   ["Change it", ["C"]],
   ["Back, on again", [MOD, "Z"], REDO],

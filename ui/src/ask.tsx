@@ -62,8 +62,8 @@ export const Typed = ({ value, onChange, focus }: { value: string; onChange: (va
 export const ROW = "group/row flex min-h-10 w-full items-start gap-3 rounded-lg p-2 text-start leading-6 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:py-2.5"
 
 /** The person's own words, in a bar that grows with them. Its arrow fills once there is something to send: Enter sends it, Shift and Enter begin a new line, Escape puts the field away. After Pin UI's Prompt Composer (THIRD-PARTY.md). */
-export function Field({ label, hint = label, action = "Send", value, most = 4000, focus = true, busy, onChange, onSend, onAway }: {
-  label: string; /** What it says while it is empty, where its name is above it already. */ hint?: string; action?: string; value: string; /** How many letters fit. */ most?: number; focus?: boolean; /** Something is under way: what is written waits. */ busy?: boolean; onChange: (text: string) => void; onSend: () => void; onAway?: () => void
+export function Field({ label, hint = label, action = "Send", says, value, most = 4000, focus = true, busy, onChange, onSend, onAway }: {
+  label: string; /** What it says while it is empty, where its name is above it already. */ hint?: string; action?: string; /** Its button says that in words, and not with an arrow. */ says?: boolean; value: string; /** How many letters fit. */ most?: number; focus?: boolean; /** Something is under way: what is written waits. */ busy?: boolean; onChange: (text: string) => void; onSend: () => void; onAway?: () => void
 }) {
   const field = useRef<HTMLTextAreaElement>(null), tall = useRef(0)
   // Another line comes in from below, and its lower edge stays where it is.
@@ -76,17 +76,18 @@ export function Field({ label, hint = label, action = "Send", value, most = 4000
   // One that waits in a fold is there before it is asked for.
   useLayoutEffect(() => { if (focus) field.current!.focus({ preventScroll: true }) }, [focus])
   return (
-    <form data-hit dir="ltr" className="relative p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend() }}>
+    <form data-hit dir="ltr" className="relative p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); else if (!busy) field.current!.focus() }}>
       <div className="bar">
-        <label className="relative min-w-0 flex-1 cursor-text py-3 ps-4 text-base leading-6 sm:text-[15px]">
+        <label className="relative min-w-0 flex-1 cursor-text py-3 ps-4 text-base leading-6 max-sm:ps-3 sm:text-[15px]">
           <textarea ref={field} aria-label={label} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={most} dir="auto" enterKeyHint="send" className="block field-sizing-content max-h-45 w-full resize-none overscroll-contain bg-transparent outline-none"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!e.repeat) e.currentTarget.form!.requestSubmit() }
               if (e.key === "Escape" && onAway) { e.stopPropagation(); onAway() }
             }} />
-          <span key={hint} ref={swaps} aria-hidden className={cn("pointer-events-none absolute inset-x-0 bottom-3 truncate ps-4 text-muted-foreground", value && "opacity-0")}>{hint}</span>
+          <span key={hint} ref={swaps} aria-hidden className={cn("pointer-events-none absolute inset-x-0 bottom-3 truncate ps-4 text-muted-foreground max-sm:ps-3", value && "opacity-0")}>{hint}</span>
         </label>
-        <Tip label={action} keys={["↵"]} offset={6}><Button type="submit" size="icon" aria-label={action} disabled={!value.trim() || busy} className="m-2 rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"><ArrowUp className="transition-[translate] duration-500 ease-swing group-enabled/button:-translate-y-px" /></Button></Tip>
+        {says ? <Button type="submit" disabled={busy} className="m-2 h-8 rounded-[0.625rem] px-3.5 text-[15px] font-semibold max-sm:px-3">{action}</Button>
+          : <Tip label={action} keys={["↵"]} offset={6}><Button type="submit" size="icon" aria-label={action} disabled={!value.trim() || busy} className="m-2 rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"><ArrowUp className="transition-[translate] duration-500 ease-swing group-enabled/button:-translate-y-px" /></Button></Tip>}
       </div>
     </form>
   )
@@ -117,12 +118,19 @@ export function Ends({ name, tip = name, offset, icon: Icon, ask, lines, does, o
 
 export const Wrong = ({ children }: { children: React.ReactNode }) => (children ? <p role="alert" className="px-2 py-1 text-destructive wrap-anywhere first-letter:uppercase">{children}</p> : null)
 
+/** Whether what came up is there to see for a moment already. A press before that is no answer to it: it was on its way, or the second one of two. */
+export function useSeen() {
+  const since = useRef(Infinity)
+  useEffect(() => { const t = requestAnimationFrame(() => { since.current = performance.now() }); return () => cancelAnimationFrame(t) }, [])
+  return () => performance.now() - since.current > 250
+}
+
 /** A number that counts. */
 export const Rolling = ({ n }: { n: number }) => <span className="relative flex overflow-y-clip tabular-nums"><span key={n} ref={rolls} className="block">{n}</span></span>
 
 /** How long something has been going on. */
-export function Seconds({ since }: { since: number }) {
+export function Seconds({ since, className }: { since: number; className?: string }) {
   const read = () => Math.max(0, Math.round((Date.now() - since) / 1000)), [s, set] = useState(read)
   useEffect(() => { const t = setInterval(() => set(read), 250); return () => clearInterval(t) }, [since])
-  return <span aria-hidden className="flex shrink-0 text-xs leading-5 text-muted-foreground">{s >= 60 && <><Rolling n={Math.floor(s / 60)} />m&nbsp;</>}<Rolling n={s % 60} />s</span>
+  return <span aria-hidden className={cn("flex shrink-0 text-xs leading-5 text-muted-foreground", className)}>{s >= 60 && <><Rolling n={Math.floor(s / 60)} />m&nbsp;</>}<Rolling n={s % 60} />s</span>
 }

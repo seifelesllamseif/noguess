@@ -8,7 +8,7 @@ import { ChevronDown, OF_STATE, PanelLeft, Plus, Search, Settings, Trash2 } from
 import { comes, fades, grows, smooth, swaps, unfolds } from "@/motion"
 import { Button } from "@/parts/button"
 import { Separator } from "@/parts/separator"
-import { Percent } from "@/proven"
+import { Scored } from "@/score"
 import { Fold, isPhone } from "@/settings"
 import { forget, go, set, show, useNow } from "@/store"
 import { MOD, Tip } from "@/tip"
@@ -49,7 +49,7 @@ export function Sidebar({ min, onToggle, onSearch, settings, onSettings }: { min
                   <h2 className="font-medium">Versions</h2>
                   {idea.versions.length > 1 && <Button variant="ghost" size="sm" onClick={() => set({ tab: "compare" })} className="animate-in text-muted-foreground animation-duration-300 fade-in-0">Compare</Button>}
                 </div>
-                <div className={SCROLLS}><Tree key={idea.id} versions={idea.versions} current={idea.current} fresh={fresh} row={ROW} onPick={(id) => then(() => go(id))()} /></div>
+                <div className={SCROLLS}><Tree key={idea.id} idea={idea} fresh={fresh} row={ROW} onPick={(id) => then(() => go(id))()} /></div>
               </nav>
             </div>}
           </div>
@@ -79,12 +79,12 @@ function Ideas({ then }: { then: (go: () => void) => () => void }) {
   // Another one was opened: that is all one wanted from the list.
   useEffect(() => setAll(false), [idea?.id])
   const list = (
-    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills, proven, folder }) => {
+    <div className={cn(SCROLLS, idea && "max-h-[40dvh] pb-2")}>{others.map(({ id, name, state, fills, score, folder }) => {
       const Sign = OF_STATE[state]
       return (
         <div key={id} ref={had.has(id) ? stays : arrives} className={ENTRY}>
           <button type="button" onClick={then(() => void show(id))} className={ROW}>
-            <Flower fills={fills} /><span className={NAME}><bdi key={name} ref={swaps} className="block">{name}</bdi><Home folder={folder} className="text-xs" /></span><Percent n={proven} /><Sign className="state mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
+            <Flower fills={fills} /><span className={NAME}><bdi key={name} ref={swaps} className="block">{name}</bdi><Home folder={folder} className="text-xs" /></span><Scored n={score} /><Sign className="state mt-0.5 size-4 shrink-0 text-muted-foreground" /><span className="sr-only">{STATES[state]}</span>
           </button>
           <Bin id={id} name={name} folder={folder} />
         </div>

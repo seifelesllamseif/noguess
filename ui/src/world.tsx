@@ -1,21 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "@/cn"
-import { PARTS, fills, proven, type Direction, type Part, type Version } from "@/idea"
+import { PARTS, fills, score, type Direction, type Part, type Version } from "@/idea"
 import { Seconds } from "@/ask"
 import { goHere, goTo, see, stay, viewport } from "@/canvas"
 import { Flower, Petal } from "@/flower"
 import { Go } from "@/go"
-import { Info, Route, Scale, X } from "@/icons"
+import { ChevronLeft, ChevronRight, Info, RefreshCw, Route, Scale, X } from "@/icons"
 import { fades, leave, sized, still, whenSized, winds } from "@/motion"
-import { TRY, asks } from "@/next"
+import { ALL, TRY, WORK, asks } from "@/next"
 import { Choice, SIZE, type Option } from "@/options"
+import { Button } from "@/parts/button"
 import { ACROSS, place, type Box } from "@/place.ts"
 import { usePrefs } from "@/prefs"
-import { Middle, Percent } from "@/proven"
+import { Gathers, Middle, Scored } from "@/score"
 import { play } from "@/sound"
-import { GUEST, doing, given, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/store"
+import { GUEST, doing, go, grows, run, set, tie, tied, useNow, usePart, type Job } from "@/store"
 import { ties, type Ends } from "@/ties"
 import { Steps } from "@/timeline"
+import { Tip } from "@/tip"
 import { HIGH, KEYS, Names, Opened, SPOT, face, side, stepOf, type Room } from "@/version"
 
 const SMALL = 256, MAKING = 320, BELOW = 44, GAP = 16
@@ -24,10 +26,10 @@ const FORK = 40, APART = 12
 /** As long as a card takes to open: page.css has it too. */
 const TIME = 480
 
-/** The open card: its flower beside the words, or above them where there is no room for both. A new idea is one bar in the middle, in a window this high: the flower above it asks, and takes the height that is left. */
-export const roomFor = (free: number, begins?: number): Room => {
-  const narrow = free < 720, most = narrow ? 252 : 288
-  return { w: Math.min(free, narrow ? 448 : begins ? 600 : 880), stacked: narrow || !!begins, most: begins ? Math.max(150, Math.min(most, begins - 428)) : most }
+/** The open card: its flower beside the words, or above them where there is no room for both. A `step` has more room than the text. A new idea is one bar in the middle, in a window this high: the flower above it asks, and takes the height that is left. */
+export const roomFor = (free: number, step?: boolean, begins?: number): Room => {
+  const narrow = free < 720, w = Math.min(free, narrow ? 448 : begins ? 600 : step ? 1000 : 880), most = narrow ? 252 : begins || w >= 900 ? 288 : 250
+  return { w, stacked: narrow || !!begins, most: begins ? Math.max(150, Math.min(most, begins - 428)) : most }
 }
 
 const el = (key: string) => document.getElementById("n:" + key)!
@@ -79,19 +81,22 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
 
   const versions = idea?.versions ?? [NEW], at = idea?.current ?? 1, here = versions.find((v) => v.id === at)!
   const mine = job && job.idea.id === idea?.id ? job : null
-  const making = mine && grows(mine.what) ? Math.max(...versions.map((v) => v.id)) + 1 : 0
+  /** One thing at a time: the ways it could go are there again after it. */
+  const step = idea && !part ? stepOf(now, here) : null
+  // On the way to its score it stays on the card it began on.
+  const making = mine && grows(mine.what) && step !== WORK ? Math.max(...versions.map((v) => v.id)) + 1 : 0
   const cards: { id: number; parent: number | null }[] = making ? [...versions, { id: making, parent: mine!.v }] : versions
   /** The part whose guesses it finds just now. */
   const reading = usePart(mine?.what === "read" && mine.v === at)
   // On a phone the toolbar says what is looked for, and a card does not need the room of what hangs under it.
   const phone = innerWidth < 640, turning = mine?.what === "turn" && mine.v === at, looking = turning && !phone
-  /** One thing at a time: the ways it could go are there again after it. */
-  const step = idea && !part ? stepOf(now, here) : null
-  const ways = turning || mine?.what === "take" || step && !phone ? [] : here.directions ?? []
+  // The newest three come first, and those before them have a page of their own. Where there is no room to turn to it they are all there, one under the other.
+  const all = here.directions ?? [], [shelf, setShelf] = useState({ of: "", n: 0 }), whose = [at, all.length].join(), nth = shelf.of === whose ? shelf.n : 0
+  const ways = turning || mine?.what === "take" || step && !phone ? [] : tools.length ? all.slice(nth * 3, nth * 3 + 3) : all
   const under = looking ? ["ways"] : ways.map((_, i) => `way${i}`)
   // Nor is there anything to do with it while the AI is at it. What gives other ways hangs under it, the rest is at its side.
   const can = !idea || step || mine ? [] : tools, does = (o: Option) => `${o.does}${at}`, beside = can.filter((o) => o.does !== "turn"), fork = can.find((o) => o.does === "turn")
-  const look = wide ? "wide" : "small", size = SIZE[look], hook = ways.length ? SIZE.slim : { ...size, far: BELOW }
+  const look = wide ? "wide" : "small", size = SIZE[look], hook = ways.length ? { ...SIZE.slim, w: all.length > 3 ? 204 : SIZE.slim.w } : { ...size, far: BELOW }
 
   // Where everything stands.
   const across = room.stacked ? 1 : 3, broad = (room.w - (across - 1) * GAP) / across
@@ -122,7 +127,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
     return whenSized(read)
   })
 
-  const was = useRef<Map<string, Box>>(new Map()), stood = useRef(at), seen = useRef(""), ready = Object.keys(tall).length > 0, sign = JSON.stringify([at, step, ...boxes])
+  const was = useRef<Map<string, Box>>(new Map()), stood = useRef(at), seen = useRef(""), ready = Object.keys(tall).length > 0, sign = JSON.stringify([at, step, ways.map((way) => way.title), ...boxes]), called = useRef(now.turned)
   useLayoutEffect(() => {
     viewport.canvas = world.current!.closest("main")
     if (!ready) return
@@ -133,7 +138,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
         const parent = before.get(String(cards.find((c) => String(c.id) === key)?.parent))
         put(key, key === "ways" || fork && key === does(fork) ? { ...to, y: from.y + from.h - to.h }
           : beside.some((o) => key === does(o)) ? { ...to, x: from.x + from.w - to.w, y: from.y + (from.h - to.h) / 2 }
-          : before.get(`way${mine?.n}`) ?? (parent ? { ...to, x: parent.x + parent.w - to.w, y: parent.y + (parent.h - to.h) / 2 } : to))
+          : before.get(`way${(mine?.n ?? 0) - nth * 3}`) ?? (parent ? { ...to, x: parent.x + parent.w - to.w, y: parent.y + (parent.h - to.h) / 2 } : to))
         void el(key).offsetWidth
       }
       put(key, to)
@@ -152,22 +157,28 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
     viewport.before = boxes.get(String(here.parent))
     // Another version, one more on its way, another thing to do: it comes to the middle, wherever the map was moved to.
     const about = [at, making, step].join("\n"), other = seen.current !== about
-    if (phone && !before.has("way0") && ways.length && !first && stood.current === at) goTo(hang) // what was found is below what one sees
+    if (phone && ways.length && (called.current !== now.turned || !before.has("way0") && !first && stood.current === at)) goTo(hang.slice(0, 3)) // what was found is below what one sees
+    else if (called.current !== now.turned && ways.length) {
+      goHere()
+      // They were there already: they stir.
+      for (const [i, key] of under.entries()) { see(boxes.get(key)!); if (before.has(key) && !still()) el(key).querySelector(".turn")!.animate({ rotate: ["x 0deg", "x -24deg", "x 0deg"], offset: [0, 0.2, 1], easing: ["ease-out", getComputedStyle(world.current!).getPropertyValue("--ease-swing")] }, { duration: 1000, delay: i * 70 }) }
+    }
     else if (other || phone && before.has("way0") && !ways.length) { goHere(!first, !first); if (first) void world.current!.offsetWidth } // where it begins is not a move
     else if (tag && over.length) see(tag) // turned back, the view goes back too
     else stay()
     seen.current = about
+    called.current = now.turned
     stood.current = at
     turned.current = undefined
     wires.current!.draw()
-  }, [sign, ready, over, card])
+  }, [sign, ready, over, card, now.turned])
 
   // What had the focus was the small card, which is open now.
   useEffect(() => { if (document.activeElement?.matches("[data-small]") && document.activeElement.closest(`[id='n:${at}']`)) el(String(at)).focus({ preventScroll: true }) }, [at])
 
-  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, asked = step === TRY ? idea!.try!.part : step && asks(here, given()).find(({ q }) => q === step)?.point?.part, shown = part ?? asked, lit = shown ? [KEYS.indexOf(shown)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
+  const pick = (p: Part) => { play("pick", KEYS.indexOf(p) + 1); set({ part: part === p ? null : p }) }, point = (i: number | null) => { if (i !== null) play("pluck", i); setPointed(i) }, question = asks(here).find(({ q }) => q === step), asked = step === TRY ? idea!.try!.part : question?.part, shown = part ?? asked, lit = shown ? [KEYS.indexOf(shown)] : about.length ? about : reading ? [KEYS.indexOf(reading)] : []
   // In the middle beside a long text: it stays where it is on the screen when the text does not.
-  const small = room.stacked && !!step, spot = SPOT(room, small), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
+  const small = room.stacked && !!step && step !== ALL, much = idea && !GUEST ? score(idea, here) : null, out = much === null || small ? 0 : 3, spot = SPOT(room, small, out), down = room.stacked ? 0 : Math.max(0, ((tall[`open${at}`] ?? HIGH) - HIGH) / 2)
   return (
     <div ref={ground} data-first="" className="world absolute top-0 left-0 size-px origin-top-left">
       <svg aria-hidden className="pointer-events-none absolute top-0 left-0 size-px overflow-visible fill-none stroke-muted-foreground/45 stroke-[1.5]">
@@ -187,13 +198,13 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
             {v ? (
               <button type="button" data-hit data-small data-size={id} ref={sized} inert={open} onClick={() => go(id)}
                 className={cn("flex w-64 items-start gap-1.5 py-2.5 ps-10 pe-3 text-start text-sm leading-5 outline-none transition-opacity duration-200", open ? "opacity-0" : "delay-150")}>
-                <span className="text-muted-foreground tabular-nums"><span className="sr-only">Version </span>{id}</span><span dir={side(v.title)} className="along min-w-0 flex-1 text-pretty wrap-anywhere">{v.title}</span>{v.sheet && !GUEST && <Percent n={proven(v.sheet).percent} />}
+                <span className="text-muted-foreground tabular-nums"><span className="sr-only">Version </span>{id}</span><span dir={side(v.title)} className="along min-w-0 flex-1 text-pretty wrap-anywhere">{v.title}</span>{idea && !GUEST && <Scored n={score(idea, v)} />}
               </button>
             ) : <Making job={mine!} size={String(id)} />}
             <div className="bloom pointer-events-none absolute top-0 left-0 origin-top-left" style={{ width: spot.size, height: spot.size, transform: open ? `translate(${spot.x}px, ${spot.y + down}px)` : `translate(12px, 10px) scale(${20 / spot.size})` }}>
-              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && mascot !== "off"} />
-              {open && !small && <Names v={v!} room={room} lit={lit} pointed={pointed} onPick={v!.sheet && pick} />}
-              {open && !small && v!.sheet && !GUEST && <Middle sheet={v!.sheet} />}
+              <Flower className="size-full [&_.petal]:pointer-events-auto" fills={fills(sheet)} open={open} late={open && stood.current !== at} working={!v || mine?.what === "read" && mine.v === id} lit={open ? lit : undefined} out={open ? out : 0} onPick={open && sheet ? (i) => pick(KEYS[i]) : undefined} onPoint={open && sheet ? point : undefined} alive={open && mascot !== "off"} />
+              {open && !small && idea && step !== WORK && <Names key={question?.q} v={v!} room={room} lit={lit} pointed={pointed} out={out} only={!!question && !part} onPick={v!.sheet && pick} />}
+              {open && (out ? <Middle idea={idea!} v={v!} n={much!} /> : step === WORK && (mine || !job) && <Gathers />)}
             </div>
             {open && <Opened v={v!} room={room} spot={spot} step={step} job={mine} pointed={pointed} onPoint={point} onPick={pick} />}
           </div>
@@ -202,7 +213,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
       {/* Drawn out from behind the card, each at the end of its wire. */}
       <nav aria-label="What you can do with it" className="contents">{can.map((o) => {
         const slim = o === fork && !!ways.length
-        return <Kit key={does(o)} id={does(o)} down={o === fork}><Choice option={o} look={slim ? "slim" : look} fills={fills(here.sheet)} /></Kit>
+        return <Kit key={does(o)} id={does(o)} down={o === fork}>{slim && all.length > 3 ? <Shelf n={nth} of={all.length} more={o} onTurn={(n) => setShelf({ of: whose, n })} /> : <Choice option={o} look={slim ? "slim" : look} fills={fills(here.sheet)} />}</Kit>
       })}</nav>
       {looking && (
         <div id="n:ways" ref={fades} className="node absolute z-0 overflow-clip rounded-lg border border-dashed bg-card">
@@ -211,7 +222,7 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
         </div>
       )}
       {ways.map((way, i) => (
-        <Way key={way.title} way={way} i={i} width={broad} busy={!!job} known={fills(here.sheet)} over={over.includes(way.title)} onPoint={(on) => setAbout(on && way.parts?.map((p) => KEYS.indexOf(p)) || [])}
+        <Way key={way.title} way={way} i={i} n={nth * 3 + i} width={broad} busy={!!job} known={fills(here.sheet)} over={over.includes(way.title)} onPoint={(on) => setAbout(on && way.parts?.map((p) => KEYS.indexOf(p)) || [])}
           onTurn={() => { turned.current = `way${i}`; setOver((all) => all.includes(way.title) ? all.filter((t) => t !== way.title) : [...all, way.title]) }} />
       ))}
     </div>
@@ -222,6 +233,18 @@ export function World({ room, tools = [], wide = false }: { room: Room; tools?: 
 function Kit({ id, down, children }: { id: string; down: boolean; children: React.ReactNode }) {
   const [ref] = useState(() => down ? winds(0, 80) : winds(160, 0))
   return <div id={`n:${id}`} ref={ref} className="node absolute z-0">{children}</div>
+}
+
+/** The ways there are, three of them at a time, and three others for as long as there is an end to them. */
+const Shelf = ({ n, of, more, onTurn }: { n: number; of: number; more: Option; onTurn: (n: number) => void }) => {
+  const turn = (to: number, label: string, Sign: typeof ChevronLeft) => <Tip label={label} offset={6}><Button variant="ghost" size="icon-sm" data-hit aria-label={label} disabled={to < 0 || to * 3 >= of} onClick={() => { play(to > n ? "up" : "down"); onTurn(to) }} className="rounded-full text-muted-foreground"><Sign /></Button></Tip>
+  return (
+    <div className="flex size-full items-center justify-between rounded-full border border-dashed bg-card px-0.5 text-[13px] text-card-foreground">
+      {turn(n - 1, "The newer three", ChevronLeft)}
+      {more.off ? <span className="font-medium tabular-nums">{n * 3 + 1} to {Math.min(of, n * 3 + 3)} of {of}</span> : <Button variant="ghost" size="sm" data-hit onClick={more.run} className="rounded-full px-2.5"><RefreshCw className="text-muted-foreground" />{more.line}</Button>}
+      {turn(n + 1, "The three before", ChevronRight)}
+    </div>
+  )
 }
 
 /** A tag goes as all does that hangs there. The one that was taken comes off its string: it is the face of the card it becomes until that is on its way. */
@@ -242,7 +265,7 @@ const off = (el: HTMLElement | null) => {
 }
 
 /** A version that could be, on a tag: what would change and what it would cost. On its back is the whole idea as it would be then. */
-function Way({ way, i, width, busy, known, over, onTurn, onPoint }: { way: Direction; i: number; width: number; busy: boolean; known: (number | null)[]; over: boolean; onTurn: () => void; onPoint: (on: boolean) => void }) {
+function Way({ way, i, n, width, busy, known, over, onTurn, onPoint }: { way: Direction; i: number; /** Which of all there are. */ n: number; width: number; busy: boolean; known: (number | null)[]; over: boolean; onTurn: () => void; onPoint: (on: boolean) => void }) {
   useEffect(() => () => onPoint(false), [])
   const face = (name: string, away: boolean, sign: React.ReactNode, children: React.ReactNode) => (
     <div inert={away} dir={side(way.text)} className="side overflow-clip rounded-xl border border-dashed bg-card transition-[border-color,box-shadow] duration-200 group-hover/way:border-ring group-hover/way:shadow-md">
@@ -251,7 +274,7 @@ function Way({ way, i, width, busy, known, over, onTurn, onPoint }: { way: Direc
         {children}
       </div>
       <span aria-hidden className="absolute end-4 top-4 text-muted-foreground transition-colors group-hover/way:text-foreground [&_svg]:size-4.5">{sign}</span>
-      <Go says="Go this way" room={width - 34} disabled={busy} onGo={() => run("take", { n: i, title: way.title })} className="absolute bottom-4 left-4" />
+      <Go says="Go this way" room={width - 34} disabled={busy} onGo={() => run("take", { n, title: way.title })} className="absolute bottom-4 left-4" />
     </div>
   )
   return (

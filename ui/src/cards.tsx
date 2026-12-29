@@ -4,10 +4,10 @@ import { Card, Field, Foot } from "@/ask"
 import { Petal } from "@/flower"
 import { Check, CircleAlert, PencilLine, Redo2, RefreshCw, Route, Undo2 } from "@/icons"
 import { swaps } from "@/motion"
-import { WORK } from "@/next"
+import { WORK, isAsk } from "@/next"
 import { Choice, type Option } from "@/options"
 import { Button, buttonLook } from "@/parts/button"
-import { current, grows, leaveWrong, run, set, show, useKept, useNow } from "@/store"
+import { current, full, grows, leaveWrong, run, set, show, useKept, useNow } from "@/store"
 import { play } from "@/sound"
 import { Strip } from "@/timeline"
 import { KEYS } from "@/version"
@@ -27,8 +27,8 @@ export function Above({ options, back, forth }: { options: Option[]; back?: (() 
       </Foot>}
     </Card>
   )
-  // What will be a card on the map says there how far it is, where there is room to see it.
-  if (job) return job.idea.id === idea?.id && (job.what === "read" || step === WORK && !part || job.v === v?.id && (grows(job.what) || job.what === "turn" && innerWidth >= 640)) ? null : <Strip job={job} elsewhere={job.idea.id !== idea?.id} />
+  // What will be a card on the map says there how far it is, where there is room to see it, and a question says what goes on beside it: here that would lie over its answers.
+  if (job) return job.idea.id === idea?.id && (job.what === "read" || (step === WORK || isAsk(step)) && !part || job.v === v?.id && (grows(job.what) || job.what === "turn" && innerWidth >= 640)) ? null : <Strip job={job} elsewhere={job.idea.id !== idea?.id} />
   if (news) return <Card label="Done" icon={<Check className="text-success" />} title={<><bdi className="font-medium text-foreground">{news.name}</bdi> <span className="block">{news.what}</span></>} onClose={() => set({ news: null })}><Foot><Button size="lg" onClick={() => show(news.id)} className="ms-auto px-3.5">Show it</Button></Foot></Card>
   if (!card || !idea || !v) return null
   // In a small window what can be done with it is here.
@@ -51,7 +51,7 @@ function Change({ idea, v }: { idea: Idea; v: Version }) {
         <button key={key} type="button" aria-pressed={part === key} onClick={() => { play("pick", i + 1); set({ part: part === key ? null : key }) }} className="petal-pick"><Petal i={i} fill={known[i]} className="size-5" />{PARTS[key]}</button>
       ))}</div>}
       <Field label="In your own words" hint={about ? `${about}, in your own words` : "In your own words"} focus={matchMedia("(pointer: fine)").matches} value={text} onChange={keep} onSend={send} onAway={away} />
-      {v.sheet && <Foot><Button variant="secondary" size="lg" onClick={() => void run("turn", part ? { part } : {})} className="group w-full justify-start gap-3 px-3"><Route /><span className="relative"><span key={part} ref={swaps} className="block">{part ? "Show me three other ways for it" : "Show me three other ways"}</span></span></Button></Foot>}
+      {v.sheet && !full(v) && <Foot><Button variant="secondary" size="lg" onClick={() => void run("turn", part ? { part } : {})} className="group w-full justify-start gap-3 px-3"><Route /><span className="relative"><span key={part} ref={swaps} className="block">{part ? "Show me three other ways for it" : "Show me three other ways"}</span></span></Button></Foot>}
     </Card>
   )
 }

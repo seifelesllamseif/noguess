@@ -223,9 +223,11 @@ fn an_idea_an_earlier_noguess_saved_opens_and_what_it_called_found_by_a_link_alo
     is["versions"][0]["sheet"]["points"][1]["basis"] = "guess".into();
     assert_eq!(ours.get("old"), is, "its link is still there, and so is all else");
     let row = || ours.ask("GET /api/ideas", None).unwrap()[0].take();
-    assert_eq!((&row()["fills"], &row()["proven"]), (&json!([null, 1.0, null, null, null, 0.0, null]), &json!(7)));
-    assert_eq!(ours.act("old", json!({ "do": "confirm", "v": 1, "n": 1, "text": old["versions"][0]["sheet"]["points"][1]["text"], "on": true })).unwrap()["versions"][0]["sheet"]["points"][1]["basis"], "said");
-    assert_eq!(row()["proven"], 14);
+    assert_eq!((&row()["fills"], &row()["score"]), (&json!([null, 0.5, null, null, null, 0.0, null]), &Value::Null), "what was found is not worked in yet");
+    ours.work("old", json!({ "do": "use", "v": 1 }), json!({ "text": "t", "points": [] })).unwrap();
+    assert_eq!(row()["score"], 7);
+    assert_eq!(ours.act("old", json!({ "do": "confirm", "v": 2, "n": 1, "text": old["versions"][0]["sheet"]["points"][1]["text"], "on": true })).unwrap()["versions"][1]["sheet"]["points"][1]["basis"], "said");
+    assert_eq!(row()["score"], 14);
 }
 
 #[test]

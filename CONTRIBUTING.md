@@ -39,7 +39,7 @@ on words that get lost. `SHOTS=<folder>` keeps a picture of every screen, and
 | `ui/src/next.ts`, `step.tsx`, `forward.tsx` | What an idea needs next, how it stands on the card, and the button, Space and Auto that lead there |
 | `ui/src/sum.ts`, `seeds.tsx`, `numbers.tsx` | What the numbers of an idea come to, the pictures of that, for the PDF too, and how they are shown and pulled |
 | `ui/src/copycat.tsx`, `try.tsx`, `brief.tsx` | The night somebody copies the idea, what there is to try out, and what is built first |
-| `ui/src/proven.tsx` | How much of an idea is proven, and the scales it lies on: `proven()` in `idea.ts` counts it, which `src/idea.rs` has too |
+| `ui/src/score.tsx` | The score of an idea, how far it is on the way there, and what to do with it then: `score()` in `idea.ts` counts it, which `src/idea.rs` has too |
 | `ui/src/mascot.ts`, `acts.ts`, `dots.ts`, `mascot.css` | Nod: how he is drawn and moves, all he can do as a cat and as a dot, and where on the page he belongs. nomiss has the same files |
 | `ui/src/ties.ts`, `sound.ts` | The cable ties on the wires, and what is heard. nomiss has the same two files |
 | `ui/src/film/` | The logo, and [how it turns into nomiss's](README.md#when-it-is-time-to-build) |
