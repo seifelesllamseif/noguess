@@ -2,6 +2,10 @@
 
 What changed in each release, newest first. Each release on GitHub carries its section.
 
+## 0.1.6
+
+- **An idea keeps its name.** After a change it could be renamed to "keep".
+
 ## 0.1.5 (2026-12-29)
 
 - **Straight to a score.** Write your idea and press **Score it**. noguess reads it, asks you up to three questions, searches the web meanwhile and shows a score from 0 to 100, with what to do next. That takes about a minute, and there it stops.

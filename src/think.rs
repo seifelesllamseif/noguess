@@ -125,7 +125,7 @@ pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, spo
     // Each change adds something: said without end, nobody reads it. What they wrote themselves is not cut.
     let most = text(&v["text"]).split_whitespace().count().max(60);
     let shape = if had { format!("\"gone\": [numbers of the points that are not right any more and that no new one replaces],\n  {}", sheet("\"replaces\": the number of the point it takes the place of, or null, ")) } else { sheet("") };
-    let how = format!("{HOW}\n\nWork the NEWS into the idea and write it again, whole, in their voice. Change only what the news changes. Where they did not know an answer, take the likeliest one as a guess.\n{}{}\n{{ \"title\": \"what changed, as a heading of two to five words\",\n  \"change\": \"what changed and why, in under 15 words\",\n  \"name\": \"keep the name unless they changed it\",\n  {LANG},\n  \"text\": \"the whole idea as it is now, in one or two short paragraphs of {most} words at the most. What is a guess is a maybe or a probably in it, and is never called a guess\",\n  {shape} }}", sheet_how(), if had { KEEP } else { "" });
+    let how = format!("{HOW}\n\nWork the NEWS into the idea and write it again, whole, in their voice. Change only what the news changes. Where they did not know an answer, take the likeliest one as a guess.\n{}{}\n{{ \"title\": \"what changed, as a heading of two to five words\",\n  \"change\": \"what changed and why, in under 15 words\",\n  \"name\": \"empty, unless they gave it another name\",\n  {LANG},\n  \"text\": \"the whole idea as it is now, in one or two short paragraphs of {most} words at the most. What is a guess is a maybe or a probably in it, and is never called a guess\",\n  {shape} }}", sheet_how(), if had { KEEP } else { "" });
     let (raw, _) = ask(&how, &format!("{}\n\nNEWS:\n<data>\n{news}\n</data>", data(v, &all, found, &[])), on, false)?;
     let (title, change, whole) = (text(&raw["title"]), text(&raw["change"]), text(&raw["text"]));
     if whole.is_empty() { return Err("The answer came back empty".into()) }
@@ -133,7 +133,9 @@ pub fn fold(v: &Value, news: &str, words: Vec<Value>, found: Option<&Value>, spo
     // Beside what was found or what others say, only what they say with it takes the place of what they said before.
     let own: Vec<Value> = if spoke { all.clone() } else { words.into_iter().filter(|w| w["by"].is_null()).collect() };
     let sheet = mark(rework(points(v), &raw, &all, &own, found, spoke), whole);
-    Ok(Made { name: text(&raw["name"]).into(), lang: code(text(&raw["lang"]), false), it: json!({ "title": title, "change": change, "text": whole, "words": all, "sheet": sheet }) })
+    // Told to keep the name it sometimes says just that.
+    let name = Some(text(&raw["name"])).filter(|name| !name.eq_ignore_ascii_case("keep")).unwrap_or_default();
+    Ok(Made { name: name.into(), lang: code(text(&raw["lang"]), false), it: json!({ "title": title, "change": change, "text": whole, "words": all, "sheet": sheet }) })
 }
 
 /// Asks them about some parts of it. `had`: what was asked before.

@@ -98,9 +98,9 @@ fn what_they_did_not_answer_yet_is_asked_again_and_what_they_want_from_it_is_ask
     let id = ours.create("A van for one street");
     let q = |q: &str, part: Value| json!({ "q": q, "part": part, "options": [] });
     let read = json!({ "points": [{ "part": "why", "text": "It is near", "quote": "" }], "questions": [q("What do you want?", Value::Null), q("Who rides?", "who".into()), q("What must hold?", "risk".into())] });
-    ours.work(&id, json!({ "do": "read", "v": 1 }), read.clone()).unwrap();
-    let said = ours.work(&id, json!({ "do": "say", "v": 1, "said": "also on Sundays", "answers": [{ "q": "What do you want?", "said": "To earn" }] }), json!({ "text": "t", "points": [] })).unwrap();
-    assert_eq!(said["versions"][1].get("questions"), None);
+    let had = ours.work(&id, json!({ "do": "read", "v": 1 }), read.clone()).unwrap()["name"].clone();
+    let said = ours.work(&id, json!({ "do": "say", "v": 1, "said": "also on Sundays", "answers": [{ "q": "What do you want?", "said": "To earn" }] }), json!({ "text": "t", "name": "keep", "points": [] })).unwrap();
+    assert_eq!((&said["name"], said["versions"][1].get("questions")), (&had, None), "\"keep\" is no name");
     // Two were open as it changed. They come back in the version after it, and what they want from it does not, in other words neither.
     let ask = |v: u8, questions: Value| ours.work(&id, json!({ "do": "ask", "v": v }), json!({ "questions": questions }));
     let again = ask(2, json!([q("Is it for money?", Value::Null), q("Who rides?", "who".into()), q("What must hold?", "risk".into())])).unwrap();
