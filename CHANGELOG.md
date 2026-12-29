@@ -5,6 +5,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 ## 0.1.6
 
 - **An idea keeps its name.** After a change it could be renamed to "keep".
+- **More pages can be checked.** A page served as Markdown was not read, so what was found on it counted nothing.
 
 ## 0.1.5 (2026-12-29)
 

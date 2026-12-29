@@ -28,7 +28,7 @@ pub struct Page {
 /// shortcut: a PDF, and what a page writes with JavaScript, has no text here: a reader of its own once that leaves many finds not checked.
 pub fn open(url: &str, gone: &AtomicBool) -> Option<Page> {
     let (page, kind) = get(url, gone)?;
-    let is_text = ["text/html", "application/xhtml", "text/plain"].iter().any(|text| kind.starts_with(text));
+    let is_text = ["text/html", "application/xhtml", "text/plain", "text/markdown"].iter().any(|text| kind.starts_with(text));
     Some(read(&page)).filter(|page| kind == DEAD || is_text && !page.says.is_empty())
 }
 
