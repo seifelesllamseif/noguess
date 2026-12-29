@@ -3,7 +3,7 @@ import { Button } from "@/parts/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/parts/popover"
 import { cn } from "@/cn"
 import { ArrowUp, Folder, X, type Icon } from "@/icons"
-import { EASE, rolls, smooth, still, swaps } from "@/motion"
+import { EASE, onScreen, rolls, smooth, still, swaps } from "@/motion"
 import { Tip } from "@/tip"
 
 /** The one card above the toolbar: what the person wants to change, or what came of it. */
@@ -121,7 +121,7 @@ export const Wrong = ({ children }: { children: React.ReactNode }) => (children 
 /** Whether what came up is there to see for a moment already. A press before that is no answer to it: it was on its way, or the second one of two. */
 export function useSeen() {
   const since = useRef(Infinity)
-  useEffect(() => { const t = requestAnimationFrame(() => { since.current = performance.now() }); return () => cancelAnimationFrame(t) }, [])
+  useEffect(() => onScreen(() => { since.current = performance.now() }), [])
   return () => performance.now() - since.current > 250
 }
 

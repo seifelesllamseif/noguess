@@ -5,6 +5,7 @@ import { called, code, missing } from "@/words"
 import { readPrefs, setPref } from "@/prefs"
 import { tell } from "@/alerts"
 import { play } from "@/sound"
+import { onScreen } from "@/motion"
 import type { Kept } from "@/ties"
 
 /** The page of someone who was let in (src/share.rs): one idea, to look at or to say what they know of it. */
@@ -257,7 +258,7 @@ export async function run(what: Work, more: { n?: number; answers?: ReturnType<t
     if (going) set(way(on.id, next))
     // Where they look at another idea meanwhile it goes on all the same.
     const away = now.idea?.id !== on.id, goesOn = away && !!next && isRun(to)
-    came = performance.now()
+    comes()
     if (!away) set({ job: null, idea, ...(grows(what) ? idea.current !== v ? { part: null, step: shows ?? (next && now.step === WORK ? WORK : null), ahead: [], fresh: idea.current } : { step: shows } : now.step === WORK && { step: what === "ask" || asked && next ? asked!.q : next ? WORK : shows ?? AFTER[what] ?? null }) })
     else set({ job: null, ...(!goesOn && { news: { id: on.id, name: idea.name, what: shows ? `Score ${n} of 100` : to.does === "answer" ? "Has questions for you" : DOING[what][1] } }) })
     // On the way there only what is up to them is worth a sound.
@@ -334,10 +335,12 @@ const KNOWN = "noguess-known", known = () => kept("localStorage", KNOWN) ?? ((no
 export const knows = (way: Way) => known().includes(way)
 export const learns = (way: Way) => { if (!knows(way)) keep("localStorage", KNOWN, `${known()} ${way}`) }
 let came = -1000
+/** What opens now does so by itself. */
+const comes = () => { came = Infinity; onScreen(() => { came = performance.now() }) }
 /** What is open came by itself a moment ago: whoever presses Space as they answered means what was there before. */
 export const justCame = () => performance.now() - came < 900
 /** They answered what is open: on to the next question, and up to the score after the last. */
-export const onward = () => { came = performance.now(); forward() }
+export const onward = () => { comes(); forward() }
 /** Nobody is there to answer: what is open is not known, and it goes on without them. */
 export const away = () => { give(Object.fromEntries(asks(current()!).filter(({ q }) => !given()[q]).map(({ q }) => [q, { how: "unsure" as const }]))); scoring() }
 /** Closes the step. What goes on by itself goes on. */

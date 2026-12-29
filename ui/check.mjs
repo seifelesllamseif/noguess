@@ -125,13 +125,19 @@ function end(code) {
 }
 process.on("uncaughtException", (e) => { console.log(`FAILED  ${e.message}`); end(1); });
 
+/** What was just asked for is on the screen, and has been for that long: on a busy computer the next picture comes late. */
+const drawn = (page, ms = 0) => page.evaluate((ms) => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, ms)))), ms);
 /** Nothing moves any more. What is new in a text stays marked for some seconds, and a list fades with the scrolling: neither is waited for. */
-const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity));
+const still = async (page) => { await drawn(page); await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect.target.matches(".fresh") || a.effect.getComputedTiming().endTime === Infinity)); };
 const PARTS = ["The problem", "Who it is for", "What it is", "What they use today", "Why they would switch", "What must be true", "What is hard to copy"];
 /** Once there is a score, a part has its own beside its name. */
 const button = (page, name) => page.getByRole("button", { name: PARTS.includes(name) ? new RegExp(`^${name}( \\d+)?$`) : name, exact: typeof name === "string" }).first();
 /** What the card asks: these words over it, and not over the one before that, which still fades out. */
 const titled = (page, name) => page.locator(".node [role=group]:not(.leaving *)").getByRole("heading", { name });
+/** Waits until a question was there to see for a moment: what is pressed sooner is no answer to it. */
+const asks = async (page, q) => { await titled(page, q).waitFor(); await drawn(page, 300); };
+/** Answers both questions, by their numbers. */
+const answers = async (page) => { for (const [q, n] of [["Who holds the list?", "1"], ["What may it cost?", "2"]]) { await asks(page, q); await page.keyboard.press(n); } };
 /** Waits until `is` holds: only a busy computer needs long. */
 const until = async (is, what) => { for (const since = Date.now(); !await (async () => is())().catch(() => false); await sleep(50)) assert.ok(Date.now() - since < 30000, what); };
 /** The one button for whatever comes next, also while something stands above the toolbar. */
@@ -297,7 +303,7 @@ async function screens(name, options, which) {
     await press("Why they would switch"); await press("Not quite"); await page.keyboard.type(" But only downstairs."); await look("put right where it stands"); await away();
     await away();
     await press("Change it"); await look("change it", TOOLS); await away(); await away();
-    await press("Ask me"); await look("a question"); await press("The landlord"); await titled(page, "What may it cost?").waitFor(); await sleep(300); await press("Something else"); await page.locator(".node textarea:not(.leaving *)").waitFor(); await look("own words");
+    await press("Ask me"); await look("a question"); await press("The landlord"); await asks(page, "What may it cost?"); await press("Something else"); await page.locator(".node textarea:not(.leaving *)").waitFor(); await look("own words");
     await press("The one before"); await titled(page, "Who holds the list?").waitFor(); await look("answered already"); await press("Close");
     if (phone) await press("More"), await look("what one can do", TOOLS);
   };
@@ -401,10 +407,10 @@ async function screens(name, options, which) {
   const score = async ({ id, page, look, press, away }) => {
     const slow = (on) => rewrite(page, id, (v) => { v.text = v.text.replace(" SLOWLY", "") + (on ? " SLOWLY" : ""); for (const key of ["sheet", "questions", "directions", "research"]) delete v[key]; }), there = () => page.getByRole("group", { name: /^Score \d+ of 100$/ }).waitFor();
     await slow(true); await look("not scored yet"); await press(/^Score it/); await page.getByText("Reading your idea").first().waitFor(); await look("reading it"); await press("Stop");
-    await slow(false); await press(/^Score it/); await titled(page, "Who holds the list?").waitFor(); await until(() => button(page, /mark it as something else/).isEnabled(), "the search goes on"); await look("the first question"); await press("The landlord"); await titled(page, "What may it cost?").waitFor(); await sleep(300);
+    await slow(false); await press(/^Score it/); await titled(page, "Who holds the list?").waitFor(); await until(() => button(page, /mark it as something else/).isEnabled(), "the search goes on"); await look("the first question"); await press("The landlord"); await asks(page, "What may it cost?");
     await press("Something else"); await page.locator(".node textarea:not(.leaving *)").waitFor(); await page.keyboard.type("SLOWLY"); await page.keyboard.press("Enter"); await page.getByText(/^Took in your 2 answers/).waitFor(); await look("weighing it up"); await press("Stop");
     await press(/^Score it/); await sleep(300); await press("Stop"); await rewrite(page, id, () => {}); await page.evaluate(() => sessionStorage.clear()); await page.reload(); await page.locator("aside").waitFor(); await still(page);
-    await press(/^Answer 2 questions/); for (const n of ["1", "2"]) { await sleep(700); await page.keyboard.press(n); } await there(); await look("still shaky");
+    await press(/^Answer 2 questions/); await answers(page); await there(); await look("still shaky");
     for (const [n, says] of [[4, "Worth a real try"], [7, "Ready to build"]]) {
       await rewrite(page, id, (v) => { if (v.id > 4) v.sheet.points = ["problem", "who", "what", "instead", "why", "risk", "hard"].flatMap((part, i) => i < n ? [1, 2].map((k) => ({ part, basis: "found", text: `What a page says of it, ${part} ${k}.`, url: `https://one.example/${k}`, quote: "it says so" })) : [{ part, basis: "guess", text: `Nobody knows this yet, ${part}.` }]); });
       await press(/^Score \d+ of 100$/); await page.getByRole("heading", { name: says }).waitFor(); await look(says); await away(); await look(`${says}, on the map`);
@@ -553,13 +559,12 @@ async function kept() {
   // An answer that was picked too.
   await button(page, "Back to the version before").click();
   await more(page, "Ask me");
-  await sleep(350);
+  await asks(page, "Who holds the list?");
   await page.keyboard.press("1");
   await titled(page, "What may it cost?").waitFor();
   await page.reload();
   await more(page, "Ask me");
-  await titled(page, "What may it cost?").waitFor();
-  await sleep(350);
+  await asks(page, "What may it cost?");
   await page.keyboard.press("2");
   await page.getByRole("group", { name: "Version 6, Only tools" }).waitFor();
   assert.deepEqual(saved("kept").versions.at(-1).words.slice(-2), [{ asked: "Who holds the list?", said: "The landlord" }, { asked: "What may it cost?", said: "A little" }]);
@@ -573,7 +578,7 @@ async function kept() {
   assert.equal(await part.inputValue(), "The landlord agrees");
   // What was answered so far goes along with any other change: it is not left behind with this version.
   await page.keyboard.press("Escape");
-  await more(page, "Ask me"); await sleep(350); await page.keyboard.press("1"); await titled(page, "What may it cost?").waitFor(); await button(page, "Close").click();
+  await more(page, "Ask me"); await asks(page, "Who holds the list?"); await page.keyboard.press("1"); await titled(page, "What may it cost?").waitFor(); await button(page, "Close").click();
   await change("Tools only.");
   await page.keyboard.press("Enter");
   await page.getByRole("group", { name: "Version 5, Only tools" }).waitFor();
@@ -1054,11 +1059,13 @@ async function ways(page) {
     const got = await page.evaluate(() => {
       const all = document.getElementById("paper"), got = { title: window.printed, text: all.innerText, dir: getComputedStyle(all.querySelector(".cover, .paper")).direction, page: document.querySelector("main").checkVisibility(), wide: [...all.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth || getComputedStyle(e, "::before").content !== "none").map((e) => e.outerHTML.slice(0, 120)) };
       // From how much to how much stands in the order it is read in, and how much before what it is.
-      const walk = document.createTreeWalker(all, NodeFilter.SHOW_TEXT), left = (node, at) => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + 1); return r.getBoundingClientRect().left; };
+      const walk = document.createTreeWalker(all, NodeFilter.SHOW_TEXT), is = (node, at) => { const r = document.createRange(); r.setStart(node, at); r.setEnd(node, at + 1); return r.getBoundingClientRect(); };
+      /** Whether the one stands left of the other. Where a line ends between them nothing is wrong with either. */
+      const before = (node, one, other, should) => { const [a, b] = [is(node, one), is(node, other)]; return Math.abs(a.top - b.top) > a.height / 2 ? should : a.left < b.left; };
       got.mixed = []; got.many = 0;
       for (let node; (node = walk.nextNode());) {
-        for (const m of node.data.matchAll(/(\d[\d,.]*)M?\P{L}*(to|إلى)\P{L}*?(\d)/gu)) { got.many++; if (left(node, m.index) < left(node, m.index + m[0].length - 1) !== (m[2] === "to")) got.mixed.push(node.data); }
-        if (got.text.includes("إلى")) for (const m of node.data.matchAll(/\dM?\P{L}*\p{Script=Arabic}/gu)) if (left(node, m.index) < left(node, m.index + m[0].length - 1)) got.mixed.push(node.data);
+        for (const m of node.data.matchAll(/(\d[\d,.]*)M?\P{L}*(to|إلى)\P{L}*?(\d)/gu)) { got.many++; const should = m[2] === "to"; if (before(node, m.index, m.index + m[0].length - 1, should) !== should) got.mixed.push(node.data); }
+        if (got.text.includes("إلى")) for (const m of node.data.matchAll(/\dM?\P{L}*\p{Script=Arabic}/gu)) if (before(node, m.index, m.index + m[0].length - 1, false)) got.mixed.push(node.data);
       }
       window.printed = null; dispatchEvent(new Event("afterprint"));
       return { ...got, after: document.title, left: !!document.getElementById("paper") };
@@ -1243,7 +1250,7 @@ async function beginning() {
   await field.fill(words);
   await still(page);
   await cdp.send("Animation.enable");
-  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.01 });
   await page.keyboard.press("Enter");
   await page.getByRole("group", { name: /^Version 1/ }).waitFor();
   const soon = await middle(flower);
@@ -1559,7 +1566,7 @@ async function stepping() {
   await asked("What may it cost?");
   await button(page, "The one before").click(); await asked("Who holds the list?");
   assert.equal(await unsure.getAttribute("aria-pressed"), "true", "one does not see what was answered");
-  await stands(900); await hold(700); await asked("What may it cost?"); await still(page);
+  await stands(900); await hold(700); await asks(page, "What may it cost?"); await still(page);
   // In a field it is a space, and what is written there is an answer.
   await page.keyboard.press("3");
   await page.getByLabel("In your own words").waitFor();
@@ -1584,9 +1591,9 @@ async function going_on() {
   page.on("request", (r) => { if (r.method() === "POST") sent.push(JSON.parse(r.postData()).do); });
   await rewrite(page, "alone", (v) => { for (const key of ["sheet", "questions", "directions", "research"]) delete v[key]; });
   await page.getByRole("switch", { name: "Auto" }).click();
-  await titled(page, "Who holds the list?").waitFor();
+  await asks(page, "Who holds the list?");
   // What they wrote and closed is their answer, and holds nothing up.
-  await sleep(500); await button(page, "Something else").click(); await page.keyboard.type("Whoever lives on"); await page.keyboard.press("Escape");
+  await button(page, "Something else").click(); await page.keyboard.type("Whoever lives on"); await page.keyboard.press("Escape");
   // For who is there it waits: a hand that moves is somebody.
   for (let i = 0; i < 12; i++) { await sleep(500); await page.mouse.move(700 + i, 850); }
   assert.ok(await titled(page, "Who holds the list?").count() && !saved("alone").open.some((o) => o.q === "Who holds the list?"), "it answers for the person");
@@ -2394,7 +2401,7 @@ async function scoring() {
   const page = await open("scoring"), middle = page.locator(".middle"), card = page.getByRole("group", { name: /^Score \d+ of 100$/ }), row = page.locator("aside [aria-current=true]");
   const is = async (n, parts, what) => {
     await until(async () => await middle.getAttribute("aria-label") === `Score ${n} of 100` && await middle.locator("b").innerText() === `${n}`, what);
-    await until(async () => (await row.innerText()).trim().endsWith(`\n${n}`), `${what}: the list says something else`);
+    await until(async () => new RegExp(`\\D${n}$`).test((await row.innerText()).trim()), `${what}: the list says something else`);
     assert.deepEqual(await Promise.all(PARTS.map(async (part) => +/\d+$/.exec((await button(page, part).innerText()).trim())[0])), parts, what);
   };
   await is(31, [50, 0, 50, 67, 50, 0, 0], "at first");
@@ -2409,7 +2416,7 @@ async function scoring() {
   const says = (yes, no = []) => rewrite(page, "scoring", (v) => { v.sheet.points = ["problem", "who", "what", "instead", "why", "risk", "hard"].flatMap((part, i) => [...Array(yes[i]).fill(false), ...Array(no[i] ?? 0).fill(true)].map((against, k) => ({ part, basis: "found", url: `https://${k}.example/a`, quote: "it says so", text: `${part} ${k}`, ...(against && { against }) }))); });
   // Pressed, it says what that means and where to go from there. Of the three ends the one that fits is what Space does, and each of them is open.
   const ends = async (heading, fits) => {
-    await middle.click(); await card.waitFor(); await still(page);
+    await middle.focus(); await page.keyboard.press("Enter"); await card.waitFor(); await still(page);
     assert.deepEqual([await card.getByRole("heading").innerText(), await card.locator(".tiles > button").evaluateAll((all) => all.map((e) => `${e.innerText.split(/\n+/).slice(0, 2).join(", ")}${e.ariaCurrent ? " *" : ""}${e.disabled ? " off" : ""}`)), (await onTo(page).innerText()).replace(/\s*Space$/, "")], [heading, ["Other ways, Under 40", "Try it for real, 40 to 59", "Build it, 60 and up"].map((name) => name + (name.startsWith(fits) ? " *" : "")), fits]);
   };
   const guess = (part) => rewrite(page, "scoring", (v) => { v.sheet.points.push({ part, basis: "guess", text: "Nobody knows it yet" }); v.used = true; delete v.research; if (v.id === 1) v.research = { at: v.at, others: [], support: [], against: [], answers: [] }; });
@@ -2467,13 +2474,16 @@ async function direct() {
   await ask.getByRole("status").getByText("Searching the web").waitFor(); assert.equal(await button(page, /show how far it is$/).count(), 0, "it is said twice");
   const list = async (does) => { if (await button(page, `${does} the sidebar`).count()) await button(page, `${does} the sidebar`).click(); };
   for (const [width, height] of [[1024, 600], [390, 667], [1440, 900]]) { await page.setViewportSize({ width, height }); await list(width < 640 ? "Hide" : "Show"); await still(page); assert.deepEqual(await page.locator(".node li > button").evaluateAll((all) => all.filter((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return !e.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }).map((e) => e.innerText)), [], `something lies over an answer at ${width} by ${height}`); }
-  found(); await sleep(500); await page.keyboard.press("1");
-  await titled(page, "What may it cost?").waitFor(); await ask.getByText("2 of 2, then your score").waitFor(); await sleep(500);
+  found(); await asks(page, "Who holds the list?"); await page.keyboard.press("1");
+  await asks(page, "What may it cost?"); await ask.getByText("2 of 2, then your score").waitFor();
   // How far it is only grows, and each thing it does is said once.
   await page.evaluate(() => { window.far = []; window.rows = new Set(); (function each() { const way = document.querySelector("[aria-label='Getting your score'] .way-to .long > i"); if (way) { window.far.push(parseFloat(way.style.width)); for (const li of document.querySelectorAll("[aria-label='Getting your score'] li")) window.rows.add(li.innerText.split("\n")[0]); }
-    // A press that was on its way as the score comes up means none of what stands there.
-    const tile = document.querySelector(".tiles > button[data-next]"); if (tile) { tile.click(); window.early = true; } else requestAnimationFrame(each); })(); });
-  await page.keyboard.press("2"); await there.waitFor(); await page.keyboard.press("Space"); await until(() => page.evaluate(() => window.early), "nothing was pressed"); await still(page);
+    // A press that was on its way as the score comes up means none of what stands there, however long the page takes to show it.
+    const tile = document.querySelector(".tiles > button[data-next]"), stands = (ms) => { for (const end = performance.now() + ms; performance.now() < end;); };
+    if (!tile) return void requestAnimationFrame(each);
+    stands(1000); tile.click();
+    setTimeout(() => requestAnimationFrame(() => { stands(270); for (const type of ["keydown", "keyup"]) document.body.dispatchEvent(new KeyboardEvent(type, { code: "Space", bubbles: true })); window.early = true; })); })(); });
+  await page.keyboard.press("2"); await there.waitFor(); await until(() => page.evaluate(() => window.early), "nothing was pressed"); await still(page);
   const { far, rows } = await page.evaluate(() => ({ far: window.far, rows: [...window.rows] }));
   assert.ok(far.length && far.every((n, i) => !i || n >= far[i - 1]), `it goes back: ${far}`);
   for (const what of ["Read your idea", "Took in your 2 answers", "Searched the web", "Weighing it up"]) assert.ok(rows.some((says) => says.startsWith(what)), `it does not say: ${what}: ${rows}`);
@@ -2516,7 +2526,7 @@ async function pressing() {
     for (let i = 0; i < 4; i++) { seen.push(await first()); const was = seen.at(-1); await button(page, /Another one$/).click(); await until(async () => await first() !== was, "it is the same one"); await still(page); await sleep(300); }
     assert.deepEqual([runs, new Set(seen).size, seen[3] === seen[0], saved(id).try.more.length], [{ try: 1 }, 3, true, 2], `another one costs a run: ${seen}`); }
   // Where they answered all that there is to ask, it says so and asks nobody.
-  { const { id, page, runs, done } = await starts("Ask me"), wrong = page.getByRole("region", { name: "It did not work" }); await button(page, "Ask me").click(); await titled(page, "Who holds the list?").waitFor(); for (const n of ["1", "2"]) { await sleep(700); await page.keyboard.press(n); }
+  { const { id, page, runs, done } = await starts("Ask me"), wrong = page.getByRole("region", { name: "It did not work" }); await button(page, "Ask me").click(); await answers(page);
     await until(() => saved(id).versions.length === 5, "what they answered is not worked in"); await done(); await page.keyboard.press("Escape"); await still(page);
     await button(page, "Ask me").click(); await wrong.getByText("There is nothing left to ask").waitFor(); assert.equal(await button(page, "Try again").count(), 0, "it offers to try what has no end"); await wrong.getByRole("button", { name: "Close" }).click(); await still(page);
     for (let i = 0; i < 3; i++) { await button(page, "Ask me").click(); await page.getByRole("dialog").getByRole("tab", { name: "Your words", selected: true }).waitFor(); await page.keyboard.press("Escape"); await page.getByRole("dialog").waitFor({ state: "detached" }); await still(page); }
@@ -2545,7 +2555,7 @@ async function both() {
   // The same idea on two pages: what is answered on one is no question on the other as they come back to it.
   const here = await open("both"), other = await fresh("the same idea"); await other.addInitScript((key) => localStorage.setItem("noguess-key", key), key); await other.goto(`${address}#both`); await other.locator("aside").waitFor(); await still(other);
   for (const at of [here, other]) { await button(at, "Ask me").click(); await titled(at, "Who holds the list?").waitFor(); }
-  for (const n of ["1", "2"]) { await sleep(700); await here.keyboard.press(n); } await until(() => saved("both").versions.length === 5, "it is not worked in"); await until(async () => !await button(here, "Stop").count(), "it does not come to an end");
+  await answers(here); await until(() => saved("both").versions.length === 5, "it is not worked in"); await until(async () => !await button(here, "Stop").count(), "it does not come to an end");
   await other.evaluate(() => dispatchEvent(new Event("focus"))); await other.getByRole("group", { name: "A question" }).waitFor({ state: "detached" });
   assert.equal(saved("both").versions.length, 5);
 }

@@ -1,6 +1,8 @@
 export const EASE = "cubic-bezier(0.2, 0.1, 0.3, 1)"
 const SOFT = "cubic-bezier(0.23, 1, 0.32, 1)"
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+/** Once what just changed is on the screen, which a busy computer shows late. */
+export const onScreen = (then: () => void) => { requestAnimationFrame(() => requestAnimationFrame(then)) }
 
 /** React has taken `el` out of `parent`: puts it back where it was, out of reach, while it fades. */
 export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleDeclaration>, y = 0, light = 1, duration = y ? 220 : 150) {

@@ -15,6 +15,7 @@ What changed in each release, newest first. Each release on GitHub carries its s
 - **Half the tokens for a web search.** Five searches find as much as ten did, with about 120,000 tokens instead of 250,000.
 - **Delete an idea.** Point at one in the list on the left and press the bin. It asks first, because there is no way back. The project it is built in stays as it is, and a link you shared ends.
 - **Two ideas stay apart.** When the AI was at work for another idea, stopping it opened that one's step here. A second one you want scored says now what it waits for, and stopping it leaves the first alone.
+- **Easier to read.** In the text of your idea a guess is a maybe or a probably, and no longer stands there as "(a guess)".
 
 ## 0.1.4 (2026-12-28)
 
